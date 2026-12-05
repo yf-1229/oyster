@@ -108,6 +108,8 @@ function build(env: Bindings) {
       env.BETTER_AUTH_URL,
       "https://oyster.branchead.com",
       "https://oclabo.branchead.workers.dev",
+      // 旧ドメインの 301 を設定するまでの移行期間だけ許可する。設定後に削除。
+      "https://oclabo.branchead.com",
     ].filter(Boolean),
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(getDb(env.DB), { provider: "sqlite", schema }),
