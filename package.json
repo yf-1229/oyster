@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:migrate": "wrangler d1 migrations apply oclabo --local",
+    "db:test-user": "node scripts/create-test-user.mjs",
     "db:migrate:remote": "wrangler d1 migrations apply oclabo --remote",
     "types": "wrangler types",
     "gen:vapid": "node scripts/generate-vapid-keys.mjs",

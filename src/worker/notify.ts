@@ -1,5 +1,5 @@
 import { and, eq, isNull, ne } from "drizzle-orm";
-import { nowJst } from "../shared/time";
+import { isOverdue, nowJst } from "../shared/time";
 import { getDb } from "./db/client";
 import { notifications, taskAssignees, tasks } from "./db/schema";
 import { pushMessageFromPayload, pushToUser } from "./push";
@@ -53,12 +53,12 @@ export async function syncDueNotifications(db: Db, env: Bindings, userId: string
   const now = nowJst();
   for (const task of due) {
     if (!ids.has(task.id) || !task.dueDate) continue;
-    const type =
-      task.dueDate < now
-        ? "task_overdue"
-        : task.dueDate.slice(0, 10) === now.slice(0, 10)
-          ? "task_due"
-          : null;
+    // 画面 (isOverdue) と同じ判定を使う。日付だけの期限はその日の 23:59 とみなす。
+    const type = isOverdue(task.dueDate, now)
+      ? "task_overdue"
+      : task.dueDate.slice(0, 10) === now.slice(0, 10)
+        ? "task_due"
+        : null;
     if (!type) continue;
     const key = `${type}:${task.id}:${task.dueDate}`;
     if (seen.has(key)) continue;

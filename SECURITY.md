@@ -21,6 +21,8 @@ Sentry (`is:unresolved`, 直近 30 日) は **0 件** だった。
 | 10 | 低 | LINE 取り込みの途中失敗で半端なデータが残る | 失敗時に同一 hash の messages と R2 オブジェクトを削除 | コードレビュー |
 | 11 | 中 | 議事録の `eventId` に存在しない ID を指定すると外部キー違反が 500 になっていた | 保存前にイベントの存在 (未削除) を検証し `400 invalid_event` | 不正 ID は 400、実在 ID は 201 |
 | 12 | 低 | 日付を `YYYY-MM-DD` の形式だけで検証し、`2026-99-99` や `25:00` を受け付けていた | 暦・時刻として妥当か検証 | 不正日時は 400、正常値は 201 |
+| 13 | 中 | 共有リンクの URL 検証が `localhost.` / `[::ffff:127.0.0.1]` / CGNAT を通過し、Web Push の購読エンドポイントは任意の URL を保存できた (Worker からの SSRF) | 末尾ドット・全角句点を正規化し、IPv4 埋め込み IPv6 と予約レンジを判定。Push は https のみ + 送信時も再検証し `redirect: "manual"` | 各表記が 400 `invalid_url` / `invalid_body` |
+| 14 | 高 | 共同編集の Durable Object が、文書の所属グループを見られるか確認せずに本文を送っていた (別組織の添付 ID を知っていれば閲覧できた) | 接続時に `canAccessGroup` を必須にし、閲覧不可なら本文を送らず `forbidden`。編集可否 (`file.edit`) は別途判定 | 別組織のユーザーで接続 → `forbidden` で init 無し、同一組織は init ありを実測 |
 
 ## もともと満たしていた項目
 
@@ -40,12 +42,16 @@ Sentry (`is:unresolved`, 直近 30 日) は **0 件** だった。
    プランが owner 限定としているのはメンバー管理・設定・ロールバックのみ。監査ログで追跡可能。
    必要なら「作成者または owner のみ削除」に絞る。
 2. **レート制限はアイソレート単位のメモリ**。Cloudflare の複数アイソレートに分散すると実効値が緩む。
-   本格運用では D1 / KV / DO ベースの制限に置き換える。
+   本格運用では D1 / KV / DO ベースの制限に置き換える。クライアント IP は
+   `advanced.ipAddress.ipAddressHeaders = ["cf-connecting-ip", "x-forwarded-for"]` で解決する
+   (未設定だと全ユーザーが 1 バケットを共有し、OTP 送信 5 回/5 分を奪い合って実質ログイン不能になる)。
 3. **mutation と監査ログは同一トランザクションではない**。D1 の障害時に片方だけ残る可能性がある。
    重要度が上がったら `db.batch` で原子化する。
 4. **LINE 取り込みの重複判定は check-then-insert**。同時アップロードで競合しうる。
    必要なら hash を主キーにした `imports` テーブルを追加する。
-5. **パスワード再設定・MFA・アカウント削除は未実装**。プランの範囲外。
+5. **パスワード再設定・MFA は未実装**。プランの範囲外。アカウント削除は `DELETE /api/me` で
+   メールアドレス再入力を必須にし、`@deleted.invalid` の到達不能アドレスへ匿名化する (owner は 400
+   `cannot_delete_owner`)。作成したタスクなどのコンテンツは残す。
 6. **Tally / Experiential Labs の API 仕様は未確認**。環境変数で差し替え可能にし、失敗時は機能を落とす。
 7. 依存パッケージの脆弱性スキャン (`npm audit`) はこの環境では未実行。デプロイ前に実行すること。
 
@@ -111,3 +117,42 @@ Sentry (`is:unresolved`, 直近 30 日) は **0 件** だった。
   を監視すること。
 - 公開グループ (`isPublic`) の所属者データ・アンケート CSV は全アクティブメンバーが取得できる仕様のまま。
   回答者の生データを扱うなら要件レビューを推奨。
+
+## マルチテナント化のレビュー (2026-11-21)
+
+組織 (`organizations`) 単位でデータを分離し、権限を組織の役職に移した。実測はローカル dev サーバー。
+
+| # | 重大度 | 問題 | 対応 |
+|---|---|---|---|
+| 1 | 高 | 招待コードで参加した人の役職が Admin になっていた (「一般」役職の取得が position 順の先頭 = Admin を返していた) | `generalRoleOf` を `is_admin = 0` で絞る。参加時は「一般」で `pending` |
+| 2 | 中 | `/api/orgs/me` が参加待ちのメンバーにも招待コードを返していた | 招待コードは `status=active` かつ Admin のときだけ返す |
+| 3 | 中 | `POST /api/groups/:id/members` が他組織のユーザーを追加できた (直接アクセスは `groupInOrg` で塞がれていたが、行と監査が残る) | 追加先は同じ組織の active メンバーに限定 |
+| 4 | 中 | `group_member_levels` に行が無いメンバーの段階が「管理可」で、画面表示 (編集可) と食い違っていた | 既定を `edit` に統一 |
+| 5 | 低 | 新規登録ユーザーの既定 role が `member` (廃止した値) だった | `guest` に変更 (作成フックでも `guest`/`pending`) |
+| 6 | 低 | 新規インストールで 0011 が作る空の `g1` が組織に属さず残った | 0027 でユーザーが 1 人もいない場合に片付ける |
+| 7 | 低 | 組織の「全体」グループに誰も入っておらず、承認直後のメンバーにグループが 1 つも見えなかった | 「全体」を `is_public = 1` で作成し、既存の `g1` も公開に寄せる |
+| 8 | 中 | `/api/me` の preview 判定が「guest かつ active かつ組織なし」で、組織を退出した一般ユーザーがデモ画面に飛ばされていた | 共有ゲストのメール (`GUEST_EMAIL`) と一致するときだけ preview。共有ゲストは組織の作成・参加も 403 `preview_guest` |
+| 9 | 低 | 組織の最後の Admin が退出できると、管理できない組織が残る | `DELETE /api/orgs/me/membership` で最後の Admin を 400 `last_admin`。参加待ちの取り消し・退出の UI を用意 |
+| 10 | 中 | 誤って作った組織を消す手段が無く、最後の Admin は退出もできず詰む | `DELETE /api/orgs/:id` (Admin / owner)。他のメンバーがいると 400 `org_not_empty`。組織設定に削除 UI |
+| 11 | 中 | 組織に属していない (退出・承認待ち・停止中) ユーザーは `DELETE /api/me` が `requireUser` で 403 になり、退会できなかった | `requireVerified` に変更し、組織の最後の Admin は 400 `last_admin`。オンボーディング/承認待ち画面にも退会の導線を追加 |
+
+### 実測 (2026-11-21, ローカル)
+
+- 新規 DB: 組織作成 → グループは「全体」のみ (旧 `g1` は残らない)。お知らせ投稿は 201。
+- 参加 (招待コード) → `pending`、役職は「一般」、招待コードは返らない。データ API は 403 `onboarding_required`。
+- 承認後: `/api/me` は `active` + 「一般」、`/api/permissions` は 13 キー (`task.create` など)、`/api/permissions?groupId=` は `level=edit`。
+- 別組織のユーザー: 他組織のグループ詳細 404、`/api/tasks?groupId=` 403、`/api/members?groupId=` 403、`/api/organizations/:id` 404、お知らせ 0 件。他組織ユーザーのグループ追加は 400 `invalid_user`。
+- 権限: `task.delete` を持たない「一般」は DELETE で 403。owner は所有者として全キー。
+- 退出: 一般メンバーは `DELETE /api/orgs/me/membership` で退出でき (204)、退出後は `/api/me` が
+  `org=null` / `preview=false` で再参加できる。最後の Admin は 400 `last_admin`。
+- 共有ゲスト (`guest@example.com`) は `preview=true` のままで、組織の作成・参加は 403。
+- 組織の削除: 1 人だけの組織を Admin が `DELETE /api/orgs/:id` で削除すると 204 で組織・グループ・役職・
+  所属が消え、`/api/me` は `org=null`。メンバーが 2 人以上だと 400 `org_not_empty`。一般メンバーは 403。
+- 退会: 組織に所属していない状態でも `DELETE /api/me` が 200 で通り、`deleted-<id>@deleted.invalid` /
+  `退会したユーザー` に匿名化されてセッションが消える (直後の `/api/me` は 401)。メールアドレス不一致は 400。
+  最後の Admin は 400 `last_admin` (組織を削除してから退会する)。
+- ブラウザ (agent-browser, ヘッドレス Chrome) で UI 通し確認: 新規登録 → 組織作成 → 「全体」だけのホーム →
+  組織設定で改名 (反映確認) → 役職「閲覧係」を追加 → 招待コードで別ユーザーが参加 → 承認待ち画面が
+  15 秒ポーリングで自動的にホームへ → メンバーがタスク作成 (201) → メンバー削除 → 組織削除で
+  オンボーディング画面に戻る。
+- `npm run typecheck` / `npm test` / `npm run build` はすべて成功。

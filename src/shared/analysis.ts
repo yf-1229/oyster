@@ -185,6 +185,8 @@ export function numericSummary(
   index: number,
   binCount = 8,
 ): { summary: NumericSummary; bins: Bin[] } {
+  // ビンの数が 0 以下・小数・巨大だと、幅が Infinity になったりループが 0 回になったりする。
+  const bucketCount = Math.max(1, Math.min(50, Math.floor(binCount) || 1));
   const numbers: number[] = [];
   for (const row of rows) {
     const value = toNumber(row[index] ?? "");
@@ -202,16 +204,23 @@ export function numericSummary(
     min: sorted[0]!,
     max: sorted[sorted.length - 1]!,
     average: numbers.reduce((acc, value) => acc + value, 0) / numbers.length,
-    median: sorted[Math.floor((sorted.length - 1) / 2)]!,
+    // 偶数個の中央値は真ん中 2 つの平均 (表計算ソフトの MEDIAN と同じ)。
+    median:
+      sorted.length % 2 === 1
+        ? sorted[(sorted.length - 1) / 2]!
+        : (sorted[sorted.length / 2 - 1]! + sorted[sorted.length / 2]!) / 2,
   };
   const bins: Bin[] = [];
   if (summary.max > summary.min) {
-    const width = (summary.max - summary.min) / binCount;
-    for (let i = 0; i < binCount; i++) {
+    const width = (summary.max - summary.min) / bucketCount;
+    const last = bucketCount - 1;
+    for (let i = 0; i < bucketCount; i++) {
+      // 境目は「最小 + 幅 × 位置」で毎回作り直す。前のビンの high に足すと
+      // 浮動小数の誤差で隙間ができ、その値がどのビンにも入らない (合計が件数より減る)。
       const low = summary.min + width * i;
-      const high = low + width;
+      const high = i === last ? summary.max : summary.min + width * (i + 1);
       const count = numbers.filter(
-        (value) => value >= low && (i === binCount - 1 ? value <= high : value < high),
+        (value) => value >= low && (i === last ? value <= high : value < high),
       ).length;
       bins.push({
         label: `${formatNumber(low)}〜${formatNumber(high)}`,

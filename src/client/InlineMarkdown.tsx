@@ -90,8 +90,13 @@ export function MarkdownView({ body }: { body: string }) {
         if (block.type === "number") numberIndex += 1;
         else numberIndex = 0;
         const indent = block.type === "quote" ? 1.25 : 0;
+        // 元の番号 (`3.` から始まる一覧など) を尊重し、無ければ通し番号にする。
         const bulletText =
-          block.type === "bullet" ? "•" : block.type === "number" ? `${numberIndex}.` : "";
+          block.type === "bullet"
+            ? "•"
+            : block.type === "number"
+              ? `${block.start ?? numberIndex}.`
+              : "";
         return (
           <Typography
             key={block.id}
@@ -120,9 +125,16 @@ export function MarkdownView({ body }: { body: string }) {
               <Box component="span" sx={{ mr: 1, color: "text.secondary" }}>{bulletText}</Box>
             ) : null}
             {block.type === "todo" ? (
-              <Box component="span" sx={{ mr: 1, color: "text.secondary" }}>☐</Box>
+              <Box component="span" sx={{ mr: 1, color: "text.secondary" }}>
+                {block.checked ? "☑" : "☐"}
+              </Box>
             ) : null}
-            <InlineMarkdown text={block.text} />
+            <Box
+              component="span"
+              sx={block.type === "todo" && block.checked ? { color: "text.secondary", textDecoration: "line-through" } : undefined}
+            >
+              <InlineMarkdown text={block.text} />
+            </Box>
           </Typography>
         );
       })}

@@ -9,6 +9,7 @@ import { requireOwner, requireUser } from "../middleware";
 import { broadcast } from "../realtime";
 import type { App } from "../types";
 import { AUDIT_ENTITY_TYPES, type AuditEntityType } from "../../shared/domain";
+import { clampInt } from "../../shared/limits";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -34,7 +35,8 @@ export const historyRoutes = new Hono<App>();
 historyRoutes.use("*", requireUser, requireOwner);
 
 historyRoutes.get("/", async (c) => {
-  const limit = Math.min(Number(c.req.query("limit") ?? 50) || 50, 200);
+  // 負の値や数値でない値をそのまま LIMIT に渡さない (SQLite の LIMIT -1 は全件)。
+  const limit = clampInt(c.req.query("limit"), 1, 200, 50);
   const entityType = c.req.query("entityType");
   const filters = [];
   if (entityType && AUDIT_ENTITY_TYPES.includes(entityType as AuditEntityType)) {

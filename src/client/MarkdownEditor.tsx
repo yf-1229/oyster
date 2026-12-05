@@ -34,11 +34,12 @@ import {
   newBlockId,
   parseBlocks,
   serializeBlocks,
+  toggleBlockChecked,
   type Block,
   type BlockType,
 } from "../shared/docblocks";
 import { tokenizeInline } from "../shared/inlinemarkdown";
-import { blockFromYMap, newYBlock, type BlockMap } from "../shared/yblocks";
+import { blockFromYMap, clearBlockExtras, newYBlock, type BlockMap } from "../shared/yblocks";
 import { useCollabDoc } from "./useCollabDoc";
 
 const BLOCK_TYPES: Array<{ type: BlockType; label: string; icon: typeof TitleIcon }> = [
@@ -200,7 +201,7 @@ export function MarkdownEditor({
       }
       const next = array.map((map) => {
         const block = blockFromYMap(map);
-        return { id: block.id || newBlockId(), type: block.type, text: block.text };
+        return { ...block, id: block.id || newBlockId() };
       });
       blocksRef.current = next;
       setBlocks(next);
@@ -214,7 +215,7 @@ export function MarkdownEditor({
     ydoc.on("afterTransaction", refresh);
     setBlocks(array.map((map) => {
       const block = blockFromYMap(map);
-      return { id: block.id || newBlockId(), type: block.type, text: block.text };
+      return { ...block, id: block.id || newBlockId() };
     }));
     setDocLength(serializeBlocks(array.map((map) => blockFromYMap(map))).length);
     return () => {
@@ -305,8 +306,15 @@ export function MarkdownEditor({
 
   const changeType = useCallback(
     (id: string, type: BlockType) => {
+      // 種別を変えたら、前の種別の付加情報 (ToDo の完了・コードの言語) は引き継がない。
       if (!isCollab) {
-        emit(blocksRef.current.map((block) => (block.id === id ? { ...block, type } : block)));
+        emit(
+          blocksRef.current.map((block) =>
+            block.id === id
+              ? { ...block, type, checked: undefined, lang: undefined, fence: undefined, start: undefined }
+              : block,
+          ),
+        );
         setFocusId(id);
         return;
       }
@@ -314,8 +322,26 @@ export function MarkdownEditor({
       if (!array) return;
       const map = array.toArray().find((item) => item.get("id") === id);
       if (!map) return;
-      ydoc?.transact(() => map.set("type", type));
+      ydoc?.transact(() => {
+        map.set("type", type);
+        clearBlockExtras(map);
+      });
       setFocusId(id);
+    },
+    [isCollab, yarray, ydoc, emit],
+  );
+
+  const toggleChecked = useCallback(
+    (id: string) => {
+      if (!isCollab) {
+        emit(toggleBlockChecked(blocksRef.current, id));
+        return;
+      }
+      const array = yarray();
+      if (!array) return;
+      const map = array.toArray().find((item) => item.get("id") === id);
+      if (!map) return;
+      ydoc?.transact(() => map.set("checked", !blockFromYMap(map).checked));
     },
     [isCollab, yarray, ydoc, emit],
   );
@@ -550,9 +576,9 @@ export function MarkdownEditor({
   const markers = useMemo(
     () =>
       blocks.map((block) => {
-        if (block.type === "todo") return "☐";
+        if (block.type === "todo") return block.checked ? "☑" : "☐";
         if (block.type === "bullet") return "•";
-        if (block.type === "number") return "1.";
+        if (block.type === "number") return `${block.start ?? 1}.`;
         if (block.type === "quote") return "❝";
         return "";
       }),
@@ -596,7 +622,13 @@ export function MarkdownEditor({
             }
             label={
               session.status === "error"
-                ? "同期できません"
+                ? session.error === "forbidden"
+                  ? "閲覧権限がありません"
+                  : session.error === "document_too_large"
+                    ? "文書が大きすぎて保存できません"
+                    : session.error === "update_too_large"
+                      ? "変更が大きすぎて同期できません"
+                      : "同期できません"
                 : session.status === "ready"
                   ? "共同編集中"
                   : "接続中…"
@@ -763,9 +795,23 @@ export function MarkdownEditor({
                 >
                   <Icon sx={{ fontSize: 16 }} />
                 </IconButton>
-                <Typography sx={{ color: "text.secondary", fontSize: 14, width: 20, textAlign: "center" }}>
-                  {markers[index]}
-                </Typography>
+                {block.type === "todo" ? (
+                  <IconButton
+                    size="small"
+                    aria-label={block.checked ? "未完了に戻す" : "完了にする"}
+                    aria-pressed={block.checked === true}
+                    onClick={() => toggleChecked(block.id)}
+                    sx={{ p: 0, width: 20, minWidth: 20, color: "text.secondary" }}
+                  >
+                    <Typography component="span" sx={{ fontSize: 14, lineHeight: 1 }}>
+                      {markers[index]}
+                    </Typography>
+                  </IconButton>
+                ) : (
+                  <Typography sx={{ color: "text.secondary", fontSize: 14, width: 20, textAlign: "center" }}>
+                    {markers[index]}
+                  </Typography>
+                )}
               </Stack>
 
               <TextField

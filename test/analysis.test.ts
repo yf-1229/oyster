@@ -63,6 +63,35 @@ describe("numericSummary", () => {
     expect(summary.max).toBe(600);
     expect(summary.median).toBe(30);
   });
+
+  test("偶数個の中央値は真ん中 2 つの平均", () => {
+    const even = [["1"], ["2"], ["3"], ["4"]];
+    expect(numericSummary(even, 0).summary.median).toBe(2.5);
+  });
+
+  test("ビンの数が変でも壊れない", () => {
+    const values = [["1"], ["2"], ["3"]];
+    expect(numericSummary(values, 0, 0).bins).toHaveLength(1);
+    expect(numericSummary(values, 0, -5).bins).toHaveLength(1);
+    expect(numericSummary(values, 0, 2.7).bins).toHaveLength(2);
+    // すべて同じ値ならビンは 1 つにまとめる
+    expect(numericSummary([["5"], ["5"]], 0, 8).bins).toHaveLength(1);
+    // 上限 50 と NaN も安全
+    expect(numericSummary(values, 0, 200).bins).toHaveLength(50);
+    expect(numericSummary(values, 0, Number.NaN).bins).toHaveLength(1);
+    // ビンの合計は件数と一致する (取りこぼしなし)
+    const wide = Array.from({ length: 30 }, (_, i) => [String(i)]);
+    for (const count of [1, 3, 8, 50]) {
+      const bins = numericSummary(wide, 0, count).bins;
+      expect(bins.reduce((sum, bin) => sum + bin.count, 0)).toBe(30);
+    }
+  });
+
+  test("数値が無い列は 0 件として返す", () => {
+    const empty = numericSummary([[""], ["abc"]], 0);
+    expect(empty.summary).toEqual({ count: 0, min: 0, max: 0, average: 0, median: 0 });
+    expect(empty.bins).toEqual([]);
+  });
 });
 
 describe("textAnalysis", () => {

@@ -4,6 +4,14 @@ import { base64ToBytes, bytesToBase64 } from "../shared/base64";
 
 export type CollabStatus = "connecting" | "ready" | "error";
 
+/** サーバーが返す同期エラーの理由。画面の文言を分けるために持つ。 */
+export type CollabErrorCode =
+  | "forbidden"
+  | "not_found"
+  | "document_too_large"
+  | "update_too_large"
+  | "unknown";
+
 export type CollabPeer = {
   userId: string;
   name: string;
@@ -15,6 +23,8 @@ export type CollabSession = {
   userId: string;
   userName: string;
   status: CollabStatus;
+  /** status が error のときの理由。 */
+  error: CollabErrorCode | null;
   ydoc: Y.Doc | null;
   peers: CollabPeer[];
   sendCursor: (block: string | null, pos: number | null) => void;
@@ -36,6 +46,7 @@ export function useCollabDoc({
   enabled: boolean;
 }): CollabSession {
   const [status, setStatus] = useState<CollabStatus>("connecting");
+  const [error, setError] = useState<CollabErrorCode | null>(null);
   const [ydoc, setYdoc] = useState<Y.Doc | null>(null);
   const [peers, setPeers] = useState<CollabPeer[]>([]);
   const socketRef = useRef<WebSocket | null>(null);
@@ -72,6 +83,7 @@ export function useCollabDoc({
     docRef.current = doc;
     setYdoc(doc);
     setStatus("connecting");
+    setError(null);
     setPeers([]);
 
     // ローカルの変更だけを差分送信する。
@@ -136,6 +148,14 @@ export function useCollabDoc({
           return;
         }
         if (parsed.t === "error") {
+          const code = typeof parsed.code === "string" ? parsed.code : "";
+          const known: CollabErrorCode[] = [
+            "forbidden",
+            "not_found",
+            "document_too_large",
+            "update_too_large",
+          ];
+          setError(known.includes(code as CollabErrorCode) ? (code as CollabErrorCode) : "unknown");
           setStatus("error");
         }
       };
@@ -159,5 +179,13 @@ export function useCollabDoc({
     };
   }, [enabled, docId, userId, userName, send]);
 
-  return { userId: userId ?? "", userName: userName ?? "", status, ydoc, peers, sendCursor };
+  return {
+    userId: userId ?? "",
+    userName: userName ?? "",
+    status,
+    error,
+    ydoc,
+    peers,
+    sendCursor,
+  };
 }

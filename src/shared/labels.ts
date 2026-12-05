@@ -1,5 +1,7 @@
 /** アンケートCSVの列ラベリング（役割・品質・意味の推定）。純粋関数のみ。 */
 
+import { parseNumeric } from "./csv";
+
 export type ColumnRole =
   | "id"
   | "date"
@@ -34,6 +36,8 @@ export const ROLE_LABELS: Record<ColumnRole, string> = {
 
 export type QualityFlag = "missing" | "duplicate" | "formatMismatch";
 
+export const QUALITY_FLAGS: QualityFlag[] = ["missing", "duplicate", "formatMismatch"];
+
 export const QUALITY_LABELS: Record<QualityFlag, string> = {
   missing: "欠損あり",
   duplicate: "重複あり",
@@ -51,7 +55,7 @@ const SAMPLE_ROWS = 200;
 const DATE_PATTERNS = [
   /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(\s|T|$)/,
   /^\d{4}年\d{1,2}月\d{1,2}日/,
-  /^\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\s/,
+  /^\d{1,2}[-/.]\d{1,2}[-/.]\d{1,4}\s/,
 ];
 
 const MULTI_SEPARATORS = [";", "、", "|", "\t"];
@@ -69,16 +73,28 @@ export function toDate(cell: string): number | null {
     let day = Number(match[3]);
     if (year < 100) year += year < 70 ? 2000 : 1900;
     if (month < 1 || month > 12 || day < 1 || day > 31) continue;
-    return Date.UTC(year, month - 1, day);
+    const at = Date.UTC(year, month - 1, day);
+    // 2 月 30 日のような存在しない日付は、Date.UTC が 3 月 2 日に繰り上げてしまう。
+    // 集計の月がずれるので、書かれたとおりの日付にならなければ日付とみなさない。
+    const check = new Date(at);
+    if (
+      check.getUTCFullYear() !== year ||
+      check.getUTCMonth() !== month - 1 ||
+      check.getUTCDate() !== day
+    ) {
+      continue;
+    }
+    return at;
   }
   return null;
 }
 
+/**
+ * セルの数値解釈。集計 (`aggregate`) と同じ規則を使う。
+ * 全角数字・桁区切り・通貨記号 (`¥` / `￥` / `$` / `円`)・パーセント・`(1,000)` の負数を許す。
+ */
 export function toNumber(value: string): number | null {
-  const trimmed = value.trim().replace(/,/g, "").replace(/[円%￥]/g, "");
-  if (!trimmed || trimmed === "-") return null;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? parsed : null;
+  return parseNumeric(value);
 }
 
 function sample(rows: string[][], index: number): string[] {
@@ -161,5 +177,87 @@ export function inferColumnLabels(columns: string[], rows: string[][]): ColumnLa
     }
 
     return { name, role, quality };
+  });
+}
+
+/**
+ * 保存されてきた列ラベルを検証し、正規化して返す。壊れていれば null。
+ *
+ * - name はアンケートの実在する列名でなければならない (列の削除後に古いラベルを保存しない)
+ * - name は重複できない (同じ列に 2 つの役割が付かない)
+ * - role は既知の役割のみ、quality は既知のフラグのみ (重複は畳む)
+ * - ラベル数は列数を超えられない
+ */
+export function validateColumnLabels(value: unknown, columns: string[]): ColumnLabel[] | null {
+  if (!Array.isArray(value) || value.length > columns.length) return null;
+  const known = new Set(columns);
+  const seen = new Set<string>();
+  const labels: ColumnLabel[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") return null;
+    const label = item as Record<string, unknown>;
+    if (typeof label.name !== "string") return null;
+    const name = label.name.trim();
+    if (!name || !known.has(name) || seen.has(name)) return null;
+    if (!COLUMN_ROLES.includes(label.role as ColumnRole)) return null;
+    const quality = label.quality ?? [];
+    if (!Array.isArray(quality) || quality.length > QUALITY_FLAGS.length) return null;
+    const flags: QualityFlag[] = [];
+    for (const flag of quality) {
+      if (!QUALITY_FLAGS.includes(flag as QualityFlag)) return null;
+      if (!flags.includes(flag as QualityFlag)) flags.push(flag as QualityFlag);
+    }
+    seen.add(name);
+    labels.push({ name, role: label.role as ColumnRole, quality: flags });
+  }
+  return labels;
+}
+
+/**
+ * 保存済みラベルの列名を、現在の列 (同じ順序・同じ数) に付け替える。
+ *
+ * 古い取り込みで列名の付き方が変わっていても (重複名の採番が変わった等)、位置が同じなら
+ * 役割と品質を保ったまま保存できる。数が違う・配列でない場合はそのまま返し、
+ * `validateColumnLabels` の検証 (和集合) に任せる。
+ */
+export function alignColumnLabels(value: unknown, columns: string[]): unknown {
+  if (!Array.isArray(value) || value.length !== columns.length) return value;
+  const names = value.map((item) =>
+    item && typeof item === "object" && typeof (item as { name?: unknown }).name === "string"
+      ? (item as { name: string }).name.trim()
+      : null,
+  );
+  // 名前が現在の列と同じ集合なら、順序が違ってもそのまま (並べ替えると役割が別の列に移る)。
+  if (names.every((name) => name !== null)) {
+    const current = [...(names as string[])].sort();
+    const target = [...columns].sort();
+    if (current.length === target.length && current.every((name, i) => name === target[i])) {
+      return value;
+    }
+  }
+  return value.map((item, index) => {
+    if (!item || typeof item !== "object") return item;
+    return { ...(item as Record<string, unknown>), name: columns[index] };
+  });
+}
+
+/**
+ * 保存済みラベルと、いまの列 (CSV の読み直し結果) を突き合わせる。
+ * 名前が一致する列はそのまま、名前がずれた列は位置で引き継ぎ、足りない列は推定で埋める。
+ */
+export function mergeColumnLabels(
+  columns: string[],
+  rows: string[][],
+  stored: ColumnLabel[],
+): ColumnLabel[] {
+  const inferred = inferColumnLabels(columns, rows);
+  if (stored.length === 0) return inferred;
+  const byName = new Map(stored.map((label) => [label.name, label]));
+  return columns.map((name, index) => {
+    const exact = byName.get(name);
+    if (exact) return { ...exact, name };
+    const positional = stored[index];
+    if (positional) return { ...positional, name };
+    return inferred[index] ?? { name, role: "freetext", quality: [] };
   });
 }

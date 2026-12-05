@@ -1,19 +1,14 @@
 import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
-import HourglassEmptyOutlinedIcon from "@mui/icons-material/HourglassEmptyOutlined";
 import MarkEmailReadOutlinedIcon from "@mui/icons-material/MarkEmailReadOutlined";
-import {
-  Alert,
-  Box,
-  Button,
-  Paper,
-  Stack,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { useState } from "react";
 import type { SessionUser } from "../shared/tasks";
 import { authClient } from "./auth-client";
 
+/**
+ * メール未確認 / アカウント停止中のみ表示する。組織への参加待ちなどの
+ * オンボーディング導線は OnboardingPage が担当する。
+ */
 export function StatusPage({
   user,
   onLogout,
@@ -26,25 +21,20 @@ export function StatusPage({
   const [notice, setNotice] = useState<string | null>(null);
   const [noticeKind, setNoticeKind] = useState<"ok" | "error">("ok");
   const [busy, setBusy] = useState(false);
-  const [name, setName] = useState(user.name);
 
-  const promptName = user.emailVerified && user.status === "pending";
+  const unverified = !user.emailVerified;
 
-  async function saveName() {
-    const trimmed = name.trim();
-    if (!trimmed || trimmed === user.name) return;
-    setBusy(true);
-    const result = await authClient.updateUser({ name: trimmed });
-    setBusy(false);
-    if (result.error) {
-      setNotice("ユーザー名を保存できませんでした。");
-      setNoticeKind("error");
-      return;
-    }
-    setNotice("ユーザー名を保存しました。");
-    setNoticeKind("ok");
-    onRefresh();
-  }
+  const content = unverified
+    ? {
+        icon: <MarkEmailReadOutlinedIcon sx={{ fontSize: 30 }} />,
+        title: "メールを確認してください",
+        body: "このアカウントはメール未確認です。Google でログインし直すか、確認メールを再送してください。",
+      }
+    : {
+        icon: <BlockOutlinedIcon sx={{ fontSize: 30 }} />,
+        title: "アクセスが停止されています",
+        body: "このアカウントは現在停止中です。利用の再開は組織の管理者 (またはオーナー) にご依頼ください。",
+      };
 
   async function resend() {
     setBusy(true);
@@ -56,29 +46,8 @@ export function StatusPage({
     setNotice(
       result.error ? "送信できませんでした。時間をおいて再試行してください。" : "確認メールを送信しました。",
     );
-    setNoticeKind("ok");
+    setNoticeKind(result.error ? "error" : "ok");
   }
-
-  const unverified = !user.emailVerified;
-  const suspended = user.status === "suspended";
-
-  const content = unverified
-    ? {
-        icon: <MarkEmailReadOutlinedIcon sx={{ fontSize: 30 }} />,
-        title: "メールを確認してください",
-        body: "このアカウントはメール未確認です。Google でログインし直すか、オーナーに連絡してください。",
-      }
-    : suspended
-      ? {
-          icon: <BlockOutlinedIcon sx={{ fontSize: 30 }} />,
-          title: "アクセスが停止されています",
-          body: "オーナーに利用の再開を依頼してください。",
-        }
-      : {
-          icon: <HourglassEmptyOutlinedIcon sx={{ fontSize: 30 }} />,
-          title: "承認待ちです",
-          body: "メールの確認が完了しました。オーナーが承認すると利用できるようになります。",
-        };
 
   return (
     <Box sx={{ minHeight: "100dvh", display: "grid", placeItems: "center", p: 3 }}>
@@ -111,43 +80,6 @@ export function StatusPage({
           <Alert severity={noticeKind === "error" ? "error" : "success"} sx={{ mb: 2, textAlign: "left" }}>
             {notice}
           </Alert>
-        )}
-
-        {promptName && (
-          <Paper
-            variant="outlined"
-            sx={{ mb: 3, p: 2, textAlign: "left" }}
-            component="form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void saveName();
-            }}
-          >
-            <Typography sx={{ fontSize: 15, fontWeight: 600, mb: 0.5 }}>ユーザー名</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-              ボードや履歴に表示される名前です。あとで マイ設定 からも変更できます。
-            </Typography>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-              <TextField
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                disabled={busy}
-                autoFocus
-                fullWidth
-                size="small"
-                slotProps={{ htmlInput: { maxLength: 50 } }}
-                helperText={user.name === user.email.split("@")[0] ? "既定ではメールアドレスの頭にしています" : undefined}
-              />
-              <Button
-                type="submit"
-                variant="outlined"
-                disabled={busy || name.trim().length === 0 || name.trim() === user.name}
-                sx={{ height: 40 }}
-              >
-                保存
-              </Button>
-            </Stack>
-          </Paper>
         )}
 
         <Stack spacing={1.5}>

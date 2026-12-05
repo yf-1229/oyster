@@ -1,7 +1,7 @@
 import { PRODUCT_NAME } from "../shared/brand";
 import { ATTENDANCE_LABELS, type AttendanceStatus, type ExportType } from "../shared/domain";
 import { PRIORITY_LABELS, TASK_STATUS_LABELS, type Priority, type TaskStatus } from "../shared/tasks";
-import { formatDue } from "../shared/time";
+import { formatDateTime, nowJst } from "../shared/time";
 
 export type ExportBundle = {
   tasks: Array<{
@@ -18,7 +18,8 @@ export type ExportBundle = {
   members: Record<string, string>;
 };
 
-const line = (value: string) => value.replace(/\n/g, " ");
+// 見出しや 1 行の項目に改行が混ざると、Markdown の構造が壊れて別の見出しになる。
+const line = (value: string) => value.replace(/[\r\n]+/g, " ").trim();
 
 function taskSection(bundle: ExportBundle) {
   const heading = "## タスク";
@@ -29,7 +30,9 @@ function taskSection(bundle: ExportBundle) {
     ...bundle.tasks.map((task) => {
       const assignees =
         task.assigneeIds.map((id) => bundle.members[id] ?? "不明").join("、") || "未割当";
-      const due = task.dueDate ? ` / 期限 ${formatDue(task.dueDate)}` : "";
+      // 解釈できない期限は何も書かない (「期限 」だけが残らないように)。
+      const dueAt = formatDateTime(task.dueDate);
+      const due = dueAt ? ` / 期限 ${dueAt}` : "";
       return `- [${TASK_STATUS_LABELS[task.status]}] ${line(task.title)} (${PRIORITY_LABELS[task.priority]} / ${assignees}${due})`;
     }),
     "",
@@ -43,7 +46,8 @@ function decisionSection(bundle: ExportBundle) {
     heading,
     "",
     ...bundle.decisions.map(
-      (decision) => `### ${decision.decidedAt} ${line(decision.title)}\n\n${decision.body}\n`,
+      (decision) =>
+        `### ${formatDateTime(decision.decidedAt) || line(decision.decidedAt)} ${line(decision.title)}\n\n${decision.body}\n`,
     ),
   ].join("\n");
 }
@@ -62,7 +66,8 @@ function eventSection(bundle: ExportBundle) {
           return `${name}: ${ATTENDANCE_LABELS[row.status]}${row.comment ? ` (${line(row.comment)})` : ""}`;
         })
         .join(" / ");
-      return `### ${event.startsAt} ${line(event.title)}${event.location ? ` @ ${line(event.location)}` : ""}\n\n${summary || "回答なし"}\n`;
+      const startsAt = formatDateTime(event.startsAt) || line(event.startsAt);
+      return `### ${startsAt} ${line(event.title)}${event.location ? ` @ ${line(event.location)}` : ""}\n\n${summary || "回答なし"}\n`;
     }),
   ].join("\n");
 }
@@ -75,13 +80,14 @@ function minuteSection(bundle: ExportBundle) {
     "",
     ...bundle.minutes.map(
       (minute) =>
-        `### ${minute.heldAt} ${line(minute.title)}\n${minute.url ? `\n${minute.url}\n` : ""}\n${minute.bodyMarkdown}\n`,
+        `### ${formatDateTime(minute.heldAt) || line(minute.heldAt)} ${line(minute.title)}\n${minute.url ? `\n${minute.url}\n` : ""}\n${minute.bodyMarkdown}\n`,
     ),
   ].join("\n");
 }
 
 export function buildMarkdown(types: ExportType[], bundle: ExportBundle): string {
-  const sections: string[] = [`# ${PRODUCT_NAME} エクスポート\n\n生成日: ${new Date().toISOString().slice(0, 10)}\n`];
+  // 生成日は JST で書く (UTC だと 0〜9 時に前日になる)。
+  const sections: string[] = [`# ${PRODUCT_NAME} エクスポート\n\n生成日: ${nowJst().slice(0, 10)}\n`];
   if (types.includes("tasks")) sections.push(taskSection(bundle));
   if (types.includes("decisions")) sections.push(decisionSection(bundle));
   if (types.includes("events")) sections.push(eventSection(bundle));

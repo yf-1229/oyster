@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import * as Y from "yjs";
 import { bytesToBase64, base64ToBytes } from "../src/shared/base64";
 import { parseBlocks, serializeBlocks } from "../src/shared/docblocks";
-import { blockFromYMap, newYBlock } from "../src/shared/yblocks";
+import { blockFromYMap, clearBlockExtras, newYBlock } from "../src/shared/yblocks";
 import { markdownFromYdoc, ydocFromMarkdown } from "../src/worker/collab";
 
 describe("collab document", () => {
@@ -54,5 +54,37 @@ describe("collab document", () => {
   test("ブロックの解析とシリアライズが対になる", () => {
     const markdown = "### 見出し3\n- [ ] タスク\n> 引用\n```\ncode\n```";
     expect(serializeBlocks(parseBlocks(markdown))).toBe(markdown);
+  });
+});
+
+describe("collab の付加情報", () => {
+  test("ToDo の完了状態とコードの言語が Y ドキュメントを経ても残る", () => {
+    const markdown = "- [x] 済み\n- [ ] 未\n```ts\nconst a = 1;\n```";
+    expect(markdownFromYdoc(ydocFromMarkdown(markdown))).toBe(markdown);
+  });
+
+  test("種別を変えると付加情報は消える", () => {
+    const doc = ydocFromMarkdown("- [x] 済み");
+    const blocks = doc.getArray("blocks");
+    const map = blocks.get(0);
+    expect(blockFromYMap(map).checked).toBe(true);
+    doc.transact(() => {
+      map.set("type", "paragraph");
+      clearBlockExtras(map);
+    });
+    expect(blockFromYMap(map).checked).toBeUndefined();
+    expect(markdownFromYdoc(doc)).toBe("済み");
+  });
+});
+
+describe("collab のフェンスと番号", () => {
+  test("4 連フェンスと番号付きリストの番号が Y ドキュメントを経ても残る", () => {
+    const markdown = "````md\n```\nx\n```\n````\n3. 三番目";
+    expect(markdownFromYdoc(ydocFromMarkdown(markdown))).toBe(markdown);
+    const map = ydocFromMarkdown(markdown).getArray("blocks").get(0);
+    expect(blockFromYMap(map).fence).toBe("````");
+    expect(blockFromYMap(map).lang).toBe("md");
+    const number = ydocFromMarkdown(markdown).getArray("blocks").get(1);
+    expect(blockFromYMap(number).start).toBe("3");
   });
 });

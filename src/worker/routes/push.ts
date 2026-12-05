@@ -1,7 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { getDb } from "../db/client";
 import { pushSubscriptions } from "../db/schema";
+import { checkPushEndpoint } from "../../shared/url";
 import { requireUser } from "../middleware";
 import { vapidKeys } from "../push";
 import type { App } from "../types";
@@ -48,11 +49,23 @@ pushRoutes.post("/subscribe", async (c) => {
     return c.json({ ok: true });
   }
 
+  // 検証を通らない古い行 (http や内部アドレス) は端末数の枠を消費しないよう先に掃除する。
   const mine = await db
-    .select({ id: pushSubscriptions.id })
+    .select({ id: pushSubscriptions.id, endpoint: pushSubscriptions.endpoint })
     .from(pushSubscriptions)
     .where(eq(pushSubscriptions.userId, userId));
-  if (mine.length >= MAX_SUBSCRIPTIONS_PER_USER) {
+  const stale = mine.filter((row) => !checkPushEndpoint(row.endpoint).ok);
+  if (stale.length) {
+    await db
+      .delete(pushSubscriptions)
+      .where(
+        inArray(
+          pushSubscriptions.id,
+          stale.map((row) => row.id),
+        ),
+      );
+  }
+  if (mine.length - stale.length >= MAX_SUBSCRIPTIONS_PER_USER) {
     return c.json({ error: "subscription_limit" }, 400);
   }
 

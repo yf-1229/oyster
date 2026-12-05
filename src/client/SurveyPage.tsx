@@ -15,8 +15,9 @@ import {
 } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Survey, SurveyAnalysis } from "../shared/domain";
-import { inferColumnLabels, type ColumnLabel } from "../shared/labels";
+import { mergeColumnLabels, type ColumnLabel } from "../shared/labels";
 import { api, cacheGet } from "./api";
+import { detectSeparator } from "../shared/csv";
 import { describeError } from "./errors";
 import { LinkifyText } from "./LinkifyText";
 import { ListSkeleton } from "./Loading";
@@ -100,10 +101,11 @@ export function SurveyPage({
       try {
         const detail = await fetchSurveyDetail(target.id);
         setData({ csv: detail.csv, columns: detail.columns, rows: detail.rows });
-        const existing =
-          detail.survey.columnLabels.length > 0 ? detail.survey.columnLabels : null;
-        setLabels(existing ?? inferColumnLabels(detail.columns, detail.rows));
-        if (forcePreview || needsPreview(detail.survey)) {
+        // 保存済みラベルと列を突き合わせる。古い取り込みで列名がずれていても
+        // 位置で引き継ぎ、足りない列は推定で埋める (列が 1 枚も欠けない)。
+        const stored = detail.survey.columnLabels;
+        setLabels(mergeColumnLabels(detail.columns, detail.rows, stored));
+        if (forcePreview || needsPreview(detail.survey) || stored.length !== detail.columns.length) {
           setMode("preview");
         } else {
           setMode("analyze");
@@ -199,7 +201,13 @@ export function SurveyPage({
   async function downloadOriginal(survey: Survey) {
     try {
       const detail = await fetchSurveyDetail(survey.id);
-      const url = URL.createObjectURL(new Blob([detail.csv], { type: "text/csv" }));
+      // Excel (日本語) でそのまま開けるように BOM を付ける。再取り込み時は BOM を捨てる。
+      // カンマ以外で保存された表は、Excel が 1 列に潰さないよう sep= のヒントも付ける。
+      const separator = detectSeparator(detail.csv);
+      const hint = separator === "," ? "" : `sep=${separator}\r\n`;
+      const url = URL.createObjectURL(
+        new Blob([`\uFEFF${hint}${detail.csv}`], { type: "text/csv;charset=utf-8" }),
+      );
       const anchor = document.createElement("a");
       anchor.href = url;
       anchor.download = survey.fileName || `${survey.title}.csv`;

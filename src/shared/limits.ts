@@ -36,3 +36,18 @@ export function formatChars(chars: number) {
 
 export const MAX_SURVEY_BYTES = 5 * 1024 * 1024;
 export const MAX_SURVEY_TITLE_CHARS = 200;
+
+/**
+ * クエリ文字列などの数値を整数に丸め、範囲に収める。
+ *
+ * 空文字・数値でない値・NaN・Infinity は fallback。`?limit=-5` のような負の値を
+ * そのまま SQL の LIMIT に渡すと「全件」になってしまうため、必ず下限で止める。
+ */
+export function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  if (value === null || value === undefined) return fallback;
+  const raw = typeof value === "string" ? value.trim() : value;
+  if (raw === "") return fallback;
+  const parsed = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(Math.max(Math.floor(parsed), min), max);
+}

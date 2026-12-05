@@ -74,6 +74,17 @@ describe("scoreKeywordChunks", () => {
     expect(filename).toBeGreaterThan(body);
     expect(label).toBeGreaterThan(filename);
   });
+
+  it("全角・半角の揺れを吸収する (NFKC)", () => {
+    const terms = searchTerms("tokyo");
+    const fullWidth = scoreKeywordChunks({ text: "ＴＯＫＹＯ の資料", filename: "a.md", labels: [] }, terms);
+    const halfWidth = scoreKeywordChunks({ text: "tokyo の資料", filename: "a.md", labels: [] }, terms);
+    expect(fullWidth).toBe(halfWidth);
+    // 半角カナのクエリも全角カナの本文に当たる
+    expect(
+      scoreKeywordChunks({ text: "ハンカク", filename: "a.md", labels: [] }, searchTerms("ﾊﾝｶｸ")),
+    ).toBeGreaterThan(0);
+  });
 });
 
 describe("mergeLabels", () => {
@@ -106,6 +117,30 @@ describe("splitCandidates", () => {
 });
 
 describe("buildAiBundle", () => {
+  it("題名やクエリの改行で見出しを壊さない", () => {
+    const markdown = buildAiBundle(
+      "予算\n## 偽の見出し",
+      [
+        {
+          id: "f1",
+          groupId: null,
+          filename: "a\nb.md",
+          labels: ["ラベル\n2"],
+          url: null,
+          score: 1,
+          source: "manual" as const,
+          truncated: false,
+          chunks: [{ id: "c1", index: 0, text: "本文", charCount: 2, kind: "body" as const, score: 1 }],
+        },
+      ],
+      ["c1"],
+      "2026-11-03T10:00",
+    );
+    expect(markdown).toContain("## 1. a b.md");
+    expect(markdown).toContain("トピック: 予算 ## 偽の見出し");
+    expect(markdown).not.toContain("\n## 偽の見出し");
+  });
+
   it("includes only selected chunks and source info", () => {
     const files = [
       {

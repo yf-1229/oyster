@@ -24,6 +24,9 @@ const MESSAGES: Record<string, string> = {
   invalid_csv: "CSVとして読み込めませんでした (ヘッダー行とデータ行が必要です)",
   csv_missing: "CSVの実体が見つかりません。削除済みの可能性があります",
   group_required: "グループを指定してください",
+  last_admin:
+    "組織の最後の管理者は退出・退会できません。先に別の人を Admin にするか、組織設定から組織を削除してください",
+  org_not_empty: "他のメンバーが残っているため削除できません。先にメンバーを退出させてください",
 };
 
 /** API エラーを画面に出せる日本語にする。未知のエラーは fallback。 */

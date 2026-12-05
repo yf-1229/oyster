@@ -156,6 +156,19 @@ export function searchTerms(query: string): string[] {
   return terms;
 }
 
+/**
+ * 比較用の正規化。クエリだけ NFKC にすると、全角で書かれた本文
+ * (「ＴＯＫＹＯ」「ﾊﾝｶｸ」) が半角のクエリに一致しない。両側を同じ規則で畳む。
+ */
+function fold(value: string): string {
+  return value.normalize("NFKC").toLowerCase();
+}
+
+/** 見出しや 1 行の項目に改行を残すと、Markdown の構造が変わる。 */
+function oneLine(value: string): string {
+  return value.replace(/[\r\n]+/g, " ").trim();
+}
+
 function countOccurrences(haystack: string, needle: string): number {
   if (!needle) return 0;
   let count = 0;
@@ -171,12 +184,12 @@ export function scoreKeywordChunks(
   candidate: { text: string; filename: string; labels: string[] },
   terms: string[],
 ): number {
-  const text = candidate.text.toLowerCase();
-  const filename = candidate.filename.toLowerCase();
-  const labels = candidate.labels.map((label) => label.toLowerCase());
+  const text = fold(candidate.text);
+  const filename = fold(candidate.filename);
+  const labels = candidate.labels.map((label) => fold(label));
   let score = 0;
   for (const raw of terms) {
-    const term = raw.toLowerCase();
+    const term = fold(raw);
     if (!term) continue;
     score += countOccurrences(text, term);
     score += countOccurrences(filename, term) * 3;
@@ -229,9 +242,9 @@ export function buildAiBundle(
 
     const source = file.url ?? (file.groupId ? `/groups/${file.groupId}` : `file:${file.id}`);
     const lines = [
-      `## ${fileCount}. ${file.filename}`,
-      `ラベル: ${file.labels.join(", ") || "なし"}`,
-      `ソース: ${source}`,
+      `## ${fileCount}. ${oneLine(file.filename)}`,
+      `ラベル: ${file.labels.map(oneLine).filter(Boolean).join(", ") || "なし"}`,
+      `ソース: ${oneLine(source)}`,
     ];
     chunks.forEach((chunk, index) => {
       lines.push(`### 抜粋 ${index + 1}/${chunks.length}\n\n${chunk.text}`);
@@ -241,7 +254,7 @@ export function buildAiBundle(
 
   const header = [
     "# go-with-me 資料",
-    `トピック: ${query}`,
+    `トピック: ${oneLine(query)}`,
     `生成日時: ${generatedAt}`,
     `${fileCount}ファイル / ${chunkCount}チャンク / 約${chars}文字`,
   ].join("\n\n");
