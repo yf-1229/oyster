@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin/
 Disallow: /api/
 
-Sitemap: https://oclabo.branchead.com/sitemap.xml
+Sitemap: https://oyster.branchead.com/sitemap.xml

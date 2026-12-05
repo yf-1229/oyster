@@ -106,7 +106,7 @@ function build(env: Bindings) {
     basePath: "/api/auth",
     trustedOrigins: [
       env.BETTER_AUTH_URL,
-      "https://oclabo.branchead.com",
+      "https://oyster.branchead.com",
       "https://oclabo.branchead.workers.dev",
     ].filter(Boolean),
     secret: env.BETTER_AUTH_SECRET,

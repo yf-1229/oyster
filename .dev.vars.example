@@ -7,7 +7,7 @@ GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 # 未設定なら OTP を dev サーバーのログに出力する (verification_otp_dev)
 RESEND_API_KEY=
-EMAIL_FROM=oclabo <noreply@example.com>
+EMAIL_FROM=Oyster <noreply@example.com>
 # Tally (未設定なら設定画面で「未設定」と表示)
 TALLY_API_KEY=
 TALLY_FORM_ID=
