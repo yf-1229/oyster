@@ -253,8 +253,10 @@ npm run deploy
 `BETTER_AUTH_URL` は `wrangler.jsonc` の `vars` (既定 `https://oyster.branchead.com`)。
 Google Cloud Console のリダイレクト URI は「[外部サービスの登録](#外部サービスの登録)」の一覧を登録する。
 Resend で送信ドメインを認証しておくこと。カスタムドメインの紐付けは Cloudflare ダッシュボードで行う。
-ドメイン変更前の `oclabo.branchead.com` は、Redirect Rule で `https://oyster.branchead.com` へ 301 する
-(リポジトリの設定には含まれないのでダッシュボードで設定する)。
+ドメイン変更前の `oclabo.branchead.com` は、ゾーン `branchead.com` の Redirect Rule
+(`http_request_dynamic_redirect`) で `https://oyster.branchead.com` へ 301 する。ホスト名に紐づく設定なので
+リポジトリには含まれない。旧ホストはプロキシ必須のダミー AAAA (`100::`) レコードでエッジに向けておく
+(このレコードが無いと旧ホストは名前解決できず 301 も返らない)。
 TeamRoom Durable Object の migration は `wrangler deploy` 時に適用される。
 
 ### 任意の外部連携
