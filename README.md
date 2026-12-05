@@ -1,4 +1,4 @@
-# oclabo - Organized Collective Learning And Brainstorming Organization
+# Oyster
 
 個々の情報を整理し、集合知として学習・発送につなげる組織用データ管理アプリ。Cloudflare Workers + React + D1。
 仕様は [`plan.md`](./plan.md) を参照。
@@ -181,9 +181,9 @@ OAuth クライアントを 1 つ作成し、**次の 4 つのリダイレクト
 | 用途 | リダイレクト URI |
 | --- | --- |
 | Google ログイン (ローカル) | `http://localhost:5173/api/auth/callback/google` |
-| Google ログイン (本番) | `https://oclabo.branchead.com/api/auth/callback/google` |
-| Google カレンダー連携 (ローカル) | `https://oclabo.branchead.com/api/calendar/callback` |
-| Google カレンダー連携 (本番) | `https://oclabo.branchead.com/api/calendar/callback` |
+| Google ログイン (本番) | `https://oyster.branchead.com/api/auth/callback/google` |
+| Google カレンダー連携 (ローカル) | `http://localhost:5173/api/calendar/callback` |
+| Google カレンダー連携 (本番) | `https://oyster.branchead.com/api/calendar/callback` |
 
 - OAuth 同意画面に必要なスコープ:
   - ログイン: `openid` / `email`
@@ -237,7 +237,7 @@ npx wrangler secret put OWNER_EMAIL
 npx wrangler secret put GOOGLE_CLIENT_ID
 npx wrangler secret put GOOGLE_CLIENT_SECRET
 npx wrangler secret put RESEND_API_KEY  # 旧アカウントのメール確認を残す場合のみ
-npx wrangler secret put EMAIL_FROM   # 例: oclabo <noreply@mail.branchead.com>
+npx wrangler secret put EMAIL_FROM   # 例: Oyster <noreply@mail.branchead.com>
 npx wrangler r2 bucket create oclabo-files
 # 任意: LLM
 npx wrangler secret put LLM_API_URL
@@ -250,9 +250,11 @@ npm run db:migrate:remote
 npm run deploy
 ```
 
-`BETTER_AUTH_URL` は `wrangler.jsonc` の `vars` (既定 `https://oclabo.branchead.com`)。
+`BETTER_AUTH_URL` は `wrangler.jsonc` の `vars` (既定 `https://oyster.branchead.com`)。
 Google Cloud Console のリダイレクト URI は「[外部サービスの登録](#外部サービスの登録)」の一覧を登録する。
 Resend で送信ドメインを認証しておくこと。カスタムドメインの紐付けは Cloudflare ダッシュボードで行う。
+ドメイン変更前の `oclabo.branchead.com` は、Redirect Rule で `https://oyster.branchead.com` へ 301 する
+(リポジトリの設定には含まれないのでダッシュボードで設定する)。
 TeamRoom Durable Object の migration は `wrangler deploy` 時に適用される。
 
 ### 任意の外部連携

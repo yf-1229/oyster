@@ -12,7 +12,7 @@
 ## 技術構成 (仮決定)
 | 領域 | 採用 | 理由 |
 |---|---|---|
-| 実行基盤 | Cloudflare Workers + Static Assets | 指定済み。`oclabo.branchead.com` |
+| 実行基盤 | Cloudflare Workers + Static Assets | 指定済み。`oyster.branchead.com` |
 | フロント | React + Vite + TypeScript | SPA で十分。SSR 不要 |
 | UI | MUI を M3 トークンでテーマ調整 | Material 3 指定。自作より速い |
 | API | Hono | Workers ネイティブ |
