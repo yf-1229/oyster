@@ -588,6 +588,10 @@ export const MESSAGES = {
     ja: "API は組織に参加済み (メール確認済み + active) のアカウントだけが使えます。",
     en: "The API is available only to accounts that have joined an organization (email verified + active).",
   },
+  "docs.permissions.p6": {
+    ja: "グループにも招待コードがあります。ホームの「招待コードで参加」から入力すると自分で参加でき、設定タブから抜けることもできます。",
+    en: "Groups have their own invite codes too. Enter one from \"Join with invite code\" on Home to join a group yourself; you can also leave from the Settings tab.",
+  },
   "docs.permissions.link": { ja: "組織設定", en: "Organization settings" },
 
   "docs.history.title": { ja: "履歴とロールバック", en: "History and rollback" },

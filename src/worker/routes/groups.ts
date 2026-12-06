@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { recordAudit } from "../audit";
-import { getDb } from "../db/client";
+import { getDb, type AppDb } from "../db/client";
 import {
   groupMemberLevels,
   groupMembers,
@@ -13,17 +13,32 @@ import {
   user,
 } from "../db/schema";
 import { assignedGroupIds, seesAllGroups } from "../groups";
+import { normalizeInviteCode, newInviteCode } from "../orgs";
 import { requireOrgAdmin, requireUser } from "../middleware";
 import { canManageGroup } from "../permissions";
 import { broadcast } from "../realtime";
 import type { App } from "../types";
-import { groupInput, groupMemberInput, memberLevelInput } from "../validation";
+import { groupInput, groupMemberInput, memberLevelInput, organizationJoinInput } from "../validation";
 
 export const groupRoutes = new Hono<App>();
 
 groupRoutes.use("*", requireUser);
 
 type Group = typeof groups.$inferSelect;
+
+/** グループの招待コードが一意になるまで引き直す。 */
+async function uniqueGroupInviteCode(db: AppDb): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const code = newInviteCode();
+    const [existing] = await db
+      .select({ id: groups.id })
+      .from(groups)
+      .where(eq(groups.inviteCode, code))
+      .limit(1);
+    if (!existing) return code;
+  }
+  throw new Error("invite_code_collision");
+}
 
 function toGroup(row: Group) {
   return {
@@ -33,6 +48,22 @@ function toGroup(row: Group) {
     position: row.position,
     isPublic: row.isPublic,
   };
+}
+
+/** グループからの除外時に、所属・段階・そのグループ内の担当を消す。 */
+async function removeGroupMembership(db: AppDb, groupId: string, userId: string) {
+  const groupTaskIds = db.select({ id: tasks.id }).from(tasks).where(eq(tasks.groupId, groupId));
+  await db.batch([
+    db.delete(groupMembers).where(
+      and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)),
+    ),
+    db.delete(groupMemberLevels).where(
+      and(eq(groupMemberLevels.groupId, groupId), eq(groupMemberLevels.userId, userId)),
+    ),
+    db.delete(taskAssignees).where(
+      and(eq(taskAssignees.userId, userId), inArray(taskAssignees.taskId, groupTaskIds)),
+    ),
+  ]);
 }
 
 /** 現在の組織のグループだけ。owner/Admin は同じ組織の全グループ。 */
@@ -98,8 +129,21 @@ groupRoutes.get("/:id", async (c) => {
     .orderBy(asc(user.name));
 
   const viewerIsOwner = me.role === "owner";
+  const [manage, membership] = await Promise.all([
+    canManageGroup(db, me, id),
+    db
+      .select({ groupId: groupMembers.groupId })
+      .from(groupMembers)
+      .where(and(eq(groupMembers.groupId, id), eq(groupMembers.userId, me.id)))
+      .limit(1),
+  ]);
   return c.json({
-    group: toGroup(group),
+    group: {
+      ...toGroup(group),
+      // 招待コードはグループを管理できる人にだけ返す。
+      inviteCode: manage ? group.inviteCode : null,
+      isMember: membership.length > 0,
+    },
     members: members
       .filter((row) => viewerIsOwner || row.accountRole !== "owner")
       .map((row) => ({
@@ -122,6 +166,7 @@ groupRoutes.post("/", requireOrgAdmin, async (c) => {
   const me = c.get("user");
   if (!me.orgId) return c.json({ error: "forbidden" }, 403);
   const now = new Date();
+  const inviteCode = await uniqueGroupInviteCode(db);
   const [created] = await db
     .insert(groups)
     .values({
@@ -131,6 +176,7 @@ groupRoutes.post("/", requireOrgAdmin, async (c) => {
       orgId: me.orgId,
       position: Date.now(),
       isPublic: parsed.data.isPublic ?? false,
+      inviteCode,
       createdAt: now,
       updatedAt: now,
     })
@@ -255,18 +301,7 @@ groupRoutes.delete("/:id/members/:userId", requireOrgAdmin, async (c) => {
     .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)))
     .limit(1);
   if (!before) return c.json({ error: "not_found" }, 404);
-  const groupTaskIds = db.select({ id: tasks.id }).from(tasks).where(eq(tasks.groupId, groupId));
-  await db.batch([
-    db.delete(groupMembers).where(
-      and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)),
-    ),
-    db.delete(groupMemberLevels).where(
-      and(eq(groupMemberLevels.groupId, groupId), eq(groupMemberLevels.userId, userId)),
-    ),
-    db.delete(taskAssignees).where(
-      and(eq(taskAssignees.userId, userId), inArray(taskAssignees.taskId, groupTaskIds)),
-    ),
-  ]);
+  await removeGroupMembership(db, groupId, userId);
   await recordAudit(db, c.get("user").id, "delete", "groupMember", `${groupId}:${userId}`, {
     groupId,
     userId,
@@ -274,6 +309,94 @@ groupRoutes.delete("/:id/members/:userId", requireOrgAdmin, async (c) => {
   }, null);
   await broadcast(c.env, { entity: "permission", id: groupId, action: "update" });
   return c.body(null, 204);
+});
+
+/**
+ * 招待コードでグループに参加する。コードを持っている = 参加権 (組織と同じ方式)。
+ * 別組織のコードは存在ごと隠すため invalid_code にする。
+ */
+groupRoutes.post("/join", async (c) => {
+  const parsed = organizationJoinInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) {
+    return c.json({ error: "invalid_body", issues: parsed.error.issues }, 400);
+  }
+  const db = getDb(c.env.DB);
+  const me = c.get("user");
+  const code = normalizeInviteCode(parsed.data.inviteCode);
+  const [group] = await db.select().from(groups).where(eq(groups.inviteCode, code)).limit(1);
+  if (!group || group.orgId !== me.orgId) return c.json({ error: "invalid_code" }, 404);
+
+  const [already] = await db
+    .select({ groupId: groupMembers.groupId })
+    .from(groupMembers)
+    .where(and(eq(groupMembers.groupId, group.id), eq(groupMembers.userId, me.id)))
+    .limit(1);
+  if (already) return c.json({ error: "already_member" }, 409);
+
+  await db
+    .insert(groupMembers)
+    .values({ groupId: group.id, userId: me.id })
+    .onConflictDoNothing({ target: [groupMembers.groupId, groupMembers.userId] });
+  await recordAudit(db, me.id, "create", "groupMember", `${group.id}:${me.id}`, null, {
+    groupId: group.id,
+    userId: me.id,
+  });
+  await broadcast(c.env, { entity: "permission", id: group.id, action: "update" });
+  return c.json({ group: toGroup(group) }, 201);
+});
+
+/** グループから自分で抜ける。Admin の手を介さず、担当も外す。 */
+groupRoutes.post("/:id/leave", async (c) => {
+  const db = getDb(c.env.DB);
+  const me = c.get("user");
+  const groupId = c.req.param("id");
+  const [before] = await db
+    .select({ level: groupMemberLevels.level })
+    .from(groupMembers)
+    .leftJoin(
+      groupMemberLevels,
+      and(eq(groupMemberLevels.groupId, groupId), eq(groupMemberLevels.userId, me.id)),
+    )
+    .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, me.id)))
+    .limit(1);
+  if (!before) return c.json({ error: "not_found" }, 404);
+  await removeGroupMembership(db, groupId, me.id);
+  await recordAudit(db, me.id, "delete", "groupMember", `${groupId}:${me.id}`, {
+    groupId,
+    userId: me.id,
+    level: before.level,
+  }, null);
+  await broadcast(c.env, { entity: "permission", id: groupId, action: "update" });
+  return c.body(null, 204);
+});
+
+/** グループの招待コードを再発行する。Admin がコードの漏洩を疑ったときに使う。 */
+groupRoutes.post("/:id/invite-code/rotate", requireOrgAdmin, async (c) => {
+  const db = getDb(c.env.DB);
+  const groupId = c.req.param("id");
+  const me = c.get("user");
+  if (!(await canManageGroup(db, me, groupId))) {
+    return c.json({ error: "forbidden" }, 403);
+  }
+  const [before] = await db
+    .select({ name: groups.name, description: groups.description, isPublic: groups.isPublic })
+    .from(groups)
+    .where(eq(groups.id, groupId))
+    .limit(1);
+  if (!before) return c.json({ error: "not_found" }, 404);
+  const inviteCode = await uniqueGroupInviteCode(db);
+  const [updated] = await db
+    .update(groups)
+    .set({ inviteCode, updatedAt: new Date() })
+    .where(eq(groups.id, groupId))
+    .returning();
+  if (!updated) return c.json({ error: "not_found" }, 404);
+  await recordAudit(db, me.id, "update", "group", groupId, { ...before, inviteCode: null }, {
+    ...before,
+    inviteCode,
+  });
+  await broadcast(c.env, { entity: "group", id: groupId, action: "update" });
+  return c.json({ inviteCode });
 });
 
 groupRoutes.get("/:id/permissions", async (c) => {

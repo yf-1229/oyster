@@ -17,6 +17,25 @@ export type Membership = {
   permissions: PermissionKey[];
 };
 
+const CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+/** 推測困難な 10 桁の招待コード (紛らわしい 0/O/1/I を除く)。組織とグループで共用。 */
+export function newInviteCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(7));
+  let value = 0;
+  let bits = 0;
+  let code = "";
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5 && code.length < 10) {
+      code += CODE_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  return code;
+}
+
 /** 招待コードの照合キー。入力の前後空白を落として大文字に揃える (/orgs/join と同じ)。 */
 export function normalizeInviteCode(value: string | null | undefined): string {
   return (value ?? "").trim().toUpperCase();

@@ -174,6 +174,10 @@ export type Group = {
   position: number;
   /** 全員に公開するグループ (未所属でも閲覧できる)。 */
   isPublic: boolean;
+  /** グループの招待コード。グループを管理できる人にだけ返る。 */
+  inviteCode?: string | null;
+  /** リクエストしたユーザーが所属しているか (詳細取得時のみ)。 */
+  isMember?: boolean;
 };
 
 export type GroupMember = {

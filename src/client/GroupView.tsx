@@ -268,6 +268,22 @@ export function GroupView({
     );
   };
 
+  async function leaveGroup() {
+    const ok = await confirmDialog({
+      title: "グループから抜ける",
+      message: "このグループから抜けます。担当していたタスクからも外れます。",
+      confirmLabel: "抜ける",
+    });
+    if (!ok) return;
+    try {
+      await api(`/groups/${groupId}/leave`, { method: "POST" });
+      onChanged();
+      navigate("/home");
+    } catch {
+      setError("グループから抜けられませんでした");
+    }
+  }
+
   return (
     <Box>
       <Button
@@ -278,6 +294,15 @@ export function GroupView({
         ホームに戻る
       </Button>
       <PageHeader title={group?.name ?? "グループ"} description={group?.description ?? undefined} />
+
+      {/* Admin でないメンバーは自分で抜けられる (Admin はメンバー設定から除外する) */}
+      {group?.isMember && !isOwner && !isAdmin && !canManageGroup && (
+        <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1 }}>
+          <Button size="small" variant="outlined" color="error" onClick={() => void leaveGroup()}>
+            グループから抜ける
+          </Button>
+        </Box>
+      )}
 
       <Box sx={{ display: { xs: "block", md: "flex" }, gap: 4, alignItems: "flex-start" }}>
         {/* デスクトップ: サブタブを左の縦リストに置く */}
@@ -477,6 +502,33 @@ function GroupMembersPanel({
 
   const available = candidates.filter((user) => !members.some((member) => member.userId === user.id));
 
+  const [codeCopied, setCodeCopied] = useState(false);
+  const [rotating, setRotating] = useState(false);
+
+  async function copyCode() {
+    if (!group?.inviteCode) return;
+    try {
+      await navigator.clipboard.writeText(group.inviteCode);
+      setCodeCopied(true);
+      setTimeout(() => setCodeCopied(false), 2000);
+    } catch {
+      setError("コピーできませんでした");
+    }
+  }
+
+  async function rotateCode() {
+    setRotating(true);
+    setError(null);
+    try {
+      await api(`/groups/${groupId}/invite-code/rotate`, { method: "POST" });
+      await onGroupChanged();
+    } catch {
+      setError("招待コードを再発行できませんでした");
+    } finally {
+      setRotating(false);
+    }
+  }
+
   async function togglePublic(next: boolean) {
     if (!group) return;
     setPublicBusy(true);
@@ -504,6 +556,29 @@ function GroupMembersPanel({
         <Alert severity="error" sx={{ mb: 2 }}>
           {error}
         </Alert>
+      )}
+      {group?.inviteCode && (
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1}
+          sx={{ alignItems: { sm: "center" }, mb: 2, p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1 }}
+        >
+          <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+            <Typography sx={{ fontSize: 14, fontWeight: 600 }}>招待コード</Typography>
+            <Typography variant="caption" color="text.secondary">
+              共有すると、組織メンバーが自分でこのグループに参加できます。
+            </Typography>
+            <Typography sx={{ fontFamily: "monospace", fontSize: 15, fontWeight: 700, letterSpacing: 1 }}>
+              {group.inviteCode}
+            </Typography>
+          </Box>
+          <Button size="small" onClick={() => void copyCode()} disabled={codeCopied}>
+            {codeCopied ? "コピーしました" : "コピー"}
+          </Button>
+          <Button size="small" onClick={() => void rotateCode()} disabled={rotating}>
+            再発行
+          </Button>
+        </Stack>
       )}
       <FormControlLabel
         sx={{ m: 0, mb: 2, alignItems: "flex-start", gap: 1 }}

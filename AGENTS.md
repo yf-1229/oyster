@@ -24,6 +24,8 @@ Cloudflare Workers + React (Vite) + D1 の単一アプリ。仕様は `plan.md`�
 - `.dev.vars` は gitignore。`BETTER_AUTH_URL` は `.dev.vars` が `wrangler.jsonc` の `vars` を上書きする。
 - 権限は `src/shared/permissions.ts` が正。mutation を追加したら `can()` を呼ぶ。`group_id` はアプリ層で必須。`user.role` は owner/guest の 2 値で、実効権限は `organization_roles` の役職 × `group_member_levels`。Admin は `is_admin=1` の役職で全権限、カスタム役職に Admin 固定キー (`member.approve` / `member.suspend` / `role.manage` / `org.manage` / `group.permission`) は入れられない。
 - タスクの担当者は `task_assignees`。`tasks.assignee_id` は旧列。期限は JST の `YYYY-MM-DDTHH:mm`。
+- グループにも招待コードがある (`groups.invite_code`)。`POST /api/groups/join` で自分で参加、
+  `POST /api/groups/:id/leave` で脱退 (担当も外れる)。コードの表示・再発行は Admin のみ。
 
 ## 構造
 - `src/worker/` — Hono の入口 (`index.ts`)、better-auth、middleware、routes、Drizzle スキーマ

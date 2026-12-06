@@ -509,6 +509,8 @@ export const groups = sqliteTable("groups", {
   position: integer("position").notNull().default(0),
   /** 全員に公開 (未所属でも一覧に出て閲覧できる) グループかどうか。 */
   isPublic: integer("is_public", { mode: "boolean" }).notNull().default(false),
+  /** グループの招待コード。コードを知っている組織メンバーが自分で参加できる。 */
+  inviteCode: text("invite_code"),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
 });
