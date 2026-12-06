@@ -1,10 +1,18 @@
-import { and, desc, eq, isNull, like, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, like, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { recordAudit, currentRow } from "../audit";
 import { tallyEnabled } from "../features";
 import { getDb } from "../db/client";
 import { attachments, surveys, surveyAnalyses, surveyFeedback, tallySnapshots } from "../db/schema";
-import { canAccessGroup, groupOrgId, inOrg, orgScope, parseGroupId } from "../groups";
+import {
+  activeGroupIds,
+  canAccessGroup,
+  groupOrgId,
+  inOrg,
+  orgScope,
+  parseGroupId,
+  seesAllGroups,
+} from "../groups";
 import { requireUser } from "../middleware";
 import { can } from "../permissions";
 import { uploadRateLimited } from "../ratelimit";
@@ -147,7 +155,9 @@ function flattenTallyPayload(payload: unknown): { columns: string[]; rows: strin
   return { columns, rows };
 }
 
-async function groupCondition(  db: ReturnType<typeof getDb>,
+/** 一覧のグループ絞り込み。未指定なら承認済みの所属グループだけに限る。 */
+async function groupCondition(
+  db: ReturnType<typeof getDb>,
   user: App["Variables"]["user"],
   groupId: string | null,
 ) {
@@ -155,7 +165,9 @@ async function groupCondition(  db: ReturnType<typeof getDb>,
     if (!(await canAccessGroup(db, user, groupId))) return null;
     return eq(surveys.groupId, groupId);
   }
-  return undefined;
+  if (seesAllGroups(user)) return undefined;
+  const ids = await activeGroupIds(db, user.id);
+  return ids.length ? inArray(surveys.groupId, ids) : eq(surveys.groupId, "__none__");
 }
 
 surveyRoutes.get("/", async (c) => {

@@ -400,7 +400,10 @@ export async function desiredCalendarItems(
     const bySelector = selectors.some((selector) => {
       if (!row.groupId) return false;
       const role = membership.get(row.groupId);
-      return selector === "all" || (role !== undefined && selector === role);
+      // `all` は「そのグループの全員」なので、配るのはメンバーと owner だけ。
+      // ここで membership を見ないと、他グループのタスクが自分のカレンダーに入る。
+      if (selector === "all") return role !== undefined || account?.role === "owner";
+      return role !== undefined && selector === role;
     });
     if (!explicit.has(row.id) && !bySelector) continue;
     const item = taskCalendarItem(

@@ -2,6 +2,7 @@ import { type DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import {
+  desiredCalendarItems,
   ensureFeedToken,
   feedTokenUser,
   generateFeedToken,
@@ -273,5 +274,40 @@ describe("GET /calendar/feed.ics", () => {
     expect(otherBody).toContain("他人のタスク");
     expect(otherBody).not.toContain("oclabo-task-t1@oclabo");
     expect(sqlite).toBeTruthy();
+  });
+});
+
+describe("カレンダー同期の担当者ワイルドカード", () => {
+  it("`all` は同じグループのメンバーにだけ配る (他組織のタスクを混ぜない)", async () => {
+    const sqlite = newDatabase();
+    const now = 1_767_225_600_000;
+    sqlite.exec(`
+      INSERT INTO "user" ("id", "name", "email", "role", "status", "created_at", "updated_at")
+      VALUES
+        ('u1', 'A', 'a@example.com', 'guest', 'active', ${now}, ${now}),
+        ('u2', 'B', 'b@example.com', 'guest', 'active', ${now}, ${now});
+
+      INSERT INTO "groups" ("id", "name", "org_id", "position", "invite_code", "created_at", "updated_at")
+      VALUES ('ga', 'A', 'org-a', 0, 'CODEA', ${now}, ${now}), ('gb', 'B', 'org-b', 1, 'CODEB', ${now}, ${now});
+
+      INSERT INTO "group_members" ("group_id", "user_id", "status")
+      VALUES ('ga', 'u1', 'active'), ('gb', 'u2', 'active');
+      INSERT INTO "group_member_levels" ("group_id", "user_id", "level")
+      VALUES ('ga', 'u1', 'edit'), ('gb', 'u2', 'edit');
+
+      INSERT INTO "tasks"
+        ("id", "title", "description", "due_date", "position", "group_id", "created_by",
+         "created_at", "updated_at", "assignee_selectors")
+      VALUES
+        ('mine', '自分のグループ', NULL, '2026-01-02T10:00', 0, 'ga', 'u1', ${now}, ${now}, '["all"]'),
+        ('other', '他組織のタスク', '秘密', '2026-01-02T10:00', 0, 'gb', 'u2', ${now}, ${now}, '["all"]');
+    `);
+    const db = getDb(new TestD1(sqlite) as unknown as D1Database);
+    const items = await desiredCalendarItems(
+      db,
+      { BETTER_AUTH_URL: ORIGIN } as unknown as App["Bindings"],
+      "u1",
+    );
+    expect(items.map((item) => item.summary)).toEqual(["[タスク] 自分のグループ"]);
   });
 });

@@ -275,33 +275,44 @@ fileRoutes.patch("/order", async (c) => {
   }
   const db = getDb(c.env.DB);
   // D1 は 1 文 100 パラメータまでなので、id を 100 件ずつに分けてグループを引く。
-  const groupIds = new Set<string | null>();
+  // 権限判定と UPDATE の対象を同じ集合にする。クライアントが渡した id をそのまま
+  // UPDATE すると、組織の外の id を混ぜられたときに orgScope を素通りする。
+  const byGroup = new Map<string | null, string[]>();
   for (let index = 0; index < parsed.data.ids.length; index += 100) {
     const rows = await db
-      .select({ groupId: attachments.groupId })
+      .select({ id: attachments.id, groupId: attachments.groupId })
       .from(attachments)
       .where(
         and(
           inArray(attachments.id, parsed.data.ids.slice(index, index + 100)),
+          isNull(attachments.deletedAt),
           orgScope(attachments.orgId, c.get("orgIds")),
         ),
       );
-    for (const row of rows) groupIds.add(row.groupId);
+    for (const row of rows) {
+      byGroup.set(row.groupId, [...(byGroup.get(row.groupId) ?? []), row.id]);
+    }
   }
   // 同じグループの id が並ぶので、グループ単位で 1 回だけ権限を見る。
-  for (const groupId of groupIds) {
+  const allowed = new Set<string>();
+  for (const [groupId, ids] of byGroup) {
     if (!(await can(db, c.get("user"), groupId, "file.edit"))) {
       return c.json({ error: "forbidden" }, 403);
     }
+    for (const id of ids) allowed.add(id);
   }
   const now = new Date();
   // 1 枚ずつ UPDATE すると列の枚数 × DB 往復がかかるため、batch にまとめる。
   // D1 は 1 バッチ 100 ステートメントまでなので分割する。
-  const updates = parsed.data.ids.map((id, index) =>
-    db
-      .update(attachments)
-      .set({ position: index, status: parsed.data.status, updatedAt: now })
-      .where(and(eq(attachments.id, id), isNull(attachments.deletedAt)))
+  const updates = parsed.data.ids.flatMap((id, index) =>
+    allowed.has(id)
+      ? [
+          db
+            .update(attachments)
+            .set({ position: index, status: parsed.data.status, updatedAt: now })
+            .where(and(eq(attachments.id, id), isNull(attachments.deletedAt))),
+        ]
+      : [],
   );
   for (let start = 0; start < updates.length; start += 100) {
     const chunk = updates.slice(start, start + 100) as [

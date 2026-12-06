@@ -37,6 +37,8 @@ vi.mock("../src/worker/middleware", () => {
   };
 });
 
+import { fileRoutes } from "../src/worker/routes/files";
+import { surveyRoutes } from "../src/worker/routes/surveys";
 import { taskRoutes } from "../src/worker/routes/tasks";
 import type { SessionUser } from "../src/shared/tasks";
 
@@ -53,7 +55,9 @@ function setup() {
     INSERT INTO "groups" ("id", "name", "org_id", "position", "invite_code", "created_at", "updated_at")
     VALUES
       ('g2', '兄弟グループ', 'org-default', 1, 'GROUPCODE2', ${NOW}, ${NOW}),
-      ('g3', '別組織', 'org-other', 2, 'OTHERCODE1', ${NOW}, ${NOW});
+      ('g3', '別組織', 'org-other', 2, 'OTHERCODE1', ${NOW}, ${NOW}),
+      -- 旧データの「1 組織に複数グループ」。同じ組織の別グループは見えてはいけない。
+      ('g4', '同じ組織の別グループ', 'org-default', 3, 'GROUPCODE4', ${NOW}, ${NOW});
 
     UPDATE "groups" SET "org_id" = 'org-default', "invite_code" = 'GROUPCODE1' WHERE "id" = 'g1';
 
@@ -69,6 +73,20 @@ function setup() {
       ('t1', 'g1', '自分のグループ', 'todo', 0, 'peer', ${NOW}, ${NOW}),
       ('t2', 'g2', '兄弟グループ', 'todo', 0, 'peer', ${NOW}, ${NOW}),
       ('t3', 'g3', '別組織', 'todo', 0, 'peer', ${NOW}, ${NOW});
+
+    INSERT INTO "attachments"
+      ("id", "r2_key", "filename", "content_type", "size", "status", "position", "group_id", "org_id",
+       "uploaded_by", "created_at", "updated_at")
+    VALUES
+      ('file-mine', 'k1', 'mine.pdf', 'application/pdf', 1, 'todo', 0, 'g1', 'org-default', 'peer', ${NOW}, ${NOW}),
+      ('file-other', 'k2', 'other.pdf', 'application/pdf', 1, 'todo', 0, 'g3', 'org-other', 'stray', ${NOW}, ${NOW});
+
+    INSERT INTO "surveys"
+      ("id", "title", "file_name", "row_count", "columns", "r2_key", "group_id", "org_id", "created_by", "created_at")
+    VALUES
+      ('s-mine', '自分のアンケート', 'a.csv', 1, '[]', 'sk1', 'g1', 'org-default', 'peer', ${NOW}),
+      ('s-other', '他組織のアンケート', 'b.csv', 1, '[]', 'sk2', 'g3', 'org-other', 'stray', ${NOW}),
+      ('s-legacy', '同じ組織の別グループのアンケート', 'c.csv', 1, '[]', 'sk3', 'g4', 'org-default', 'stray', ${NOW});
   `);
   function userFor(id: string): SessionUser | null {
     const row = db
@@ -100,13 +118,23 @@ function setup() {
   }
   const app = new Hono();
   app.route("/tasks", taskRoutes);
+  app.route("/files", fileRoutes);
+  app.route("/surveys", surveyRoutes);
   const env = {
     DB: new TestD1(db) as unknown as D1Database,
     TEST_USER: userFor,
     TEST_ORG_IDS: orgIdsFor,
   };
-  const call = (path: string, user: string) =>
-    app.request(path, { headers: { "x-test-user": user } }, env);
+  const call = (path: string, user: string, body?: unknown, method = "GET") =>
+    app.request(
+      path,
+      {
+        method,
+        headers: { "x-test-user": user, "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      },
+      env,
+    );
   return { db, call };
 }
 
@@ -136,5 +164,40 @@ describe("承認待ちの所属のスコープ", () => {
     db.exec(`UPDATE "group_members" SET "status" = 'active' WHERE "user_id" = 'peer' AND "group_id" = 'g2'`);
     const response = await call("/tasks", "peer");
     expect(await titles(response)).toEqual(["兄弟グループ", "自分のグループ"]);
+  });
+});
+
+describe("書き込み先のスコープ", () => {
+  test("並べ替えは、見えない組織の id を混ぜても相手の行を動かさない", async () => {
+    const { db, call } = setup();
+    const response = await call(
+      "/files/order",
+      "peer",
+      { status: "done", ids: ["file-other"] },
+      "PATCH",
+    );
+    expect(response.status).toBe(204);
+    expect(
+      db
+        .prepare('SELECT "status", "position" FROM "attachments" WHERE "id" = ?')
+        .get("file-other"),
+    ).toEqual({ status: "todo", position: 0 });
+    // 自分のファイルはこれまで通り動く
+    expect(
+      (
+        await call("/files/order", "peer", { status: "done", ids: ["file-mine"] }, "PATCH")
+      ).status,
+    ).toBe(204);
+    expect(
+      db.prepare('SELECT "status" FROM "attachments" WHERE "id" = ?').get("file-mine"),
+    ).toEqual({ status: "done" });
+  });
+
+  test("アンケート一覧は承認済みの所属グループだけを返す", async () => {
+    const { call } = setup();
+    const response = await call("/surveys", "peer");
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { surveys: Array<{ title: string }> };
+    expect(body.surveys.map((survey) => survey.title)).toEqual(["自分のアンケート"]);
   });
 });
