@@ -4,7 +4,7 @@ import type { SessionUser } from "../../shared/tasks";
 import { getDb } from "../db/client";
 import { attachments, fileChunks } from "../db/schema";
 import { suggestLabelsByKeyword } from "../files/labels";
-import { activeGroupIds, seesAllGroups } from "../groups";
+import { activeGroupIds } from "../groups";
 import type { Bindings } from "../types";
 import { scoreLabelsWithClef } from "./clef";
 
@@ -44,7 +44,6 @@ async function groupFilter(
   groupId: string | null,
 ): Promise<SQL> {
   if (groupId) return eq(attachments.groupId, groupId);
-  if (seesAllGroups(user)) return sql`1 = 1`;
   const ids = await activeGroupIds(db, user.id);
   return ids.length ? inArray(attachments.groupId, ids) : eq(attachments.groupId, "__none__");
 }

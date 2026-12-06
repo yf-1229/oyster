@@ -259,3 +259,37 @@ Web Push・WebSocket・自動化) に集中した。以下を修正した。
 - レート制限は引き続きアイソレート単位のメモリ (Platform の ratelimits は DO ベースなので
   GUEST/UPLOAD/join は大丈夫、better-auth 分は従前どおり)。
 
+## オーナー権限の再設計 (2026-12-06)
+
+一般ユーザーの受け入れにあたり、「owner は全グループを見られる」設計を廃止した。
+owner はサービス提供者 (運営) であり、ユーザー・グループの情報は原則閲覧できない。
+
+| # | 変更 | 対象 |
+|---|---|---|
+| 1 | `seesAllGroups` を削除し、owner も一覧・中身・検索・ダイジェスト・AI 検索・カレンダー・エクスポート・DO の全経路で `activeGroupIds` / `canAccessGroup` / 段階制に従う | `src/worker/groups.ts` と全 route |
+| 2 | `can()` / `canManageGroup` / `effectivePermissions` から owner バイパスを削除。groupId 無しの全体操作 (全体エクスポート) は誰もできない | `src/worker/permissions.ts` |
+| 3 | 監査ログとロールバックをグループスコープに: 対象グループの manage だけが閲覧・実行。owner はアカウント管理操作 (`user` / `apiToken`) のログのみ。ログ行に group_id は持たせず、読み出し時に entity から解決する (`src/worker/audit-scope.ts`) | `src/worker/routes/history.ts` |
+| 4 | 参加リクエストの通知をグループの manage だけに限定 (owner への横断メタデータ送信を廃止) | `src/worker/routes/groups.ts` |
+| 5 | `GET /api/admin/users` は承認待ち・停止中のアカウントだけを返す (稼働中ユーザーの情報は運営に出さない)。承認・停止・ファネルは owner 専用のまま | `src/worker/routes/admin.ts` |
+| 6 | カレンダー ICS の担当ワイルドカード `owner` はグループの manage (admin) に展開する。groupId が null の旧データ (DO の文書・チェックリスト・コメント) は owner 含め誰にも開かせない | `src/worker/calendar.ts` / `room.ts` / `comments.ts` |
+| 7 | 履歴 UI をグループ設定の「履歴」タブ (manage のみ) に移し、`/api/history?groupId=` で絞る | `src/client/GroupView.tsx` / `HistoryPage.tsx` |
+| 8 | プライバシーポリシーに「運営者によるアクセス」を追加、利用規約の登録・コンテンツ条項を現状に合わせて改定 | `src/shared/i18n.ts` |
+
+### 実測
+
+- `test/owner-privacy.test.ts` (新規): owner の一覧・詳細・タスクが所属グループ限定、
+  段階制のまま (manage でなければ招待コード再発行・履歴は不可)、監査ログのスコープ
+  (manage は自グループ分のみ、owner は user 系のみ、一般メンバーは空)、ロールバックが
+  対象グループの manage だけ成功。
+- 既存テストの owner 挙動の期待値を更新 (`data-isolation` / `group-join` / `search`)。
+- `npm run typecheck` / `npm test` (43 files / 455 tests) / `npm run build` はすべて成功。
+
+### 残存リスク (受容)
+
+- 監査ログのグループ解決は読み出し時なので、行が消えた旧ログ (削除済みグループ等) は
+  誰にも見えない。ページングも「多めに取得してから絞る」ため件数が厳密ではない。
+  ログ件数が増えたら `audit_logs.group_id` 列の追加を検討する。
+- `organizations` 系の監査ログは 1 グループ 1 組織の対応で解決するため、旧データの
+  組織 (グループが消えたもの) は解決不能として非表示になる。
+- groupId が null の旧コンテンツ (attachments / tasks / comments の一部) は本番に残って
+  いる場合、誰も開けなくなる。公開前に `SELECT count(*) FROM attachments WHERE group_id IS NULL AND deleted_at IS NULL` 等で確認し、必要なら `g1` へ移行する。

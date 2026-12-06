@@ -625,8 +625,8 @@ export const MESSAGES = {
   },
   "legal.terms.s1h": { ja: "第2条 (利用登録)", en: "Article 2 (Registration)" },
   "legal.terms.s1b": {
-    ja: "本サービスの利用には、アカウント登録およびオーナーによる承認が必要です。登録は Google アカウントまたはメールアドレス (ワンタイムコード認証) で行います。虚偽の情報を提供した場合、登録を取り消すことがあります。",
-    en: "Use of the Service requires account registration and owner approval. You can register with a Google account or an email address (one-time code verification). We may cancel registrations that provide false information.",
+    ja: "本サービスの利用には、アカウント登録 (Google アカウントまたはメールアドレスとワンタイムコード認証) が必要です。虚偽の情報を提供した場合、登録を取り消すことがあります。グループへの参加は、各グループの招待コードにより行い、グループの管理メンバーの承認によります。",
+    en: "Use of the Service requires account registration (Google account, or an email address with one-time code verification). We may cancel registrations that provide false information. Joining a group is done via that group's invite code and is subject to approval by the group's managing members.",
   },
   "legal.terms.s2h": { ja: "第3条 (アカウントの管理)", en: "Article 3 (Account management)" },
   "legal.terms.s2b": {
@@ -640,8 +640,8 @@ export const MESSAGES = {
   },
   "legal.terms.s4h": { ja: "第5条 (コンテンツの扱い)", en: "Article 5 (Content handling)" },
   "legal.terms.s4b": {
-    ja: "利用者が本サービスに登録したタスク、決定事項、ファイル、議事録等のデータについて、グループ内での共有を目的として保存・表示します。データの著作権等の権利は、元の権利者に帰属します。",
-    en: "Data you register in the Service, such as tasks, decisions, files, and meeting notes, is stored and displayed for the purpose of sharing within your group. Copyrights and other rights in the data remain with the original rights holders.",
+    ja: "利用者が本サービスに登録したタスク、決定事項、ファイル、議事録等のデータについて、グループ内での共有を目的として保存・表示します。データの著作権等の権利は、元の権利者に帰属します。運営者はグループの内容を監視・閲覧せず、各グループのデータの管理はそのグループの管理メンバーが行います。",
+    en: "Data you register in the Service, such as tasks, decisions, files, and meeting notes, is stored and displayed for the purpose of sharing within your group. Copyrights and other rights in the data remain with the original rights holders. The operator does not monitor or view group content; each group's data is managed by that group's managing members.",
   },
   "legal.terms.s5h": { ja: "第6条 (サービスの提供・変更・終了)", en: "Article 6 (Provision, changes, and termination)" },
   "legal.terms.s5b": {
@@ -670,33 +670,38 @@ export const MESSAGES = {
     ja: "収集した情報は、以下の目的に限定して利用します。\n・ユーザー認証とアカウント管理 (承認、権限管理)\n・グループ内でのデータ共有・リアルタイム同期・通知の提供\n・問い合わせ等への対応\n・サービスの品質向上と不正利用の防止",
     en: "Collected information is used only for the following purposes.\n・User authentication and account management (approval, permission management)\n・Data sharing within groups, real-time sync, and notifications\n・Responding to inquiries\n・Improving service quality and preventing unauthorized use",
   },
-  "legal.privacy.s2h": { ja: "3. 保存と提供先", en: "3. Storage and recipients" },
+  "legal.privacy.s2h": { ja: "3. 運営者によるアクセス", en: "3. Operator access" },
   "legal.privacy.s2b": {
+    ja: "私たちはサービスの提供者であり、グループ内のデータ (タスク、ファイル、議事録、アンケート、コメントなど) を閲覧・監視しません。グループのデータはそのグループの承認済みメンバーだけがアクセスでき、変更履歴 (監査ログ) とロールバックも各グループの管理メンバーが管理します。運営者が確認できるのは、運営に必要な以下の最小限の情報だけです。\n・承認・停止などアカウント管理に必要な情報 (承認待ち・停止中アカウントのメールアドレスと表示名)\n・アカウント管理操作の履歴 (誰がいつ承認・停止したか)\n・個人を識別しない集計された利用統計 (週次の登録・利用件数)",
+    en: "We are the service provider and do not view or monitor data inside groups (tasks, files, meeting notes, surveys, comments, and so on). Group data is accessible only to that group's approved members, and its change history (audit logs) and rollback are managed by the group's managing members. The operator can only access the minimum information needed to operate the service.\n・Information needed for account management, such as approval and suspension (email addresses and display names of pending or suspended accounts)\n・History of account-management operations (who approved or suspended whom, and when)\n・Aggregated usage statistics that do not identify individuals (weekly registration and usage counts)",
+  },
+  "legal.privacy.s3h": { ja: "4. 保存と提供先", en: "4. Storage and recipients" },
+  "legal.privacy.s3b": {
     ja: "データは本サービスの基盤 (Cloudflare) 上に保存されます。利用者の同意なく、第三者に個人情報を提供することはありません。法令に基づく正当な要求を受けた場合を除きます。",
     en: "Data is stored on the Service's infrastructure (Cloudflare). We do not provide personal information to third parties without your consent, except in response to a lawful request under applicable law.",
   },
-  "legal.privacy.s3h": { ja: "4. 外部サービス", en: "4. External services" },
-  "legal.privacy.s3b": {
+  "legal.privacy.s4h": { ja: "5. 外部サービス", en: "5. External services" },
+  "legal.privacy.s4b": {
     ja: "本サービスは、以下の目的で外部サービスを利用する場合があります。\n・メール送信 (ワンタイムコード、通知メール): メールアドレス (Resend)\n・Google による認証: 認証に必要な最小限の情報\nこれらの各サービスの定めるプライバシーポリシーが適用されます。",
     en: "The Service may use external services for the following purposes.\n・Email delivery (one-time codes, notification emails): email address (Resend)\n・Google authentication: the minimum information required for authentication\nThe privacy policies of each of these services apply.",
   },
-  "legal.privacy.s4h": { ja: "5. Cookie と類似技術", en: "5. Cookies and similar technologies" },
-  "legal.privacy.s4b": {
+  "legal.privacy.s5h": { ja: "6. Cookie と類似技術", en: "6. Cookies and similar technologies" },
+  "legal.privacy.s5b": {
     ja: "本サービスは、ログイン状態の保持のため、セッション Cookie を使用します。広告やトラッキングを目的とした Cookie は使用しません。",
     en: "The Service uses session cookies to keep you logged in. We do not use cookies for advertising or tracking.",
   },
-  "legal.privacy.s5h": { ja: "6. 保存期間と削除", en: "6. Retention and deletion" },
-  "legal.privacy.s5b": {
+  "legal.privacy.s6h": { ja: "7. 保存期間と削除", en: "7. Retention and deletion" },
+  "legal.privacy.s6b": {
     ja: "アカウント情報と関連データは、サービスの利用期間中保存します。退会またはデータ削除の希望がある場合は、管理者に連絡してください。合理的な期間内に削除します。",
     en: "Account information and related data are retained while you use the Service. If you wish to close your account or delete data, contact the administrator. We will delete it within a reasonable period.",
   },
-  "legal.privacy.s6h": { ja: "7. セキュリティ", en: "7. Security" },
-  "legal.privacy.s6b": {
+  "legal.privacy.s7h": { ja: "8. セキュリティ", en: "8. Security" },
+  "legal.privacy.s7b": {
     ja: "通信は HTTPS で暗号化され、アクセスは権限によって制御されます。とはいえ、インターネット上でのデータ送受信における完全な安全性を保証するものではありません。",
     en: "Communications are encrypted with HTTPS, and access is controlled by permissions. However, we do not guarantee complete security for data sent and received over the internet.",
   },
-  "legal.privacy.s7h": { ja: "8. 変更とお問い合わせ", en: "8. Changes and contact" },
-  "legal.privacy.s7b": {
+  "legal.privacy.s8h": { ja: "9. 変更とお問い合わせ", en: "9. Changes and contact" },
+  "legal.privacy.s8b": {
     ja: "本ポリシーは必要に応じて変更し、本ページで告知します。ご質問や削除のご依頼は、管理者のメールアドレス宛にお願いします。",
     en: "We may change this policy as needed and will announce changes on this page. For questions or deletion requests, contact the administrator's email address.",
   },

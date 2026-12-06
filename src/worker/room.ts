@@ -102,8 +102,6 @@ export class TeamRoom {
       if (header) {
         const parsed = JSON.parse(header) as { id?: string; role?: string };
         if (parsed.id) tags[0] = `u:${parsed.id}`;
-        // owner だけは全グループの文書を開ける (グループ所属の判定は join で行う)。
-        if (parsed.role === "owner") tags.push("r:owner");
       }
     } catch {
       // fall through with anonymous tag
@@ -278,13 +276,10 @@ export class TeamRoom {
     }
     const db = getDb(this.env.DB);
     // 立場はハンドシェイク時にサーバーが付けたタグから取る (クライアント申告は使わない)。
-    const role = this.state.getTags(socket).includes("r:owner")
-      ? ("owner" as const)
-      : ("guest" as const);
-    const user = { id: userId, role };
-    // どのグループにも属さない旧データの文書は owner 以外には開かせない
+    const user = { id: userId, role: "guest" as const };
+    // どのグループにも属さない旧データの文書は誰にも開かせない
     // (canAccessGroup は groupId=null を「誰でも可」としてしまうため、ここで弾く)。
-    if (!meta.groupId && role !== "owner") {
+    if (!meta.groupId) {
       this.send(socket, { t: "error", doc: docId, code: "forbidden" });
       return;
     }
@@ -333,10 +328,9 @@ export class TeamRoom {
       if (!session.docId) continue;
       const doc = this.docs.get(session.docId);
       const groupId = doc?.groupId ?? null;
-      const isOwner = this.state.getTags(socket).includes("r:owner");
-      const viewer = { id: session.userId, role: isOwner ? ("owner" as const) : ("guest" as const) };
-      // グループに属さない旧データの文書は owner 以外には開かせない (join と同じ判定)。
-      let allowed = isOwner || !!groupId;
+      const viewer = { id: session.userId, role: "guest" as const };
+      // グループに属さない旧データの文書は誰にも開かせない (join と同じ判定)。
+      let allowed = !!groupId;
       if (allowed) allowed = await canAccessGroup(db, viewer, groupId);
       if (allowed) {
         const [account] = await db

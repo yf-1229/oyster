@@ -58,7 +58,7 @@ type TabKey =
   | "settings";
 
 type ElementView = "files" | "surveys";
-/** 「設定」タブ内のサブビュー。メンバーはグループの manage、履歴は owner だけ。 */
+/** 「設定」タブ内のサブビュー。メンバーと履歴はグループの manage だけ。 */
 type SettingsView = "basic" | "members" | "history";
 
 const TAB_LABELS: Record<TabKey, string> = {
@@ -110,10 +110,9 @@ export function GroupView({
   const [fileId, setFileId] = useState<string | null>(null);
   const [fileDirty, setFileDirty] = useState(false);
 
-  const isOwner = role === "owner";
   const { can, canManageGroup } = usePermissions();
   const confirmDialog = useConfirm();
-  const showSettings = isOwner || canManageGroup || can("export.run");
+  const showSettings = canManageGroup || can("export.run");
 
   const load = useCallback(async () => {
     const cached = cacheGet<{ group: Group }>(`/groups/${groupId}`);
@@ -149,10 +148,8 @@ export function GroupView({
   const settingsItems: Array<{ value: SettingsView; label: string }> = [
     { value: "basic", label: "グループ設定" },
   ];
-  if (isOwner || canManageGroup) {
+  if (canManageGroup) {
     settingsItems.push({ value: "members", label: "メンバー" });
-  }
-  if (isOwner) {
     settingsItems.push({ value: "history", label: "履歴" });
   }
 
@@ -277,7 +274,7 @@ export function GroupView({
       <PageHeader title={group?.name ?? "グループ"} description={group?.description ?? undefined} />
 
       {/* Admin でないメンバーは自分で抜けられる (Admin はメンバー設定から除外する) */}
-      {group?.isMember && !isOwner && !canManageGroup && (
+      {group?.isMember && !canManageGroup && (
         <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1 }}>
           <Button size="small" variant="outlined" color="error" onClick={() => void leaveGroup()}>
             グループから抜ける
@@ -410,14 +407,16 @@ export function GroupView({
                   {settingsView === "basic" && (
                     <SettingsPage version={version} groupId={groupId} />
                   )}
-                  {settingsView === "members" && (isOwner || canManageGroup) && (
+                  {settingsView === "members" && canManageGroup && (
                     <GroupMembersPanel
                       group={group}
                       onGroupChanged={load}
                       groupId={groupId}
                     />
                   )}
-                  {settingsView === "history" && isOwner && <HistoryPage version={version} />}
+                  {settingsView === "history" && canManageGroup && (
+                    <HistoryPage version={version} groupId={groupId} />
+                  )}
                 </Box>
               )}
             </>

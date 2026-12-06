@@ -55,21 +55,22 @@ function summary(log: HistoryLog) {
   return typeof title === "string" ? title : log.entityId;
 }
 
-export function HistoryPage({ version }: { version: number }) {
+export function HistoryPage({ version, groupId }: { version: number; groupId: string }) {
   const [logs, setLogs] = useState<HistoryLog[]>([]);
   const confirmDialog = useConfirm();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const query = `/history?limit=100&groupId=${encodeURIComponent(groupId)}`;
 
   const load = useCallback(async () => {
-    const cached = cacheGet<{ logs: HistoryLog[] }>("/history?limit=100");
+    const cached = cacheGet<{ logs: HistoryLog[] }>(query);
     if (cached) {
       setLogs(cached.logs);
       setError(null);
       setLoading(false);
     }
     try {
-      const data = await api<{ logs: HistoryLog[] }>("/history?limit=100");
+      const data = await api<{ logs: HistoryLog[] }>(query);
       setLogs(data.logs);
       setError(null);
     } catch {
@@ -77,7 +78,7 @@ export function HistoryPage({ version }: { version: number }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [query]);
 
   useEffect(() => {
     void load();
@@ -95,7 +96,7 @@ export function HistoryPage({ version }: { version: number }) {
 
   return (
     <Box>
-      <PageHeader title="履歴" description="すべての変更を記録し、オーナーが1操作ずつ戻せます" />
+      <PageHeader title="履歴" description="グループ内の変更を記録し、管理メンバーが1操作ずつ戻せます" />
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>

@@ -10,7 +10,6 @@ import {
   orgScope,
   parseGroupId,
   scrubUserId,
-  seesAllGroups,
   visibleUserIdSet,
 } from "../groups";
 import { requireUser } from "../middleware";
@@ -32,7 +31,6 @@ async function minuteGroupCondition(
     if (!(await canAccessGroup(db, current, groupId))) return null;
     return eq(minutes.groupId, groupId);
   }
-  if (seesAllGroups(current)) return undefined;
   const ids = await activeGroupIds(db, current.id);
   return ids.length ? inArray(minutes.groupId, ids) : eq(minutes.groupId, "__none__");
 }

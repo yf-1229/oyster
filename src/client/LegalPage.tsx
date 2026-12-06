@@ -14,7 +14,7 @@ const LEGAL_DOCS: Record<
   { updated: string; sections: Array<{ h: MessageKey; b: MessageKey }> }
 > = {
   terms: {
-    updated: "2026-11-13",
+    updated: "2026-12-06",
     sections: [
       { h: "legal.terms.s0h", b: "legal.terms.s0b" },
       { h: "legal.terms.s1h", b: "legal.terms.s1b" },
@@ -27,7 +27,7 @@ const LEGAL_DOCS: Record<
     ],
   },
   privacy: {
-    updated: "2026-11-13",
+    updated: "2026-12-06",
     sections: [
       { h: "legal.privacy.s0h", b: "legal.privacy.s0b" },
       { h: "legal.privacy.s1h", b: "legal.privacy.s1b" },
@@ -37,6 +37,7 @@ const LEGAL_DOCS: Record<
       { h: "legal.privacy.s5h", b: "legal.privacy.s5b" },
       { h: "legal.privacy.s6h", b: "legal.privacy.s6b" },
       { h: "legal.privacy.s7h", b: "legal.privacy.s7b" },
+      { h: "legal.privacy.s8h", b: "legal.privacy.s8b" },
     ],
   },
   /** MIT ライセンス下の第三者コンテンツの著作権表示。 */

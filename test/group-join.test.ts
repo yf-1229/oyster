@@ -139,11 +139,11 @@ describe("グループ招待コード", () => {
       .prepare(`SELECT COUNT(*) AS "n" FROM "audit_logs" WHERE "entity_type" = 'groupMember' AND "action" = 'create'`)
       .get() as { n: number };
     expect(audit.n).toBeGreaterThan(0);
-    // g2 の管理者 (manager) にだけ参加リクエストが届く
+    // g2 の管理者 (manager) にだけ参加リクエストが届く (owner には横断情報が届かない)
     const notified = db
       .prepare(`SELECT "user_id" FROM "notifications" WHERE "type" = 'group_join_request'`)
       .all() as Array<{ user_id: string }>;
-    expect(notified.map((row) => row.user_id).sort()).toEqual(["manager", "owner"]);
+    expect(notified.map((row) => row.user_id).sort()).toEqual(["manager"]);
   });
 
   test("コードは組織の境界を持たない (別 org のコードでも参加できる)", async () => {
@@ -172,8 +172,9 @@ describe("グループ招待コード", () => {
     expect(managed.group.isMember).toBe(true);
 
     // 未所属の人はグループの中身を開けない (承認待ちでも 403)。
+    // owner (運営) も未所属なら例外なく開けない。
     expect((await call("GET", "/groups/g2", "joiner")).status).toBe(403);
-    expect((await call("GET", "/groups/g2", "owner")).status).toBe(200);
+    expect((await call("GET", "/groups/g2", "owner")).status).toBe(403);
 
     // 参加している一般メンバーはコード無し + isMember true。
     const member = (await (await call("GET", "/groups/g1", "member")).json()) as {

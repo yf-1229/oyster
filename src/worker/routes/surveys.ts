@@ -11,7 +11,6 @@ import {
   inOrg,
   orgScope,
   parseGroupId,
-  seesAllGroups,
 } from "../groups";
 import { requireUser } from "../middleware";
 import { can } from "../permissions";
@@ -165,7 +164,6 @@ async function groupCondition(
     if (!(await canAccessGroup(db, user, groupId))) return null;
     return eq(surveys.groupId, groupId);
   }
-  if (seesAllGroups(user)) return undefined;
   const ids = await activeGroupIds(db, user.id);
   return ids.length ? inArray(surveys.groupId, ids) : eq(surveys.groupId, "__none__");
 }

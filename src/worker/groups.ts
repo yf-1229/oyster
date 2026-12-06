@@ -5,11 +5,6 @@ import type { GroupMemberStatus } from "../shared/tasks";
 
 type User = { id: string; role?: string };
 
-/** owner (運営) だけが全グループを見られる。グループの管理者は自分のグループだけ。 */
-export function seesAllGroups(user: User) {
-  return user.role === "owner";
-}
-
 /** 参加しているグループ (承認待ちを含む)。一覧表示と「承認待ち」の判定に使う。 */
 export async function assignedGroupIds(db: AppDb, userId: string) {
   const rows = await db
@@ -30,10 +25,9 @@ export async function activeGroupIds(db: AppDb, userId: string) {
 
 /**
  * ユーザーが参加しているグループの組織 ID。テナント境界 (行単位の org_id) を
- * 引くのに使う。owner は全組織を見るため null。
+ * 引くのに使う。owner も参加しているグループの組織しか見えない。
  */
 export async function memberOrgIds(db: AppDb, user: User): Promise<string[] | null> {
-  if (seesAllGroups(user)) return null;
   const rows = await db
     .select({ orgId: groups.orgId })
     .from(groupMembers)
@@ -44,7 +38,7 @@ export async function memberOrgIds(db: AppDb, user: User): Promise<string[] | nu
 
 /**
  * 行の org_id を、そのユーザーが見られる組織に絞る。
- * null は「絞らない」(owner)、空配列は「どの組織も見えない」。
+ * null は「絞らない」(今は誰も該当しない)、空配列は「どの組織も見えない」。
  */
 export function orgScope(column: AnyColumn, orgIds: string[] | null | undefined) {
   if (!orgIds) return undefined;
@@ -58,9 +52,8 @@ export function inOrg(orgIds: string[] | null | undefined, orgId: string | null 
   return !!orgId && orgIds.includes(orgId);
 }
 
-/** owner は全員、それ以外は自分が承認済みで参加しているグループのメンバーだけ。 */
+/** 自分が承認済みで参加しているグループのメンバーだけ。owner も同じ。 */
 export async function visibleMemberIds(db: AppDb, user: User): Promise<string[] | null> {
-  if (seesAllGroups(user)) return null;
   const groupIds = await activeGroupIds(db, user.id);
   if (groupIds.length === 0) return [user.id];
   const rows = await db
@@ -94,17 +87,13 @@ export async function groupMemberStatus(
   return row?.status ?? null;
 }
 
-/** 承認済みのメンバーか owner だけがグループの中身を読める。 */
+/**
+ * 承認済みのメンバーだけがグループの中身を読める。owner (運営) も例外なく
+ * 所属していなければ読めない。groupId が null の旧データは呼び出し側の
+ * org スコープと room 側の判定に任せる。
+ */
 export async function canAccessGroup(db: AppDb, user: User, groupId: string | null) {
   if (!groupId) return true;
-  if (seesAllGroups(user)) {
-    const [group] = await db
-      .select({ id: groups.id })
-      .from(groups)
-      .where(eq(groups.id, groupId))
-      .limit(1);
-    return !!group;
-  }
   const [row] = await db
     .select({ groupId: groupMembers.groupId })
     .from(groupMembers)

@@ -256,9 +256,9 @@ export function commentRecipients(
 }
 
 /**
- * 通知先 (作成者・担当者) のうち、今も対象グループの承認済みメンバー
- * (または運営 owner) で有効なアカウントだけを残す。脱退済みの作成者に
- * コメントのプレビューが通知で流れ続けるのを防ぐ。
+ * 通知先 (作成者・担当者) のうち、今も対象グループの承認済みメンバーで
+ * 有効なアカウントだけを残す。脱退済みの作成者にコメントのプレビューが
+ * 通知で流れ続けるのを防ぐ。
  */
 export async function filterActiveWatchers(
   db: Db,
@@ -268,7 +268,7 @@ export async function filterActiveWatchers(
   if (userIds.length === 0) return [];
   const ids = [...new Set(userIds)];
   const accounts = await db
-    .select({ id: user.id, role: user.role, status: user.status })
+    .select({ id: user.id, status: user.status })
     .from(user)
     .where(inArray(user.id, ids));
   const accountById = new Map(accounts.map((row) => [row.id, row]));
@@ -288,7 +288,7 @@ export async function filterActiveWatchers(
   return ids.filter((id) => {
     const account = accountById.get(id);
     if (!account || account.status !== "active") return false;
-    return account.role === "owner" || memberIds.has(id);
+    return memberIds.has(id);
   });
 }
 

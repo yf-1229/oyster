@@ -15,7 +15,6 @@ import {
   orgScope,
   parseGroupId,
   scrubUserId,
-  seesAllGroups,
   visibleUserIdSet,
 } from "../groups";
 import { requireUser } from "../middleware";
@@ -96,7 +95,7 @@ fileRoutes.get("/", async (c) => {
       return c.json({ error: "forbidden" }, 403);
     }
     group = eq(attachments.groupId, groupId);
-  } else if (!seesAllGroups(c.get("user"))) {
+  } else {
     const ids = await activeGroupIds(db, c.get("user").id);
     group = ids.length ? inArray(attachments.groupId, ids) : eq(attachments.groupId, "__none__");
   }

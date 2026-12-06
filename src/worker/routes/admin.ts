@@ -1,4 +1,4 @@
-import { eq, notLike } from "drizzle-orm";
+import { and, eq, ne, notLike } from "drizzle-orm";
 import { Hono } from "hono";
 import { DELETED_USER_EMAIL_SUFFIX } from "../../shared/domain";
 import { recordAudit } from "../audit";
@@ -24,11 +24,13 @@ const userColumns = {
 };
 
 adminRoutes.get("/users", async (c) => {
-  const rows = await getDb(c.env.DB)
+  const db = getDb(c.env.DB);
+  // 運営に必要なのは承認・停止の対象だけ。アクティブなユーザーの情報は出さない。
+  const rows = await db
     .select(userColumns)
     .from(users)
     // 退会済み (匿名化された) ユーザーは管理対象から外す
-    .where(notLike(users.email, `%${DELETED_USER_EMAIL_SUFFIX}`));
+    .where(and(notLike(users.email, `%${DELETED_USER_EMAIL_SUFFIX}`), ne(users.status, "active")));
   return c.json({ users: rows });
 });
 

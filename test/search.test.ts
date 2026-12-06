@@ -56,11 +56,15 @@ describe("GET /search", () => {
     const db = newDatabase();
     db.exec(`
       INSERT INTO "user" ("id", "name", "email", "email_verified", "role", "status", "created_at", "updated_at")
-      VALUES ('u1', 'Owner', 'owner@example.com', 1, 'owner', 'active', ${NOW}, ${NOW});
+      VALUES ('u1', 'Member', 'member@example.com', 1, 'guest', 'active', ${NOW}, ${NOW});
 
       INSERT INTO "groups" ("id", "name", "created_at", "updated_at")
       VALUES ('g1', 'Group', ${NOW}, ${NOW})
       ON CONFLICT("id") DO NOTHING;
+
+      INSERT INTO "group_members" ("group_id", "user_id", "status")
+      VALUES ('g1', 'u1', 'active')
+      ON CONFLICT("group_id", "user_id") DO NOTHING;
 
       INSERT INTO "minutes" ("id", "title", "held_at", "body_markdown", "group_id", "created_by", "created_at", "updated_at")
       VALUES ('m1', '週次定例', '2026-01-05', '今日はカンバンで進めます。', 'g1', 'u1', ${NOW}, ${NOW});
@@ -73,9 +77,9 @@ describe("GET /search", () => {
 
     const user: SessionUser = {
       id: "u1",
-      name: "Owner",
-      email: "owner@example.com",
-      role: "owner",
+      name: "Member",
+      email: "member@example.com",
+      role: "guest",
       status: "active",
       emailVerified: true,
       aiEnabled: true,

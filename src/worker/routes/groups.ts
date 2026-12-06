@@ -14,7 +14,7 @@ import {
   user,
 } from "../db/schema";
 import { scheduleFunnel, recordUserApprovedSafe } from "../funnel";
-import { assignedGroupIds, canAccessGroup, seesAllGroups } from "../groups";
+import { assignedGroupIds, canAccessGroup } from "../groups";
 import { newInviteCode, newTenantOrg, normalizeInviteCode } from "../orgs";
 import { requireUser } from "../middleware";
 import { notify } from "../notify";
@@ -83,14 +83,13 @@ async function membershipByGroup(db: AppDb, userId: string) {
   return new Map(rows.map((row) => [row.groupId, row.status]));
 }
 
-/** 一覧に出すグループ。owner は全件、他は自分の所属 (承認待ちを含む) だけ。 */
+/** 一覧に出すグループ。自分の所属 (承認待ちを含む) だけ。owner も同じ。 */
 export async function visibleGroups(env: App["Bindings"], current: App["Variables"]["user"]) {
   const db = getDb(env.DB);
   const all = await db
     .select()
     .from(groups)
     .orderBy(asc(groups.position), asc(groups.createdAt));
-  if (seesAllGroups(current)) return all;
   const ids = new Set(await assignedGroupIds(db, current.id));
   return all.filter((group) => ids.has(group.id));
 }
@@ -148,7 +147,6 @@ groupRoutes.get("/:id", async (c) => {
     .where(eq(groupMembers.groupId, id))
     .orderBy(asc(user.name));
 
-  const viewerIsOwner = me.role === "owner";
   const manage = await canManageGroup(db, me, id);
   return c.json({
     group: {
@@ -158,9 +156,7 @@ groupRoutes.get("/:id", async (c) => {
       isMember: true,
       memberStatus: "active" as const,
     },
-    members: rows
-      .filter((row) => viewerIsOwner || row.accountRole !== "owner")
-      .map((row) => ({
+    members: rows.map((row) => ({
         userId: row.userId,
         name: row.name,
         email: row.email,
@@ -310,7 +306,7 @@ groupRoutes.post("/join", async (c) => {
   return c.json({ group: toGroup(group), status: "pending" as const }, 201);
 });
 
-/** 参加リクエストをグループの管理者と owner に知らせる (アプリ内通知 + Web Push)。 */
+/** 参加リクエストをグループの管理者に知らせる (アプリ内通知 + Web Push)。 */
 async function notifyGroupManagers(
   db: AppDb,
   env: App["Bindings"],
@@ -335,12 +331,8 @@ async function notifyGroupManagers(
           eq(groupMemberLevels.level, "manage"),
         ),
       );
-    const owners = await db
-      .select({ userId: user.id })
-      .from(user)
-      .where(and(eq(user.role, "owner"), eq(user.status, "active")));
     const recipients = new Set(
-      [...managers, ...owners].map((row) => row.userId).filter((id) => id !== requester.id),
+      managers.map((row) => row.userId).filter((id) => id !== requester.id),
     );
     for (const userId of recipients) {
       await notify(db, env, userId, "group_join_request", {
@@ -393,7 +385,7 @@ groupRoutes.post("/:id/leave", async (c) => {
           eq(groupMembers.status, "active"),
         ),
       );
-    if (managers.filter((row) => row.userId !== me.id).length === 0 && me.role !== "owner") {
+    if (managers.filter((row) => row.userId !== me.id).length === 0) {
       return c.json({ error: "last_manager" }, 409);
     }
   }
@@ -459,9 +451,7 @@ groupRoutes.get("/:id/permissions", async (c) => {
     .where(eq(groupMembers.groupId, groupId))
     .orderBy(asc(user.name));
   return c.json({
-    members: rows
-      .filter((row) => me.role === "owner" || row.accountRole !== "owner")
-      .map((row) => ({
+    members: rows.map((row) => ({
         userId: row.userId,
         name: row.name,
         email: row.email,

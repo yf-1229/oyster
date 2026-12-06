@@ -23,11 +23,11 @@ Cloudflare Workers + React (Vite) + D1 の単一アプリ。仕様は `plan.md`�
 - 新規登録は `guest`/`active`。個人組織は作らず、グループ 0 件の /home から「グループを作成」か「招待コードで参加」で始める。コード参加は `group_members.status=pending` になり、グループの manage が承認すると `active`。
 - `OWNER_EMAIL` のアカウントだけ作成時に `owner`/`active`。未設定だとオーナーが作れない。
 - `.dev.vars` は gitignore。`BETTER_AUTH_URL` は `.dev.vars` が `wrangler.jsonc` の `vars` を上書きする。
-- 権限は `src/shared/permissions.ts` が正。mutation を追加したら `can()` を呼ぶ。`group_id` はアプリ層で必須。`user.role` は owner/guest の 2 値で、実効権限はグループの段階 (`group_member_levels` の view / edit / manage、未設定は edit) だけ。グループの manage と owner がメンバー管理・承認・招待コードを扱う (`canManageGroup`)。お知らせは owner 専用 (`news.*` は権限キーに無い)。
+- 権限は `src/shared/permissions.ts` が正。mutation を追加したら `can()` を呼ぶ。`group_id` はアプリ層で必須。`user.role` は owner/guest の 2 値で、実効権限は全員 (owner を含む) グループの段階 (`group_member_levels` の view / edit / manage、未設定は edit) だけ。owner は運営者で、グループの閲覧・管理は所属と段階次第 (未所属のグループは一切見えない)。メンバー管理・承認・招待コードはグループの manage だけ (`canManageGroup`)。お知らせ・アカウント承認・ファネルは owner 専用 (`news.*` は権限キーに無い)。
 - タスクの担当者は `task_assignees`。`tasks.assignee_id` は旧列。期限は JST の `YYYY-MM-DDTHH:mm`。
 - グループはそのままワークスペース (テナント)。参加はグループの招待コード (`groups.invite_code`) だけで行い、
   `POST /api/groups/join` は pending、`POST /api/groups/:id/members/:userId/approve|reject` で承認・却下、
-  `POST /api/groups/:id/leave` で脱退 (担当も外れる)。コードの表示・再発行と承認はグループの manage か owner。
+  `POST /api/groups/:id/leave` で脱退 (担当も外れる)。コードの表示・再発行と承認はグループの manage。
   `organizations` は内部のテナント境界としてだけ残し、グループ作成時に 1 グループ 1 組織で自動作成する。
 
 ## 構造
@@ -51,7 +51,9 @@ M8 でカレンダー / タイムライン、繰り返しタスク、テンプ�
 
 - `TEAM_ROOM` (DO) と `FILES` (R2) は `wrangler.jsonc` で定義。ローカルでも動く。
 - mutation 後は `recordAudit` + `broadcast` を呼ぶ。新規 entity を追加するときは
-  `audit.ts` の `restore`/`currentRow` と `src/shared/domain.ts` の型も更新する。
+  `audit.ts` の `restore`/`currentRow`、`audit-scope.ts` のグループ解決、
+  `src/shared/domain.ts` の型も更新する。監査ログの閲覧・ロールバックは対象グループの
+  manage だけ (`/api/history?groupId=`。owner は user/apiToken 系のみ)。
 - 通知は `/api/notifications` を開いたときに期限分を遅延生成する。ブラウザ通知
   (Web Push) は `VAPID_*` 両設定で有効 (詳細は README)。
 - アップロード上限は files 25MB / LINE 5MB / 議事録 1MB。

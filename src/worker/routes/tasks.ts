@@ -23,7 +23,6 @@ import {
   orgScope,
   parseGroupId,
   scrubUserId,
-  seesAllGroups,
   visibleUserIdSet,
 } from "../groups";
 import { requireUser } from "../middleware";
@@ -323,7 +322,6 @@ async function groupCondition(
     if (!(await canAccessGroup(db, current, groupId))) return null;
     return eq(tasks.groupId, groupId);
   }
-  if (seesAllGroups(current)) return undefined;
   const ids = await activeGroupIds(db, current.id);
   return ids.length ? inArray(tasks.groupId, ids) : eq(tasks.groupId, "__none__");
 }
@@ -740,7 +738,8 @@ taskRoutes.get("/:id/checklist", async (c) => {
     if (!(await canAccessGroup(db, c.get("user"), task.groupId))) {
       return c.json({ error: "forbidden" }, 403);
     }
-  } else if (!seesAllGroups(c.get("user"))) {
+  } else {
+    // グループに属さない旧データは誰にも開かせない。
     return c.json({ error: "forbidden" }, 403);
   }
   const items = await db

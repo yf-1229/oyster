@@ -20,7 +20,7 @@ import {
   surveys,
   tasks,
 } from "../db/schema";
-import { activeGroupIds, orgScope, seesAllGroups } from "../groups";
+import { activeGroupIds, orgScope } from "../groups";
 import { requireUser } from "../middleware";
 import type { App } from "../types";
 
@@ -31,14 +31,13 @@ searchRoutes.use("*", requireUser);
 const LIMIT_PER_TYPE = 5;
 
 /**
- * 検索できるグループ。owner は全件 (null)、他は承認済みで所属しているグループだけ。
+ * 検索できるグループ。承認済みで所属しているグループだけ。
  * 空配列は該当なし。
  */
 async function searchableGroupIds(
   db: AppDb,
   user: App["Variables"]["user"],
 ): Promise<string[] | null> {
-  if (seesAllGroups(user)) return null;
   return activeGroupIds(db, user.id);
 }
 

@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
-import { canAccessGroup, inOrg, seesAllGroups } from "../groups";
+import { canAccessGroup, inOrg } from "../groups";
 import { requireUser } from "../middleware";
 import { can } from "../permissions";
 import type { App } from "../types";
@@ -25,13 +25,13 @@ commentRoutes.use("*", requireUser);
 
 type Db = ReturnType<typeof getDb>;
 
-/** グループに紐づく対象だけが読める。グループ外の旧データは owner のみ。 */
+/** グループに紐づく対象だけが読める。グループ外の旧データは誰にも読めない。 */
 async function canReadTarget(
   db: Db,
   user: App["Variables"]["user"],
   groupId: string | null,
 ) {
-  if (!groupId) return seesAllGroups(user);
+  if (!groupId) return false;
   return canAccessGroup(db, user, groupId);
 }
 

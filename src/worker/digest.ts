@@ -19,7 +19,7 @@ import {
   tasks,
   user,
 } from "./db/schema";
-import { activeGroupIds, seesAllGroups } from "./groups";
+import { activeGroupIds } from "./groups";
 import type { Bindings } from "./types";
 
 type Db = ReturnType<typeof getDb>;
@@ -30,9 +30,8 @@ function addDays(date: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
-/** 配信対象のグループ。owner は全件 (null)、他は承認済みで所属しているグループ全部。 */
+/** 配信対象のグループ。承認済みで所属しているグループ全部。 */
 async function groupScope(db: Db, row: UserRow): Promise<string[] | null> {
-  if (seesAllGroups(row)) return null;
   return activeGroupIds(db, row.id);
 }
 

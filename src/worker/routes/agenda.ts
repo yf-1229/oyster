@@ -8,7 +8,6 @@ import {
   canAccessGroup,
   orgScope,
   parseGroupId,
-  seesAllGroups,
 } from "../groups";
 import { requireUser } from "../middleware";
 import type { App } from "../types";
@@ -48,8 +47,8 @@ agendaRoutes.get("/", async (c) => {
   const to = dateOrNull(c.req.query("to")) ?? addDays(from, 41);
   if (to < from) return c.json({ error: "invalid_range" }, 400);
 
-  // owner は全グループ (null で絞らない)、他は承認済みで所属しているグループだけ。
-  const visibleGroups = seesAllGroups(current) ? null : await activeGroupIds(db, current.id);
+  // 承認済みで所属しているグループだけ。
+  const visibleGroups = await activeGroupIds(db, current.id);
   const scopeIds = groupId ? [groupId] : visibleGroups;
   if (scopeIds && scopeIds.length === 0) {
     return c.json({ from, to, events: [], tasks: [] } satisfies AgendaResponse);

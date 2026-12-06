@@ -199,17 +199,17 @@ describe("API トークン削除の所有権", () => {
 });
 
 describe("コメント通知の宛先フィルタ", () => {
-  test("承認済みメンバーと owner だけが残り、脱退済み・承認待ち・停止中は除外される", async () => {
+  test("承認済みメンバーだけが残り、未所属の owner・脱退済み・承認待ち・停止中は除外される", async () => {
     const { env } = setup();
     const db = getDb(env.DB as unknown as D1Database);
     const eligible = await filterActiveWatchers(db, "g1", [
       "member", // active メンバー → 残る
       "gone", // 未所属 → 消える
       "pend", // 承認待ち → 消える
-      "ops", // owner → 残る
+      "ops", // owner でも未所属 → 消える
       "suspended", // 停止中 → 消える
       "unknown-id", // 存在しない → 消える
     ]);
-    expect(eligible.sort()).toEqual(["member", "ops"]);
+    expect(eligible.sort()).toEqual(["member"]);
   });
 });

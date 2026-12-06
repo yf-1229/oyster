@@ -12,7 +12,7 @@ import {
   user,
 } from "../db/schema";
 import { buildMarkdown, type ExportBundle } from "../export";
-import { activeGroupIds, orgScope, seesAllGroups, visibleMemberIds } from "../groups";
+import { activeGroupIds, orgScope, visibleMemberIds } from "../groups";
 import { requireUser } from "../middleware";
 import { can } from "../permissions";
 import type { App } from "../types";
@@ -32,11 +32,11 @@ exportRoutes.post("/", async (c) => {
   const types = parsed.data.types;
   const groupId = parsed.data.groupId;
   const current = c.get("user");
-  // groupId が null の全体エクスポートは owner のみ (can が owner 以外を false にする)。
+  // エクスポートは対象グループを明示する (can は groupId 無しを false にする)。
   if (!(await can(db, current, groupId, "export.run"))) {
     return c.json({ error: "forbidden" }, 403);
   }
-  const memberGroupIds = seesAllGroups(current) ? null : await activeGroupIds(db, current.id);
+  const memberGroupIds = await activeGroupIds(db, current.id);
   const visibleUserIds = await visibleMemberIds(db, current);
   const visibleUsers = visibleUserIds ? new Set(visibleUserIds) : null;
   const members = Object.fromEntries(

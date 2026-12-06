@@ -365,11 +365,6 @@ export async function desiredCalendarItems(
     .where(eq(taskAssignees.userId, userId));
   const explicit = new Set(explicitRows.map((row) => row.taskId));
 
-  const [account] = await db
-    .select({ role: user.role })
-    .from(user)
-    .where(eq(user.id, userId))
-    .limit(1);
   // 担当者のワイルドカードはグループの段階で決める (manage を Admin として扱う)。
   const memberRows = await db
     .select({ groupId: groupMembers.groupId, level: groupMemberLevels.level })
@@ -382,12 +377,11 @@ export async function desiredCalendarItems(
       ),
     )
     .where(and(eq(groupMembers.userId, userId), eq(groupMembers.status, "active")));
-  if (memberRows.length === 0 && account?.role !== "owner") return [];
-  const selectorRole: AssigneeSelector = account?.role === "owner" ? "owner" : "member";
+  if (memberRows.length === 0) return [];
   const membership = new Map(
     memberRows.map((row) => [
       row.groupId,
-      account?.role === "owner" ? "owner" : row.level === "manage" ? "admin" : "member",
+      row.level === "manage" ? "admin" : "member",
     ]),
   );
 
@@ -397,15 +391,17 @@ export async function desiredCalendarItems(
     .where(and(isNull(tasks.deletedAt), isNotNull(tasks.dueDate), ne(tasks.status, "done")));
   for (const row of taskRows) {
     // 担当行が残っていても、承認済みで参加しているグループのタスクだけを載せる。
-    // 脱退済み・承認待ちの担当や、所属の無い旧データは owner 以外に出さない。
-    if (account?.role !== "owner" && !membership.has(row.groupId ?? "")) continue;
+    // 脱退済み・承認待ちの担当や、所属の無い旧データは誰にも出さない。
+    if (!membership.has(row.groupId ?? "")) continue;
     const selectors = parseSelectors(row.assigneeSelectors);
     const bySelector = selectors.some((selector) => {
       if (!row.groupId) return false;
       const role = membership.get(row.groupId);
-      // `all` は「そのグループの全員」なので、配るのはメンバーと owner だけ。
-      // ここで membership を見ないと、他グループのタスクが自分のカレンダーに入る。
-      if (selector === "all") return role !== undefined || account?.role === "owner";
+      // `all` は「そのグループの全員」。`owner` は旧ワイルドカードで、
+      // グループの manage (admin) に展開する。ここで membership を見ないと、
+      // 他グループのタスクが自分のカレンダーに入る。
+      if (selector === "all") return role !== undefined;
+      if (selector === "owner") return role === "admin";
       return role !== undefined && selector === role;
     });
     if (!explicit.has(row.id) && !bySelector) continue;
@@ -439,8 +435,8 @@ export async function desiredCalendarItems(
             inArray(events.id, [...byStatus.keys()]),
             isNull(events.deletedAt),
             // 出欠行が脱退後も残っている場合に備え、今も所属しているグループの
-            // イベントだけを載せる (owner は従来どおり全体)。
-            account?.role === "owner" ? undefined : inArray(events.groupId, [...membership.keys()]),
+            // イベントだけを載せる。
+            inArray(events.groupId, [...membership.keys()]),
           ),
         )
     : [];
