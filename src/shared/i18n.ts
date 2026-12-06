@@ -537,34 +537,34 @@ export const MESSAGES = {
 
   "docs.permissions.title": { ja: "権限とグループ", en: "Permissions and groups" },
   "docs.permissions.summary": {
-    ja: "権限は組織の役職 (Admin / カスタム) とグループ単位の設定で決まります。オーナーは別枠です。",
-    en: "Permissions are determined by organization roles (Admin / custom) and per-group settings. Owners are separate.",
+    ja: "登録した人は誰でも 1 ユーザーとして始められ、権限はグループごとの段階 (閲覧のみ / 編集可 / 管理可) だけで決まります。",
+    en: "Anyone who signs up starts as a single user. Permissions come only from the level within each group (View only / Can edit / Can manage).",
   },
   "docs.permissions.p1": {
-    ja: "初回ログイン後に組織を作成するか、招待コードで参加します。コード参加は Admin の承認後に使えます。",
-    en: "After your first login, create an organization or join with an invite code. Code joins become usable after Admin approval.",
+    ja: "新規登録はメールの認証コードだけ。グループが 0 件の状態から、グループを作るか招待コードで参加して始めます。",
+    en: "Sign-up needs only an email code. Start from zero groups by creating one or joining with an invite code.",
   },
   "docs.permissions.p2": {
-    ja: "組織を複数持てます。ヘッダーの組織名から切り替えると、タスク・メンバー・権限がその組織のものになります (参加は追加で、今の組織は消えません)。",
-    en: "You can belong to multiple organizations. Switch from the organization name in the header to use that organization's tasks, members, and permissions (you are added, not removed from your current organization).",
+    ja: "グループがそのままワークスペースです。複数のグループに参加でき、ホームのグループ一覧から切り替えます。",
+    en: "A group is the workspace itself. Join as many groups as you need and switch from the group list on Home.",
   },
   "docs.permissions.p3": {
-    ja: "Admin はメンバーの承認・停止、役職の作成、招待コードの再発行ができます。",
-    en: "Admins can approve and suspend members, create roles, and reissue invite codes.",
+    ja: "グループの管理可 (manage) の人は、設定から招待コードの再発行・メンバーの段階変更・参加の承認と却下ができます。",
+    en: "People with Can manage in a group can reissue the invite code, change member levels, and approve or reject joins from Settings.",
   },
   "docs.permissions.p4": {
-    ja: "グループごとに操作の段階 (閲覧のみ / 編集可 / 管理可) を調整できます (設定タブ)。",
-    en: "Adjust each group's access level (View only / Can edit / Can manage) in the Settings tab.",
+    ja: "参加は承認制です。招待コードで参加すると承認待ちになり、グループの管理者が承認すると中身を利用できます。",
+    en: "Joining requires approval. An invite code puts you in the waiting list; a group manager approves before you can open it.",
   },
   "docs.permissions.p5": {
-    ja: "API は組織に参加済み (メール確認済み + active) のアカウントだけが使えます。",
-    en: "The API is available only to accounts that have joined an organization (email verified + active).",
+    ja: "アカウント自体はメール確認済みで active なら使えます。グループ未所属でもホーム・グループ・設定・連携は開けます。",
+    en: "An account works once the email is verified and active. Home, Groups, Settings and Integrations are available even with zero groups.",
   },
   "docs.permissions.p6": {
-    ja: "グループにも招待コードがあります。ホームの「招待コードで参加」から入力すると自分で参加でき、設定タブから抜けることもできます。",
-    en: "Groups have their own invite codes too. Enter one from \"Join with invite code\" on Home to join a group yourself; you can also leave from the Settings tab.",
+    ja: "お知らせの投稿と全ユーザーへの配信はオーナー (運営) だけが行えます。閲覧は誰でもできます。",
+    en: "Only the owner (operator) can post announcements and broadcast them to everyone; everyone can read them.",
   },
-  "docs.permissions.link": { ja: "組織設定", en: "Organization settings" },
+  "docs.permissions.link": { ja: "設定", en: "Settings" },
 
   "docs.history.title": { ja: "履歴とロールバック", en: "History and rollback" },
   "docs.history.summary": {
