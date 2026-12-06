@@ -137,8 +137,8 @@ describe("GET /calendar/feed.ics", () => {
         ('u1', 'A', 'a@example.com', 'guest', 'active', ${now}, ${now}),
         ('u2', 'B', 'b@example.com', 'guest', 'active', ${now}, ${now});
 
-      INSERT INTO "organizations" ("id", "name", "invite_code", "created_by", "created_at", "updated_at")
-      VALUES ('o1', 'Org', 'invite', 'u1', ${now}, ${now});
+      INSERT INTO "organizations" ("id", "name", "created_by", "created_at", "updated_at")
+      VALUES ('o1', 'Org', 'u1', ${now}, ${now});
 
       INSERT INTO "organization_roles"
         ("id", "org_id", "name", "permissions", "position", "is_admin", "created_at", "updated_at")
@@ -148,6 +148,7 @@ describe("GET /calendar/feed.ics", () => {
       VALUES ('o1', 'u1', 'r1', 'active', ${now}, ${now}), ('o1', 'u2', 'r1', 'active', ${now}, ${now});
 
       INSERT INTO "group_members" ("group_id", "user_id") VALUES ('g1', 'u1'), ('g1', 'u2');
+      INSERT INTO "group_member_levels" ("group_id", "user_id", "level") VALUES ('g1', 'u1', 'manage');
 
       INSERT INTO "tasks"
         ("id", "title", "description", "due_date", "position", "group_id", "created_by", "created_at", "updated_at")

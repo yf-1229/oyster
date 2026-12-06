@@ -15,7 +15,7 @@ import {
   notifyComment,
   resolveCommentTarget,
 } from "../comments";
-import { getDb } from "../db/client";
+import { getDb, type AppDb } from "../db/client";
 import { commentReactions, comments } from "../db/schema";
 
 export const commentRoutes = new Hono<App>();
@@ -24,14 +24,12 @@ commentRoutes.use("*", requireUser);
 
 type Db = ReturnType<typeof getDb>;
 
-/** グループ新規データは owner / Admin だけが読める。別組織の対象は常に不可。 */
+/** グループに紐づく対象だけが読める。グループ外の旧データは owner のみ。 */
 async function canReadTarget(
   db: Db,
   user: App["Variables"]["user"],
   groupId: string | null,
-  orgId: string,
 ) {
-  if (!inOrg(user, orgId)) return false;
   if (!groupId) return seesAllGroups(user);
   return canAccessGroup(db, user, groupId);
 }
@@ -46,7 +44,7 @@ commentRoutes.get("/", async (c) => {
   const db = getDb(c.env.DB);
   const target = await resolveCommentTarget(db, parsed.data.targetType, parsed.data.targetId);
   if (!target) return c.json({ error: "not_found" }, 404);
-  if (!(await canReadTarget(db, c.get("user"), target.groupId, target.orgId))) {
+  if (!(await canReadTarget(db, c.get("user"), target.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
 
@@ -65,7 +63,7 @@ commentRoutes.post("/", async (c) => {
   const me = c.get("user");
   const target = await resolveCommentTarget(db, parsed.data.targetType, parsed.data.targetId);
   if (!target) return c.json({ error: "not_found" }, 404);
-  if (!(await canReadTarget(db, me, target.groupId, target.orgId))) {
+  if (!(await canReadTarget(db, me, target.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
   if (!(await can(db, me, target.groupId, "comment.create"))) {
@@ -120,7 +118,7 @@ commentRoutes.patch("/:id", async (c) => {
 
   const target = await resolveCommentTarget(db, row.targetType, row.targetId);
   if (!target) return c.json({ error: "not_found" }, 404);
-  if (!(await canReadTarget(db, me, target.groupId, target.orgId))) {
+  if (!(await canReadTarget(db, me, target.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
 
@@ -157,7 +155,7 @@ commentRoutes.delete("/:id", async (c) => {
 
   const target = await resolveCommentTarget(db, row.targetType, row.targetId);
   if (!target) return c.json({ error: "not_found" }, 404);
-  if (!(await canReadTarget(db, me, target.groupId, target.orgId))) {
+  if (!(await canReadTarget(db, me, target.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
   const canDelete = row.createdBy === me.id || (await can(db, me, target.groupId, "comment.delete"));
@@ -190,7 +188,7 @@ commentRoutes.post("/:id/reactions", async (c) => {
 
   const target = await resolveCommentTarget(db, row.targetType, row.targetId);
   if (!target) return c.json({ error: "not_found" }, 404);
-  if (!(await canReadTarget(db, me, target.groupId, target.orgId))) {
+  if (!(await canReadTarget(db, me, target.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
 

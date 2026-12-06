@@ -4,9 +4,8 @@ import type { AgendaEvent, AgendaResponse, AgendaTask } from "../../shared/calen
 import { getDb } from "../db/client";
 import { attendance, events, tasks } from "../db/schema";
 import {
-  assignedGroupIds,
+  activeGroupIds,
   canAccessGroup,
-  orgGroupIds,
   orgScope,
   parseGroupId,
   seesAllGroups,
@@ -49,24 +48,25 @@ agendaRoutes.get("/", async (c) => {
   const to = dateOrNull(c.req.query("to")) ?? addDays(from, 41);
   if (to < from) return c.json({ error: "invalid_range" }, 400);
 
-  const visibleGroups = seesAllGroups(current)
-    ? await orgGroupIds(db, current.orgId)
-    : await assignedGroupIds(db, current.id, current.orgId);
+  // owner は全グループ (null で絞らない)、他は承認済みで所属しているグループだけ。
+  const visibleGroups = seesAllGroups(current) ? null : await activeGroupIds(db, current.id);
   const scopeIds = groupId ? [groupId] : visibleGroups;
-  if (scopeIds.length === 0) {
+  if (scopeIds && scopeIds.length === 0) {
     return c.json({ from, to, events: [], tasks: [] } satisfies AgendaResponse);
   }
 
   const scopeEvents = groupId
     ? eq(events.groupId, groupId)
-    : inArray(events.groupId, scopeIds);
+    : scopeIds
+      ? inArray(events.groupId, scopeIds)
+      : undefined;
   const eventRows = await db
     .select()
     .from(events)
     .where(
       and(
         isNull(events.deletedAt),
-        orgScope(events.orgId, current.orgId),
+        orgScope(events.orgId, c.get("orgIds")),
         gte(events.startsAt, `${from}T00:00`),
         lte(events.startsAt, `${to}T23:59`),
         scopeEvents,
@@ -99,7 +99,9 @@ agendaRoutes.get("/", async (c) => {
 
   const scopeTasks = groupId
     ? eq(tasks.groupId, groupId)
-    : inArray(tasks.groupId, scopeIds);
+    : scopeIds
+      ? inArray(tasks.groupId, scopeIds)
+      : undefined;
   const taskRows = await db
     .select({
       id: tasks.id,
@@ -113,7 +115,7 @@ agendaRoutes.get("/", async (c) => {
     .where(
       and(
         isNull(tasks.deletedAt),
-        orgScope(tasks.orgId, current.orgId),
+        orgScope(tasks.orgId, c.get("orgIds")),
         isNotNull(tasks.dueDate),
         gte(tasks.dueDate, `${from}T00:00`),
         lte(tasks.dueDate, `${to}T23:59`),

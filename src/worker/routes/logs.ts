@@ -3,8 +3,10 @@ import { Hono } from "hono";
 import { getDb } from "../db/client";
 import { minutes, events } from "../db/schema";
 import {
+  activeGroupIds,
   assignedGroupIds,
   canAccessGroup,
+  groupOrgId,
   inOrg,
   orgScope,
   parseGroupId,
@@ -32,7 +34,7 @@ async function minuteGroupCondition(
     return eq(minutes.groupId, groupId);
   }
   if (seesAllGroups(current)) return undefined;
-  const ids = await assignedGroupIds(db, current.id, current.orgId);
+  const ids = await assignedGroupIds(db, current.id);
   return ids.length ? inArray(minutes.groupId, ids) : eq(minutes.groupId, "__none__");
 }
 
@@ -62,7 +64,7 @@ logRoutes.get("/minutes", async (c) => {
   const from = c.req.query("from");
   const to = c.req.query("to");
 
-  const filters: Array<SQL | undefined> = [isNull(minutes.deletedAt), orgScope(minutes.orgId, c.get("user").orgId)];
+  const filters: Array<SQL | undefined> = [isNull(minutes.deletedAt), orgScope(minutes.orgId, c.get("orgIds"))];
   if (group) filters.push(group);
   if (eventId) filters.push(eq(minutes.eventId, eventId));
   if (from) filters.push(gte(minutes.heldAt, from));
@@ -105,7 +107,7 @@ logRoutes.post("/minutes", async (c) => {
     .values({
       id: crypto.randomUUID(),
       ...parsed.data,
-      orgId: c.get("user").orgId ?? "org-default",
+      orgId: await groupOrgId(db, parsed.data.groupId),
       createdBy: c.get("user").id,
       createdAt: now,
       updatedAt: now,
@@ -127,7 +129,7 @@ logRoutes.patch("/minutes/:id", async (c) => {
     .from(minutes)
     .where(and(eq(minutes.id, id), isNull(minutes.deletedAt)))
     .limit(1);
-  if (!existing || !inOrg(c.get("user"), existing.orgId)) {
+  if (!existing || !inOrg(c.get("orgIds"), existing.orgId)) {
     return c.json({ error: "not_found" }, 404);
   }
   if (!(await can(db, c.get("user"), existing.groupId, "log.edit"))) {
@@ -155,7 +157,7 @@ logRoutes.delete("/minutes/:id", async (c) => {
     .from(minutes)
     .where(and(eq(minutes.id, id), isNull(minutes.deletedAt)))
     .limit(1);
-  if (!existing || !inOrg(c.get("user"), existing.orgId)) {
+  if (!existing || !inOrg(c.get("orgIds"), existing.orgId)) {
     return c.json({ error: "not_found" }, 404);
   }
   if (!(await can(db, c.get("user"), existing.groupId, "log.delete"))) {

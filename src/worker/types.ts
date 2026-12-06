@@ -30,6 +30,8 @@ export type Bindings = {
 
 export type Variables = {
   user: import("../shared/tasks").SessionUser;
+  /** そのユーザーが見られる組織 (テナント境界)。owner は null で絞らない。 */
+  orgIds: string[] | null;
 };
 
 export type App = {

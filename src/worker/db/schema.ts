@@ -18,7 +18,7 @@ export const user = sqliteTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
   image: text("image"),
-  /** グローバルな立場。owner 以外は guest で、実効権限は組織の役職で決まる。 */
+  /** グローバルな立場。owner (運営) 以外は guest で、実効権限はグループの段階で決まる。 */
   role: text("role", { enum: ["owner", "guest"] })
     .notNull()
     .default("guest"),
@@ -53,8 +53,6 @@ export const session = sqliteTable("session", {
     .references(() => user.id, { onDelete: "cascade" }),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
-  /** 複数組織に参加しているユーザーが選んだ組織。未設定は active の最古。 */
-  activeOrgId: text("active_org_id"),
 });
 
 export const account = sqliteTable("account", {
@@ -84,12 +82,14 @@ export const verification = sqliteTable("verification", {
   updatedAt: integer("updated_at", { mode: "timestamp" }),
 });
 
-/** テナント。v1 ではコンテンツ側に org_id を持たず、アクセス制御だけを組織に寄せる。 */
+/**
+ * 内部のテナント境界。UI / API には出さず、1 グループ 1 組織で自動的に作る。
+ * 行単位の org_id フィルタとテナント分離だけに使う。
+ */
 export const organizations = sqliteTable("organizations", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   description: text("description"),
-  inviteCode: text("invite_code").notNull().unique(),
   createdBy: text("created_by")
     .notNull()
     .references(() => user.id),
@@ -97,7 +97,7 @@ export const organizations = sqliteTable("organizations", {
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
 });
 
-/** Admin が自由に作る役職。permissions は PERMISSION_KEYS の JSON 配列。 */
+/** 旧・組織の役職。段階 (group_member_levels) へ移行済みで、新規には作らない。 */
 export const organizationRoles = sqliteTable(
   "organization_roles",
   {
@@ -507,9 +507,7 @@ export const groups = sqliteTable("groups", {
   /** 所属組織。グループは 1 組織にのみ属する。 */
   orgId: text("org_id").notNull().default("org-default"),
   position: integer("position").notNull().default(0),
-  /** 全員に公開 (未所属でも一覧に出て閲覧できる) グループかどうか。 */
-  isPublic: integer("is_public", { mode: "boolean" }).notNull().default(false),
-  /** グループの招待コード。コードを知っている組織メンバーが自分で参加できる。 */
+  /** グループの招待コード。コードを知っている人は承認待ちで参加できる。 */
   inviteCode: text("invite_code"),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
@@ -529,7 +527,10 @@ export const groupMemberLevels = sqliteTable(
   (table) => [primaryKey({ columns: [table.groupId, table.userId] })],
 );
 
-/** グループへの所属だけを持つ。役職は組織の organization_roles に集約した。 */
+/**
+ * グループへの所属。招待コードでの参加は pending で入り、
+ * グループの管理者が承認すると active になる。
+ */
 export const groupMembers = sqliteTable(
   "group_members",
   {
@@ -539,8 +540,12 @@ export const groupMembers = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    status: text("status", { enum: ["pending", "active"] }).notNull().default("active"),
   },
-  (table) => [primaryKey({ columns: [table.groupId, table.userId] })],
+  (table) => [
+    primaryKey({ columns: [table.groupId, table.userId] }),
+    index("group_members_user_status_idx").on(table.userId, table.status),
+  ],
 );
 
 export const news = sqliteTable("news", {

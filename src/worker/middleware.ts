@@ -1,10 +1,10 @@
-import { asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
-import type { SessionOrg, SessionUser } from "../shared/tasks";
+import type { SessionUser } from "../shared/tasks";
 import { getAuth } from "./auth";
 import { getDb } from "./db/client";
-import { organizations, session as sessionTable, user, userApiTokens } from "./db/schema";
-import { pickActiveMembership, resolveMemberships, type Membership } from "./orgs";
+import { user, userApiTokens } from "./db/schema";
+import { memberOrgIds } from "./groups";
 import { hashApiToken, isApiTokenFormat } from "./tokens";
 import type { App } from "./types";
 
@@ -22,72 +22,14 @@ type RawUser = {
   locale?: "ja" | "en" | null;
 };
 
-function toSessionOrg(membership: Membership): SessionOrg {
-  return {
-    id: membership.orgId,
-    name: membership.orgName,
-    roleName: membership.roleName,
-    isAdmin: membership.isAdmin,
-    status: membership.status,
-  };
-}
-
 /**
- * セッションのユーザーに、アクティブ組織と参加組織一覧を足す。
- * アクティブ組織は session.active_org_id (サーバー側) だけを信じる。
- * 未指定・参加していない組織なら active の最古に戻す。owner は全組織に通行できる。
+ * セッションのユーザーをアプリ用に整える。組織という単位は UI / API に出さないため、
+ * グループの参加状態だけを別途 (requireUser の手前で) 解決する。
  */
 export async function buildSessionUser(
   env: App["Bindings"],
   raw: RawUser,
-  activeOrgId: string | null = null,
 ): Promise<SessionUser> {
-  const db = getDb(env.DB);
-  const memberships = await resolveMemberships(db, raw.id);
-  let membership = pickActiveMembership(memberships, activeOrgId);
-
-  if (raw.role === "owner" && activeOrgId && membership?.orgId !== activeOrgId) {
-    const [org] = await db
-      .select()
-      .from(organizations)
-      .where(eq(organizations.id, activeOrgId))
-      .limit(1);
-    if (org) {
-      membership = {
-        orgId: org.id,
-        orgName: org.name,
-        inviteCode: org.inviteCode,
-        roleId: null,
-        roleName: null,
-        isAdmin: false,
-        status: "active",
-        permissions: [],
-      };
-    }
-  }
-
-  let orgs: SessionOrg[];
-  if (raw.role === "owner") {
-    // owner は参加行の無い組織にも切り替えられるので、全組織を一覧に出す。
-    const all = await db
-      .select({ id: organizations.id, name: organizations.name })
-      .from(organizations)
-      .orderBy(asc(organizations.createdAt));
-    const byId = new Map(memberships.map((item) => [item.orgId, item]));
-    orgs = all.map((org) => {
-      const own = byId.get(org.id);
-      return {
-        id: org.id,
-        name: org.name,
-        roleName: own?.roleName ?? null,
-        isAdmin: !!own?.isAdmin,
-        status: own?.status ?? "active",
-      };
-    });
-  } else {
-    orgs = memberships.map(toSessionOrg);
-  }
-
   const guestEmail = (env.GUEST_EMAIL ?? "guest@example.com").trim().toLowerCase();
   return {
     id: raw.id,
@@ -101,74 +43,53 @@ export async function buildSessionUser(
     digestHour: raw.digestHour,
     digestWeekday: raw.digestWeekday,
     locale: raw.locale ?? null,
-    orgId: membership?.orgId ?? null,
-    roleId: membership?.roleId ?? null,
-    roleName: membership?.roleName ?? null,
-    isAdmin: membership?.isAdmin ?? false,
-    membershipStatus: membership?.status ?? null,
-    rolePermissions: membership?.permissions ?? [],
-    orgs,
     preview: raw.email.trim().toLowerCase() === guestEmail,
   };
 }
 
-async function loadSessionUser(env: App["Bindings"], headers: Headers) {
+/** セッションを読み、ユーザーとテナント境界 (orgIds) を context に載せる。 */
+async function resolveCurrent(env: App["Bindings"], headers: Headers) {
   const session = await getAuth(env).api.getSession({ headers });
   if (!session) return null;
-  // better-auth のセッションにはアプリ固有の列が載らないため、D1 から直接読む。
-  const [row] = await getDb(env.DB)
-    .select({ activeOrgId: sessionTable.activeOrgId })
-    .from(sessionTable)
-    .where(eq(sessionTable.id, session.session.id))
-    .limit(1);
-  return buildSessionUser(env, session.user as unknown as RawUser, row?.activeOrgId ?? null);
+  const db = getDb(env.DB);
+  const current = await buildSessionUser(env, session.user as unknown as RawUser);
+  return { user: current, orgIds: await memberOrgIds(db, current) };
 }
 
 /** ログイン済みなら誰でも。未確認メールや承認待ちでも /me を返せる。 */
 export const requireSession = createMiddleware<App>(async (c, next) => {
-  const current = await loadSessionUser(c.env, c.req.raw.headers);
+  const current = await resolveCurrent(c.env, c.req.raw.headers);
   if (!current) return c.json({ error: "unauthorized" }, 401);
-  c.set("user", current);
+  c.set("user", current.user);
+  c.set("orgIds", current.orgIds);
+  await next();
+});
+
+/** アカウントとして使える状態 (メール確認済み・停止されていない)。 */
+export const requireAccount = createMiddleware<App>(async (c, next) => {
+  const current = await resolveCurrent(c.env, c.req.raw.headers);
+  if (!current) return c.json({ error: "unauthorized" }, 401);
+  if (!current.user.emailVerified) return c.json({ error: "email_unverified" }, 403);
+  if (current.user.status === "suspended") return c.json({ error: "suspended" }, 403);
+  if (current.user.preview) return c.json({ error: "forbidden" }, 403);
+  c.set("user", current.user);
+  c.set("orgIds", current.orgIds);
   await next();
 });
 
 /**
- * アカウントとして使える状態 (メール確認済み・停止されていない)。
- * 組織未参加でもオンボーディング API は通す。
+ * 登録済みでアプリを使えるユーザー。グループ未所属でも /home の API は通す
+ * (グループを作る / 招待コードで参加するため)。
  */
-export const requireAccount = createMiddleware<App>(async (c, next) => {
-  const current = await loadSessionUser(c.env, c.req.raw.headers);
-  if (!current) return c.json({ error: "unauthorized" }, 401);
-  if (!current.emailVerified) return c.json({ error: "email_unverified" }, 403);
-  if (current.status === "suspended") return c.json({ error: "suspended" }, 403);
-  if (current.preview) return c.json({ error: "forbidden" }, 403);
-  c.set("user", current);
-  await next();
-});
-
-/** 組織に active で参加している (または owner) ユーザーだけ。 */
 export const requireUser = createMiddleware<App>(async (c, next) => {
-  const current = await loadSessionUser(c.env, c.req.raw.headers);
+  const current = await resolveCurrent(c.env, c.req.raw.headers);
   if (!current) return c.json({ error: "unauthorized" }, 401);
-  if (!current.emailVerified) return c.json({ error: "email_unverified" }, 403);
-  if (current.status === "suspended") return c.json({ error: "suspended" }, 403);
-  if (current.preview) return c.json({ error: "forbidden" }, 403);
-  if (current.role !== "owner") {
-    if (current.membershipStatus === "pending") return c.json({ error: "pending" }, 403);
-    if (current.membershipStatus === "suspended") return c.json({ error: "suspended" }, 403);
-    if (current.membershipStatus !== "active") return c.json({ error: "onboarding" }, 403);
-  }
-
-  c.set("user", current);
-  await next();
-});
-
-/** 組織の Admin 役職または owner。メンバー承認・役職管理・グループ管理に使う。 */
-export const requireOrgAdmin = createMiddleware<App>(async (c, next) => {
-  const current = c.get("user");
-  if (current.role !== "owner" && !current.isAdmin) {
-    return c.json({ error: "forbidden" }, 403);
-  }
+  if (!current.user.emailVerified) return c.json({ error: "email_unverified" }, 403);
+  if (current.user.status === "suspended") return c.json({ error: "suspended" }, 403);
+  if (current.user.status !== "active") return c.json({ error: "pending" }, 403);
+  if (current.user.preview) return c.json({ error: "forbidden" }, 403);
+  c.set("user", current.user);
+  c.set("orgIds", current.orgIds);
   await next();
 });
 
@@ -200,13 +121,10 @@ export const requireApiToken = createMiddleware<App>(async (c, next) => {
 
   const [account] = await db.select().from(user).where(eq(user.id, row.userId)).limit(1);
   if (!account || !account.emailVerified) return c.json({ error: "forbidden" }, 403);
-  if (account.status === "suspended") return c.json({ error: "suspended" }, 403);
+  if (account.status !== "active") return c.json({ error: "suspended" }, 403);
 
   const current = await buildSessionUser(c.env, account);
   if (current.preview) return c.json({ error: "forbidden" }, 403);
-  if (current.role !== "owner" && current.membershipStatus !== "active") {
-    return c.json({ error: "forbidden" }, 403);
-  }
 
   // last_used_at の更新は頻発させない (1 分以内はスキップ)。
   const lastUsed = row.lastUsedAt?.getTime() ?? 0;
@@ -218,5 +136,6 @@ export const requireApiToken = createMiddleware<App>(async (c, next) => {
   }
 
   c.set("user", current);
+  c.set("orgIds", await memberOrgIds(db, current));
   await next();
 });

@@ -24,6 +24,7 @@ export const MESSAGES = {
   "nav.docs": { ja: "使い方", en: "Guide" },
   "nav.pricing": { ja: "無料β", en: "Free beta" },
   "nav.login": { ja: "ログイン", en: "Log in" },
+  "nav.signup": { ja: "新規登録", en: "Sign up" },
   "nav.search": { ja: "検索 (⌘K)", en: "Search (⌘K)" },
   "nav.searchAria": { ja: "検索", en: "Search" },
   "nav.docsAria": { ja: "使い方", en: "Guide" },
@@ -34,7 +35,8 @@ export const MESSAGES = {
   "nav.themeLight": { ja: "ライト", en: "Light" },
   "nav.themeDark": { ja: "ダーク", en: "Dark" },
 
-  "auth.titleLogin": { ja: "ログイン / 新規登録", en: "Log in / Sign up" },
+  "auth.titleLogin": { ja: "ログイン", en: "Log in" },
+  "auth.titleSignup": { ja: "新規登録", en: "Create account" },
   "auth.titleCode": { ja: "認証コードを入力", en: "Enter verification code" },
   "auth.sendFailed": {
     ja: "認証コードを送信できませんでした。時間をおいて再試行してください。",
@@ -57,64 +59,34 @@ export const MESSAGES = {
   "auth.codeLabel": { ja: "認証コード (6桁)", en: "Verification code (6 digits)" },
   "auth.codeSentTo": { ja: "{email} 宛に送信しました", en: "Sent to {email}" },
   "auth.login": { ja: "ログイン", en: "Log in" },
+  "auth.signup": { ja: "登録する", en: "Create account" },
   "auth.resendIn": { ja: "認証コードを再送信 ({seconds}秒)", en: "Resend code ({seconds}s)" },
   "auth.resend": { ja: "認証コードを再送信", en: "Resend code" },
   "auth.changeEmail": { ja: "メールアドレスを変更", en: "Change email address" },
   "auth.emailLabel": { ja: "メールアドレス", en: "Email address" },
-  "auth.inviteLabel": { ja: "招待コード (任意)", en: "Invite code (optional)" },
+  "auth.inviteLabel": { ja: "グループ招待コード (任意)", en: "Group invite code (optional)" },
   "auth.inviteHelp": {
-    ja: "有効な招待コードがあると、承認を待たずに組織へ参加できます。",
-    en: "A valid invite code joins you to the organization without waiting for approval.",
+    ja: "コードがあると、そのグループに参加申請できます。グループの管理者が承認すると中身を利用できます。",
+    en: "With a code you can request to join that group. You get access once a group admin approves.",
   },
   "auth.sendCode": { ja: "認証コードを送信", en: "Send verification code" },
   "auth.captionSent": {
-    ja: "パスワードは不要です。メールの認証コードだけでログインできます。",
-    en: "No password needed — log in with the code from your email.",
+    ja: "パスワードは不要です。メールの認証コードだけで続行できます。",
+    en: "No password needed — continue with the code from your email.",
   },
-  "auth.captionStart": {
-    ja: "入力したメールアドレスに認証コードを送ります。初回はその場でアカウントを作成し、オーナーの承認後に利用できます。",
-    en: "We'll email a verification code to the address you enter. First-time sign-in creates an account on the spot; access starts after the owner approves it.",
+  "auth.captionLogin": {
+    ja: "登録済みのメールアドレスに認証コードを送ります。初めての方は新規登録から。",
+    en: "We'll email a code to your registered address. First time here? Create an account.",
+  },
+  "auth.captionSignup": {
+    ja: "入力したメールアドレスに認証コードを送ります。登録するとすぐにグループを作成・参加できます。",
+    en: "We'll email a code to the address you enter. Once registered you can create or join groups right away.",
   },
   "auth.google": { ja: "Google でログイン", en: "Continue with Google" },
+  "auth.googleSignup": { ja: "Google で登録", en: "Sign up with Google" },
   "auth.toOverview": { ja: "概要ページへ", en: "Back to overview" },
-
-  "onboarding.welcome": { ja: "{name} さん、ようこそ", en: "Welcome, {name}" },
-  "onboarding.pendingTitle": { ja: "参加申請を承認待ちです", en: "Waiting for approval" },
-  "onboarding.pendingBodyOrg": {
-    ja: "{org} の Admin が承認すると利用できます。",
-    en: "You can start once an Admin of {org} approves you.",
-  },
-  "onboarding.pendingBody": {
-    ja: "Admin が承認すると利用できます。",
-    en: "You can start once an Admin approves you.",
-  },
-  "onboarding.recheckHint": {
-    ja: "承認後に「状態を再確認」を押してください。",
-    en: " After approval, press \"Check status\" again.",
-  },
-  "onboarding.recheck": { ja: "状態を再確認", en: "Check status" },
-  "onboarding.logout": { ja: "ログアウト", en: "Log out" },
-  "onboarding.createTitle": { ja: "組織を作る", en: "Create an organization" },
-  "onboarding.createBody": {
-    ja: "あなたが Admin になります。あとからメンバーを招待できます。",
-    en: "You become the Admin. You can invite members later.",
-  },
-  "onboarding.orgName": { ja: "組織名", en: "Organization name" },
-  "onboarding.create": { ja: "作成", en: "Create" },
-  "onboarding.joinTitle": { ja: "招待コードで参加", en: "Join with an invite code" },
-  "onboarding.joinBody": {
-    ja: "既存の組織の招待コードを入力してください。Admin の承認後に利用できます。",
-    en: "Enter the invite code for an existing organization. Access starts after an Admin approves you.",
-  },
-  "onboarding.inviteCode": { ja: "招待コード", en: "Invite code" },
-  "onboarding.join": { ja: "参加", en: "Join" },
-  "onboarding.errInvalidCode": {
-    ja: "招待コードが見つかりません。管理者に確認してください。",
-    en: "Invite code not found. Ask your administrator.",
-  },
-  "onboarding.errAlready": { ja: "すでに組織に参加しています。", en: "You have already joined an organization." },
-  "onboarding.errCreate": { ja: "組織を作成できませんでした。", en: "Could not create the organization." },
-  "onboarding.errJoin": { ja: "参加できませんでした。", en: "Could not join." },
+  "auth.toLogin": { ja: "ログインはこちら", en: "Log in instead" },
+  "auth.toSignup": { ja: "初めての方は新規登録", en: "Create an account" },
 
   "home.tagline": { ja: "チーム用データ包括管理システム", en: "Integrated data management for teams" },
   "home.heroBody": {

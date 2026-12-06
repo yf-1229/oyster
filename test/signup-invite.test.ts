@@ -13,11 +13,8 @@ async function signUp(inviteCookie?: string) {
     INSERT INTO "user" ("id", "name", "email", "role", "status", "created_at", "updated_at")
     VALUES ('owner', 'Owner', '${OWNER}', 'owner', 'active', ${NOW}, ${NOW});
 
-    INSERT INTO "organizations" ("id", "name", "invite_code", "created_by", "created_at", "updated_at")
-    VALUES ('org1', 'Org One', 'INVITE0001', 'owner', ${NOW}, ${NOW});
-
-    INSERT INTO "organization_roles" ("id", "org_id", "name", "permissions", "position", "is_admin", "created_at", "updated_at")
-    VALUES ('general1', 'org1', '一般', '[]', 0, 0, ${NOW}, ${NOW});
+    INSERT INTO "groups" ("id", "name", "invite_code", "created_at", "updated_at")
+    VALUES ('gx', 'Team', 'GROUPCODE1', ${NOW}, ${NOW});
   `);
   const env = {
     DB: new TestD1(raw),
@@ -36,7 +33,7 @@ async function signUp(inviteCookie?: string) {
   const otp = JSON.parse(logs.find((line) => line.includes("verification_otp_dev"))!).code as string;
 
   const headers = new Headers();
-  if (inviteCookie) headers.set("cookie", `oclabo_invite=${inviteCookie}`);
+  if (inviteCookie) headers.set("cookie", `oclabo_group_invite=${inviteCookie}`);
   await auth.api.signInEmailOTP({
     body: { email: "new@example.com", otp },
     headers,
@@ -44,43 +41,49 @@ async function signUp(inviteCookie?: string) {
   return raw;
 }
 
-describe("signup with an organization invite code", () => {
-  test("有効なコードは active + 組織参加を作る", async () => {
-    const raw = await signUp("INVITE0001");
-    const user = raw.prepare('SELECT "id", "role", "status" FROM "user" WHERE "email" = ?').get("new@example.com") as {
-      id: string;
-      role: string;
-      status: string;
-    };
-    // role は create.before が設定する (未設定だと DB 既定の member になる)。
+function newUser(raw: ReturnType<typeof newDatabase>) {
+  return raw
+    .prepare('SELECT "id", "role", "status" FROM "user" WHERE "email" = ?')
+    .get("new@example.com") as { id: string; role: string; status: string };
+}
+
+describe("signup with a group invite code", () => {
+  test("コードが無ければグループ未所属のまま、すぐ使える", async () => {
+    const raw = await signUp();
+    const user = newUser(raw);
+    expect(user.role).toBe("guest");
+    expect(user.status).toBe("active");
+    expect(
+      raw.prepare('SELECT COUNT(*) AS "n" FROM "group_members" WHERE "user_id" = ?').get(user.id),
+    ).toEqual({ n: 0 });
+  });
+
+  test("有効なコードは承認待ちのグループ参加を作る", async () => {
+    const raw = await signUp("GROUPCODE1");
+    const user = newUser(raw);
     expect(user.role).toBe("guest");
     expect(user.status).toBe("active");
     expect(
       raw
-        .prepare('SELECT "org_id", "role_id", "status" FROM "organization_members" WHERE "user_id" = ?')
+        .prepare('SELECT "group_id", "status" FROM "group_members" WHERE "user_id" = ?')
         .get(user.id),
-    ).toEqual({ org_id: "org1", role_id: "general1", status: "active" });
-    // 招待コードによる即時 active もファネルの承認段階に数える。
+    ).toEqual({ group_id: "gx", status: "pending" });
+    // 監査ログにも残る
     expect(
       raw
-        .prepare('SELECT COUNT(*) AS "n" FROM "funnel_events" WHERE "event_key" = ? AND "subject_id" = ?')
-        .get("user_approved", user.id),
+        .prepare(
+          `SELECT COUNT(*) AS "n" FROM "audit_logs" WHERE "entity_type" = 'groupMember' AND "action" = 'create'`,
+        )
+        .get(),
     ).toEqual({ n: 1 });
   });
 
-  test("無効・欠落コードは pending のままで参加しない", async () => {
-    for (const cookie of ["BADCODE", undefined]) {
-      const raw = await signUp(cookie);
-      const user = raw.prepare('SELECT "id", "role", "status" FROM "user" WHERE "email" = ?').get("new@example.com") as {
-        id: string;
-        role: string;
-        status: string;
-      };
-      expect(user.role).toBe("guest");
-      expect(user.status).toBe("pending");
-      expect(
-        raw.prepare('SELECT COUNT(*) AS "n" FROM "organization_members" WHERE "user_id" = ?').get(user.id),
-      ).toEqual({ n: 0 });
-    }
+  test("無効なコードは参加を作らず、アカウントは使える", async () => {
+    const raw = await signUp("BADCODE");
+    const user = newUser(raw);
+    expect(user.status).toBe("active");
+    expect(
+      raw.prepare('SELECT COUNT(*) AS "n" FROM "group_members" WHERE "user_id" = ?').get(user.id),
+    ).toEqual({ n: 0 });
   });
 });

@@ -11,24 +11,21 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  FormControlLabel,
   Skeleton,
   Stack,
-  Switch,
   TextField,
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { Group } from "../../shared/domain";
-import type { AppRole } from "../../shared/tasks";
 import { api, ApiError, cacheGet } from "../api";
 import { Empty } from "../PageHeader";
 import { navigate } from "../router";
 
 type GroupRow = Group & { memberCount: number };
 
-/** グループ一覧と作成。/home に埋め込んで使う。 */
-export function GroupSection({ role, isAdmin }: { role: AppRole; isAdmin: boolean }) {
+/** グループ一覧と作成。/home に埋め込んで使う。作成は登録済みなら誰でもできる。 */
+export function GroupSection() {
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,7 +54,6 @@ export function GroupSection({ role, isAdmin }: { role: AppRole; isAdmin: boolea
     void load();
   }, [load]);
 
-  const staff = role === "owner" || isAdmin;
 
   return (
     <Box>
@@ -85,17 +81,15 @@ export function GroupSection({ role, isAdmin }: { role: AppRole; isAdmin: boolea
         >
           招待コードで参加
         </Button>
-        {staff && (
-          <Button
-            variant="contained"
-            size="small"
-            startIcon={<AddIcon />}
-            onClick={() => setCreating(true)}
-            sx={{ height: 34 }}
-          >
-            グループを作成
-          </Button>
-        )}
+        <Button
+          variant="contained"
+          size="small"
+          startIcon={<AddIcon />}
+          onClick={() => setCreating(true)}
+          sx={{ height: 34 }}
+        >
+          グループを作成
+        </Button>
       </Stack>
 
       {error && (
@@ -127,8 +121,8 @@ export function GroupSection({ role, isAdmin }: { role: AppRole; isAdmin: boolea
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
               <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                 <Typography sx={{ fontSize: 16, fontWeight: 600 }}>{group.name}</Typography>
-                {group.isPublic && (
-                  <Chip size="small" label="全員に公開" sx={{ height: 20, fontSize: 11 }} />
+                {group.memberStatus === "pending" && (
+                  <Chip size="small" label="承認待ち" sx={{ height: 20, fontSize: 11 }} />
                 )}
               </Stack>
               {group.description && (
@@ -145,21 +139,19 @@ export function GroupSection({ role, isAdmin }: { role: AppRole; isAdmin: boolea
         ))}
         {!loading && groups.length === 0 && (
           <Empty>
-            {staff ? "グループがありません。作成してください。" : "割り当てられたグループはありません。"}
+            グループはまだありません。「グループを作成」するか、招待コードで参加してください。
           </Empty>
         )}
       </Stack>
 
-      {staff && (
-        <CreateGroupDialog
-          open={creating}
-          onClose={() => setCreating(false)}
-          onSaved={async () => {
-            setCreating(false);
-            await load();
-          }}
-        />
-      )}
+      <CreateGroupDialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        onSaved={async () => {
+          setCreating(false);
+          await load();
+        }}
+      />
 
       <JoinGroupDialog
         open={joining}
@@ -227,7 +219,7 @@ function JoinGroupDialog({
               slotProps={{ htmlInput: { maxLength: 40, "aria-label": "招待コード" } }}
             />
             <Typography variant="caption" color="text.secondary">
-              グループの Admin から共有されたコードを入力してください。
+              グループの管理者から共有されたコードを入力してください。参加は承認待ちになります。
             </Typography>
           </Stack>
         </DialogContent>
@@ -253,14 +245,12 @@ function CreateGroupDialog({
 }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [isPublic, setIsPublic] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setName("");
       setDescription("");
-      setIsPublic(false);
       setError(null);
     }
   }, [open]);
@@ -270,7 +260,7 @@ function CreateGroupDialog({
     try {
       await api("/groups", {
         method: "POST",
-        body: JSON.stringify({ name, description: description || null, isPublic }),
+        body: JSON.stringify({ name, description: description || null }),
       });
       await onSaved();
     } catch {
@@ -298,20 +288,6 @@ function CreateGroupDialog({
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               fullWidth
-            />
-            <FormControlLabel
-              sx={{ m: 0 }}
-              control={
-                <Switch checked={isPublic} onChange={(event) => setIsPublic(event.target.checked)} />
-              }
-              label={
-                <Stack spacing={0.25}>
-                  <Typography variant="body2">全員に公開する</Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    未所属のメンバーも一覧から閲覧できます (編集はメンバーのみ)。
-                  </Typography>
-                </Stack>
-              }
             />
           </Stack>
         </DialogContent>

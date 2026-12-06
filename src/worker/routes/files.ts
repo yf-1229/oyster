@@ -8,8 +8,10 @@ import { extractBody } from "../files/extract";
 import { suggestLabels } from "../files/labels";
 import { isExecutable, sniffType } from "../files/sniff";
 import {
+  activeGroupIds,
   assignedGroupIds,
   canAccessGroup,
+  groupOrgId,
   inOrg,
   orgScope,
   parseGroupId,
@@ -89,11 +91,11 @@ fileRoutes.get("/", async (c) => {
     }
     group = eq(attachments.groupId, groupId);
   } else if (!seesAllGroups(c.get("user"))) {
-    const ids = await assignedGroupIds(db, c.get("user").id, c.get("user").orgId);
+    const ids = await activeGroupIds(db, c.get("user").id);
     group = ids.length ? inArray(attachments.groupId, ids) : eq(attachments.groupId, "__none__");
   }
 
-  const filters = [isNull(attachments.deletedAt), orgScope(attachments.orgId, c.get("user").orgId)];
+  const filters = [isNull(attachments.deletedAt), orgScope(attachments.orgId, c.get("orgIds"))];
   if (group) filters.push(group);
   const rows = await db
     .select()
@@ -112,7 +114,7 @@ fileRoutes.get("/:id", async (c) => {
     .where(and(eq(attachments.id, c.req.param("id")), isNull(attachments.deletedAt)))
     .limit(1);
   if (!row) return c.json({ error: "not_found" }, 404);
-  if (!inOrg(c.get("user"), row.orgId)) return c.json({ error: "forbidden" }, 403);
+  if (!inOrg(c.get("orgIds"), row.orgId)) return c.json({ error: "forbidden" }, 403);
   if (!(await canAccessGroup(db, c.get("user"), row.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
@@ -174,7 +176,7 @@ fileRoutes.post("/", async (c) => {
       url: null,
       position: await nextPosition(db, "todo"),
       groupId,
-      orgId: c.get("user").orgId ?? "org-default",
+      orgId: await groupOrgId(db, groupId),
       uploadedBy: c.get("user").id,
       createdAt: now,
       updatedAt: now,
@@ -216,7 +218,7 @@ fileRoutes.post("/document", async (c) => {
       url: null,
       position: await nextPosition(db, "todo"),
       groupId: parsed.data.groupId,
-      orgId: c.get("user").orgId ?? "org-default",
+      orgId: await groupOrgId(db, parsed.data.groupId),
       uploadedBy: c.get("user").id,
       createdAt: now,
       updatedAt: now,
@@ -254,7 +256,7 @@ fileRoutes.post("/link", async (c) => {
       url: parsed.data.url,
       position: await nextPosition(db, parsed.data.status),
       groupId: parsed.data.groupId,
-      orgId: c.get("user").orgId ?? "org-default",
+      orgId: await groupOrgId(db, parsed.data.groupId),
       uploadedBy: c.get("user").id,
       createdAt: now,
       updatedAt: now,
@@ -282,7 +284,7 @@ fileRoutes.patch("/order", async (c) => {
       .where(
         and(
           inArray(attachments.id, parsed.data.ids.slice(index, index + 100)),
-          orgScope(attachments.orgId, c.get("user").orgId),
+          orgScope(attachments.orgId, c.get("orgIds")),
         ),
       );
     for (const row of rows) groupIds.add(row.groupId);
@@ -324,7 +326,7 @@ fileRoutes.patch("/:id", async (c) => {
     | (typeof attachments.$inferSelect)
     | undefined;
   if (!before) return c.json({ error: "not_found" }, 404);
-  if (!inOrg(c.get("user"), before.orgId)) return c.json({ error: "forbidden" }, 403);
+  if (!inOrg(c.get("orgIds"), before.orgId)) return c.json({ error: "forbidden" }, 403);
   if (!(await can(db, c.get("user"), before.groupId, "file.edit"))) {
     return c.json({ error: "forbidden" }, 403);
   }
@@ -364,7 +366,7 @@ fileRoutes.get("/:id/download", async (c) => {
     .where(and(eq(attachments.id, c.req.param("id")), isNull(attachments.deletedAt)))
     .limit(1);
   if (!row) return c.json({ error: "not_found" }, 404);
-  if (!inOrg(c.get("user"), row.orgId)) return c.json({ error: "forbidden" }, 403);
+  if (!inOrg(c.get("orgIds"), row.orgId)) return c.json({ error: "forbidden" }, 403);
   if (!(await canAccessGroup(db, c.get("user"), row.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
@@ -397,7 +399,7 @@ fileRoutes.delete("/:id", async (c) => {
     | undefined;
   if (!before) return c.json({ error: "not_found" }, 404);
   const groupId = before.groupId ?? null;
-  if (!inOrg(c.get("user"), before.orgId)) {
+  if (!inOrg(c.get("orgIds"), before.orgId)) {
     return c.json({ error: "forbidden" }, 403);
   }
   if (!(await can(db, c.get("user"), groupId, "file.delete"))) {

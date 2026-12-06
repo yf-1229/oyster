@@ -19,8 +19,7 @@ import {
   tasks,
   user,
 } from "./db/schema";
-import { assignedGroupIds } from "./groups";
-import { resolveMembership } from "./orgs";
+import { activeGroupIds, seesAllGroups } from "./groups";
 import type { Bindings } from "./types";
 
 type Db = ReturnType<typeof getDb>;
@@ -31,10 +30,10 @@ function addDays(date: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
+/** 配信対象のグループ。owner は全件 (null)、他は承認済みで所属しているグループ全部。 */
 async function groupScope(db: Db, row: UserRow): Promise<string[] | null> {
-  const membership = await resolveMembership(db, row.id);
-  if (row.role === "owner" || membership?.isAdmin) return null;
-  return assignedGroupIds(db, row.id);
+  if (seesAllGroups(row)) return null;
+  return activeGroupIds(db, row.id);
 }
 
 /** ダイジェストに載せる、期限タスク・7日以内のイベント・新しい決定事項。 */

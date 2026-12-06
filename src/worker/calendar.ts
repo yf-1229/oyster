@@ -1,8 +1,17 @@
 import { and, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { ASSIGNEE_SELECTORS, PRIORITY_LABELS, type AssigneeSelector, type Priority } from "../shared/tasks";
 import { getDb } from "./db/client";
-import { attendance, calendarConnections, calendarFeedTokens, events, groupMembers, tasks, taskAssignees, user } from "./db/schema";
-import { resolveMembership } from "./orgs";
+import {
+  attendance,
+  calendarConnections,
+  calendarFeedTokens,
+  events,
+  groupMemberLevels,
+  groupMembers,
+  tasks,
+  taskAssignees,
+  user,
+} from "./db/schema";
 import type { Bindings } from "./types";
 
 /** Google OAuth と Calendar API v3 のエンドポイント。 */
@@ -356,21 +365,31 @@ export async function desiredCalendarItems(
     .where(eq(taskAssignees.userId, userId));
   const explicit = new Set(explicitRows.map((row) => row.taskId));
 
-  const membershipRow = await resolveMembership(db, userId);
-  if (!membershipRow || membershipRow.status !== "active") return [];
-
   const [account] = await db
     .select({ role: user.role })
     .from(user)
     .where(eq(user.id, userId))
     .limit(1);
-  const selectorRole: AssigneeSelector =
-    account?.role === "owner" ? "owner" : membershipRow.isAdmin ? "admin" : "member";
+  // 担当者のワイルドカードはグループの段階で決める (manage を Admin として扱う)。
   const memberRows = await db
-    .select({ groupId: groupMembers.groupId })
+    .select({ groupId: groupMembers.groupId, level: groupMemberLevels.level })
     .from(groupMembers)
-    .where(eq(groupMembers.userId, userId));
-  const membership = new Map(memberRows.map((row) => [row.groupId, selectorRole]));
+    .leftJoin(
+      groupMemberLevels,
+      and(
+        eq(groupMemberLevels.groupId, groupMembers.groupId),
+        eq(groupMemberLevels.userId, groupMembers.userId),
+      ),
+    )
+    .where(and(eq(groupMembers.userId, userId), eq(groupMembers.status, "active")));
+  if (memberRows.length === 0 && account?.role !== "owner") return [];
+  const selectorRole: AssigneeSelector = account?.role === "owner" ? "owner" : "member";
+  const membership = new Map(
+    memberRows.map((row) => [
+      row.groupId,
+      account?.role === "owner" ? "owner" : row.level === "manage" ? "admin" : "member",
+    ]),
+  );
 
   const taskRows = await db
     .select()

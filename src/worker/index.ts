@@ -40,10 +40,8 @@ import { groupRoutes } from "./routes/groups";
 import { historyRoutes } from "./routes/history";
 import { labelRoutes } from "./routes/labels";
 import { logRoutes } from "./routes/logs";
-import { memberRoutes } from "./routes/members";
 import { newsRoutes } from "./routes/news";
 import { notificationRoutes } from "./routes/notifications";
-import { orgRoutes } from "./routes/orgs";
 import { permissionRoutes } from "./routes/permissions";
 import { searchRoutes } from "./routes/search";
 import { pushRoutes } from "./routes/push";
@@ -246,7 +244,7 @@ app.get("/api/ws", requireUser, async (c) => {
   const room = c.env.TEAM_ROOM.get(c.env.TEAM_ROOM.idFromName("team"));
   const user = c.get("user");
   const headers = new Headers(c.req.raw.headers);
-  headers.set("x-collab-user", JSON.stringify({ id: user.id, name: user.name, role: user.role, orgId: user.orgId ?? null }));
+  headers.set("x-collab-user", JSON.stringify({ id: user.id, name: user.name, role: user.role }));
   return room.fetch(new Request(c.req.raw, { headers }));
 });
 
@@ -280,8 +278,6 @@ app.route("/api/tally", tallyRoutes);
 app.route("/api/calendar", calendarFeedRoutes);
 app.route("/api/calendar", calendarRoutes);
 app.route("/api/export", exportRoutes);
-app.route("/api/members", memberRoutes);
-app.route("/api/orgs", orgRoutes);
 app.route("/api/groups", groupRoutes);
 app.route("/api/permissions", permissionRoutes);
 app.route("/api/search", searchRoutes);

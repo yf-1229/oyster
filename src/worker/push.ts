@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
-import { getDb } from "./db/client";
+import type { AppDb } from "./db/client";
 import { pushSubscriptions } from "./db/schema";
 import { encryptPayload, vapidAuthorization, type VapidKeys } from "./webpush";
 import type { Bindings } from "./types";
 
-type Db = ReturnType<typeof getDb>;
+type Db = AppDb;
 
 export type PushMessage = {
   type: string;
@@ -21,6 +21,8 @@ const PUSH_TITLES: Record<string, string> = {
   task_overdue: "期限を過ぎています",
   task_recurred: "繰り返しタスクの次回が追加されました",
   news_posted: "お知らせが投稿されました",
+  group_join_request: "グループへの参加リクエスト",
+  group_join_approved: "グループへの参加が承認されました",
   comment_mention: "メンションされました",
   comment_posted: "コメントが投稿されました",
 };

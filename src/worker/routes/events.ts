@@ -8,6 +8,7 @@ import { attendance, events } from "../db/schema";
 import {
   assignedGroupIds,
   canAccessGroup,
+  groupOrgId,
   inOrg,
   orgScope,
   parseGroupId,
@@ -52,7 +53,7 @@ async function groupCondition(
     return eq(events.groupId, groupId);
   }
   if (seesAllGroups(current)) return undefined;
-  const ids = await assignedGroupIds(db, current.id, current.orgId);
+  const ids = await assignedGroupIds(db, current.id);
   return ids.length ? inArray(events.groupId, ids) : eq(events.groupId, "__none__");
 }
 
@@ -66,7 +67,7 @@ export async function listEventsResponse(
   const group = await groupCondition(db, current, groupId);
   if (group === null) return Response.json({ error: "forbidden" }, { status: 403 });
 
-  const filters = [isNull(events.deletedAt), orgScope(events.orgId, current.orgId)];
+  const filters = [isNull(events.deletedAt), orgScope(events.orgId, c.get("orgIds"))];
   if (group) filters.push(group);
   const rows = await db
     .select()
@@ -116,7 +117,7 @@ export async function createEventResponse(
       id: crypto.randomUUID(),
       ...rest,
       labels: JSON.stringify(labels),
-      orgId: current.orgId ?? "org-default",
+      orgId: await groupOrgId(db, rest.groupId ?? null),
       createdBy: current.id,
       createdAt: now,
       updatedAt: now,
@@ -125,7 +126,7 @@ export async function createEventResponse(
 
   await recordAudit(db, current.id, "create", "event", created!.id, null, created);
   await broadcast(c.env, { entity: "event", id: created!.id, action: "create" });
-  scheduleFunnel(c, recordFirstUseSafe(db, current.id, current.orgId ?? null));
+  scheduleFunnel(c, recordFirstUseSafe(db, current.id, created?.orgId ?? null));
   scheduleCalendarSync(c, null);
   return Response.json({ event: toEvent(created!, null) }, { status: 201 });
 }
@@ -144,7 +145,7 @@ export async function updateEventResponse(
 
   const db = getDb(c.env.DB);
   const before = (await currentRow(db, "event", id)) as Row | undefined;
-  if (!before || !inOrg(current, before.orgId)) return Response.json({ error: "not_found" }, { status: 404 });
+  if (!before || !inOrg(c.get("orgIds"), before.orgId)) return Response.json({ error: "not_found" }, { status: 404 });
   if (!(await can(db, current, before.groupId, "event.edit"))) {
     return Response.json({ error: "forbidden" }, { status: 403 });
   }
@@ -187,7 +188,9 @@ export async function attendEventResponse(
     .from(events)
     .where(and(eq(events.id, eventId), isNull(events.deletedAt)))
     .limit(1);
-  if (!event || !inOrg(current, event.orgId)) return Response.json({ error: "not_found" }, { status: 404 });
+  if (!event || !inOrg(c.get("orgIds"), event.orgId)) {
+    return Response.json({ error: "not_found" }, { status: 404 });
+  }
   if (!(await can(db, current, event.groupId, "event.attend"))) {
     return Response.json({ error: "forbidden" }, { status: 403 });
   }
@@ -239,7 +242,7 @@ eventRoutes.delete("/:id", async (c) => {
   const db = getDb(c.env.DB);
   const id = c.req.param("id");
   const before = (await currentRow(db, "event", id)) as Row | undefined;
-  if (!before || !inOrg(c.get("user"), before.orgId)) return c.json({ error: "not_found" }, 404);
+  if (!before || !inOrg(c.get("orgIds"), before.orgId)) return c.json({ error: "not_found" }, 404);
   if (!(await can(db, c.get("user"), before.groupId, "event.delete"))) {
     return c.json({ error: "forbidden" }, 403);
   }

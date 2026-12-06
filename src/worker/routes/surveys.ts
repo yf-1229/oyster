@@ -4,7 +4,7 @@ import { recordAudit, currentRow } from "../audit";
 import { tallyEnabled } from "../features";
 import { getDb } from "../db/client";
 import { attachments, surveys, surveyAnalyses, surveyFeedback, tallySnapshots } from "../db/schema";
-import { canAccessGroup, inOrg, orgScope, parseGroupId } from "../groups";
+import { canAccessGroup, groupOrgId, inOrg, orgScope, parseGroupId } from "../groups";
 import { requireUser } from "../middleware";
 import { can } from "../permissions";
 import { uploadRateLimited } from "../ratelimit";
@@ -169,7 +169,7 @@ surveyRoutes.get("/", async (c) => {
     .from(surveys)
     .where(
       and(
-        orgScope(surveys.orgId, c.get("user").orgId),
+        orgScope(surveys.orgId, c.get("orgIds")),
         isNull(surveys.deletedAt),
         group ?? undefined,
       ),
@@ -221,7 +221,7 @@ surveyRoutes.post("/", async (c) => {
       columnLabels: JSON.stringify(labels),
       r2Key,
       groupId,
-      orgId: c.get("user").orgId ?? "org-default",
+      orgId: await groupOrgId(db, groupId),
       createdBy: c.get("user").id,
       createdAt: new Date(),
     })
@@ -245,7 +245,7 @@ surveyRoutes.get("/:id", async (c) => {
     .where(and(eq(surveys.id, id), isNull(surveys.deletedAt)))
     .limit(1);
   if (!row) return c.json({ error: "not_found" }, 404);
-  if (!inOrg(c.get("user"), row.orgId)) return c.json({ error: "forbidden" }, 403);
+  if (!inOrg(c.get("orgIds"), row.orgId)) return c.json({ error: "forbidden" }, 403);
   if (!(await canAccessGroup(db, c.get("user"), row.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
@@ -267,7 +267,7 @@ surveyRoutes.patch("/:id/labels", async (c) => {
     .where(and(eq(surveys.id, id), isNull(surveys.deletedAt)))
     .limit(1);
   if (!row) return c.json({ error: "not_found" }, 404);
-  if (!inOrg(c.get("user"), row.orgId)) return c.json({ error: "forbidden" }, 403);
+  if (!inOrg(c.get("orgIds"), row.orgId)) return c.json({ error: "forbidden" }, 403);
   if (!(await can(db, c.get("user"), row.groupId, "survey.import"))) {
     return c.json({ error: "forbidden" }, 403);
   }
@@ -361,7 +361,7 @@ surveyRoutes.post("/from-tally", async (c) => {
       columnLabels: JSON.stringify(inferColumnLabels(parsed.columns, parsed.rows)),
       r2Key,
       groupId,
-      orgId: c.get("user").orgId ?? "org-default",
+      orgId: await groupOrgId(db, groupId),
       createdBy: c.get("user").id,
       createdAt: new Date(),
     })
@@ -401,7 +401,7 @@ async function accessibleSurvey(db: ReturnType<typeof getDb>, user: App["Variabl
     .where(and(eq(surveys.id, id), isNull(surveys.deletedAt)))
     .limit(1);
   if (!row) return { error: "not_found" as const };
-  if (!inOrg(user, row.orgId)) return { error: "forbidden" as const };
+  
   if (!(await canAccessGroup(db, user, row.groupId))) return { error: "forbidden" as const };
   return { row };
 }
@@ -642,7 +642,7 @@ surveyRoutes.delete("/:id", async (c) => {
     .where(and(eq(surveys.id, id), isNull(surveys.deletedAt)))
     .limit(1);
   if (!row) return c.json({ error: "not_found" }, 404);
-  if (!inOrg(c.get("user"), row.orgId)) return c.json({ error: "forbidden" }, 403);
+  if (!inOrg(c.get("orgIds"), row.orgId)) return c.json({ error: "forbidden" }, 403);
   if (!(await can(db, c.get("user"), row.groupId, "survey.delete"))) {
     return c.json({ error: "forbidden" }, 403);
   }
@@ -740,7 +740,7 @@ surveyRoutes.post("/:id/share", async (c) => {
       url,
       position: Number(position?.value ?? -1) + 1,
       groupId,
-      orgId: c.get("user").orgId ?? "org-default",
+      orgId: await groupOrgId(db, groupId),
       uploadedBy: c.get("user").id,
       createdAt: now,
       updatedAt: now,

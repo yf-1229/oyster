@@ -94,9 +94,10 @@ export class TeamRoom {
     try {
       const header = request.headers.get("x-collab-user");
       if (header) {
-        const parsed = JSON.parse(header) as { id?: string; orgId?: string | null };
+        const parsed = JSON.parse(header) as { id?: string; role?: string };
         if (parsed.id) tags[0] = `u:${parsed.id}`;
-        if (parsed.orgId) tags.push(`o:${parsed.orgId}`);
+        // owner だけは全グループの文書を開ける (グループ所属の判定は join で行う)。
+        if (parsed.role === "owner") tags.push("r:owner");
       }
     } catch {
       // fall through with anonymous tag
@@ -270,12 +271,13 @@ export class TeamRoom {
       return;
     }
     const db = getDb(this.env.DB);
-    // 組織はハンドシェイク時にサーバーが付けたタグから取る (クライアント申告は使わない)。
-    const orgTag = this.state.getTags(socket).find((tag) => tag.startsWith("o:"));
-    const orgId = orgTag ? orgTag.slice(2) : null;
-    const user = { id: userId, orgId };
+    // 立場はハンドシェイク時にサーバーが付けたタグから取る (クライアント申告は使わない)。
+    const role = this.state.getTags(socket).includes("r:owner")
+      ? ("owner" as const)
+      : ("guest" as const);
+    const user = { id: userId, role };
     // 読み取り権限が無ければ本文を 1 バイトも送らない。編集可否だけで判断しない
-    // (別組織の添付 ID を知っていても、その文書は開けない)。
+    // (未所属のグループの添付 ID を知っていても、その文書は開けない)。
     if (!(await canAccessGroup(db, user, meta.groupId))) {
       this.send(socket, { t: "error", doc: docId, code: "forbidden" });
       return;

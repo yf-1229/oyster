@@ -34,6 +34,8 @@ const typeLabels: Record<string, string> = {
   task_overdue: "期限を過ぎています",
   task_recurred: "繰り返しタスクの次回が追加されました",
   news_posted: "お知らせが投稿されました",
+  group_join_request: "グループへの参加リクエスト",
+  group_join_approved: "グループへの参加が承認されました",
   comment_mention: "メンションされました",
   comment_posted: "コメントが投稿されました",
 };

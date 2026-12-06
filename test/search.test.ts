@@ -17,6 +17,8 @@ vi.mock("../src/worker/middleware", () => ({
     next: () => Promise<void>,
   ) => {
     c.set("user", c.env.TEST_USER);
+    // テナント境界はテストでは絞らない (グループ所属で判定する)。
+    c.set("orgIds", null);
     await next();
   },
 }));
@@ -77,12 +79,6 @@ describe("GET /search", () => {
       status: "active",
       emailVerified: true,
       aiEnabled: true,
-      orgId: null,
-      roleId: null,
-      roleName: null,
-      isAdmin: false,
-      membershipStatus: null,
-      rolePermissions: [],
       preview: false,
     };
     const app = new Hono();
