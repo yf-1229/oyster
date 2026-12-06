@@ -1,7 +1,8 @@
 # AGENTS.md
 
 ## 概要
-Cloudflare Workers + React (Vite) + D1 の単一アプリ。仕様は `plan.md`、開発手順は `README.md` が正。
+Cloudflare Workers + React (Vite) + D1 の単一アプリ。仕様は `plan.md`、開発手順は `README.md`、
+デプロイと外部サービスの登録は `docs/deploy.md`、機能ごとの実装メモは `docs/implementation.md` が正。
 
 ## コマンド
 - `npm run dev` — Vite + Workers の開発サーバー (http://localhost:5173)
