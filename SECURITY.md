@@ -156,3 +156,40 @@ Sentry (`is:unresolved`, 直近 30 日) は **0 件** だった。
   15 秒ポーリングで自動的にホームへ → メンバーがタスク作成 (201) → メンバー削除 → 組織削除で
   オンボーディング画面に戻る。
 - `npm run typecheck` / `npm test` / `npm run build` はすべて成功。
+
+## グループ中心への再編のレビュー (2026-12-06)
+
+`docs/auth-group-redesign-plan.md` の実装 (認証分割、組織招待コード廃止 → グループ招待コード +
+承認制、組織 = グループ化、権限の段階化、`is_public` 廃止、お知らせの owner 専用化) に対する
+スコープを絞ったレビュー。security-audit スキルの手順のうち、認証分割・参加と承認・権限の
+段階化・招待コードの列挙耐性・組織境界の撤去で残ったスコープを対象にした。
+完全な artifact 一式 (ledger / findings.json / REPORT.md) は作っていない。
+
+| # | 重大度 | 問題 | 対応 |
+|---|---|---|---|
+| 1 | 高 | 一覧系 API (`/api/tasks` `/api/decisions` `/api/events` `/api/minutes`) のグループ絞り込みが「承認待ちを含む所属」(`assignedGroupIds`) を使っていた。同じ内部組織の兄弟グループに**承認待ちで入っているだけ**で、そのグループの中身が読めた (旧データの 1 組織複数グループで成立) | 絞り込みを承認済みの `activeGroupIds` に変更。`assignedGroupIds` はグループ一覧 (承認待ちの表示) だけに限定。回帰テスト `test/group-scope.test.ts` (修正前は失敗することを確認) |
+| 2 | 中 | グループ削除で内部組織を無条件に消していた。旧データで同じ組織を複数グループが共有していると、兄弟グループの `organization_members` / `organization_roles` が cascade で消え、残ったグループのメンバーが全員はじかれる | 削除後も同じ組織のグループが残っていれば組織は消さない |
+| 3 | 中 | migration 0039 の「停止ユーザーをグループから外す」が `organization_members` を組織で相関させておらず、**ある組織で停止されたユーザーを全組織のグループから外していた**。担当 (`task_assignees`) も残っていた | グループの `org_id` と `organization_members.org_id` を相関させた `EXISTS` に変更。担当の後始末も追加。ローカル D1 で移行を再実行し、他組織の所属が残ることを確認 |
+| 4 | 低 | 招待コード cookie (`oclabo_group_invite`) は最初に一致した値を使い、`Domain` を指定できるため、`*.branchead.com` の別サブドメインが仕込んだ cookie に差し替えられうる (被害は「攻撃者のグループに承認待ちで入る」程度) | https では `__Host-oclabo_group_invite` に切り替え (Secure・Path=/・Domain 無しを強制)。サーバーは https のとき接頭辞付きだけを読み、http の開発時のみ旧名にフォールバック |
+| 5 | 中 | 停止中 (`suspended`)・承認待ち (`pending`) のアカウントでも、クライアントがアプリ本体を描画していた (アプリ API は 403 だが画面は出る) | `status !== active` を状態画面 (`StatusPage`) に送る。文言から「組織」を削除 |
+
+### 確認したこと (2026-12-06, ローカル)
+
+- 未所属でも `/api/me` が返り、グループ 0 件のまま `/home` を使える。グループ作成は誰でもでき、
+  作成者は `manage`。
+- 招待コードは `manage` のときだけ返る。コードで参加すると `pending`、一覧には
+  `memberStatus: "pending"` で出るが詳細は 403。承認で `active` になり、
+  `group_join_request` / `group_join_approved` の通知が届く。却下で行が消える。
+- お知らせ (`/api/news`) は owner 以外 403。owner の投稿は全ユーザーに配信される。
+- 承認待ちの所属では、同じ組織の兄弟グループのタスクが一覧に出ない (回帰テスト)。
+- `npm run typecheck` / `npm test` (41 files / 439 tests) / `npm run build` はすべて成功。
+  `npm run db:migrate` はローカル D1 を作り直して 0039 まで通る。
+
+### 残存リスク (受容)
+
+- 参加リクエストの通知はグループの `manage` 全員と owner に飛ぶ。コードを知っていれば
+  誰でも pending を作れるため、連打されると通知が増える (レート制限は better-auth の
+  IP 単位のみ)。承認制なので実害は通知の量。
+- グループ作成に上限が無い (plan の保留事項 5)。濫用時は owner のファネルで検知する。
+- 旧お知らせ (`news`) は組織に紐付いたままなので、組織を跨いだ過去分は owner 以外にも
+  見える。全ユーザー配信に変えた新規分とは挙動が異なる。
