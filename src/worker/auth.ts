@@ -10,25 +10,34 @@ import * as schema from "./db/schema";
 import { recordUserApprovedSafe } from "./funnel";
 import { normalizeInviteCode } from "./orgs";
 import { broadcast } from "./realtime";
-import { initialUserFields, joinInvitedOrg, resolveSignupFields } from "./registration";
+import { initialUserFields, joinInvitedGroup } from "./registration";
 import type { Bindings } from "./types";
 
-const INVITE_COOKIE = "oclabo_invite";
+// `__Host-` 接頭辞は Secure・Path=/・Domain 無しを強制するため、兄弟サブドメインが
+// `Domain=example.com` で仕込んだ cookie とは別物になり、上書きされない。
+// http の開発環境だけは接頭辞を使えないので旧名にフォールバックする。
+const INVITE_COOKIE = "__Host-oclabo_group_invite";
+const DEV_INVITE_COOKIE = "oclabo_group_invite";
 
-/** サインアップ画面が付ける招待コードの cookie。壊れた値は無いものとして扱う。 */
-function inviteCodeFrom(headers: Headers | undefined): string | null {
+function cookieValue(headers: Headers | undefined, name: string): string | null {
   const raw = headers?.get("cookie");
   if (!raw) return null;
   for (const part of raw.split(";")) {
     const separator = part.indexOf("=");
-    if (separator < 0 || part.slice(0, separator).trim() !== INVITE_COOKIE) continue;
+    if (separator < 0 || part.slice(0, separator).trim() !== name) continue;
     try {
-      return normalizeInviteCode(decodeURIComponent(part.slice(separator + 1))) || null;
+      return decodeURIComponent(part.slice(separator + 1));
     } catch {
-      return null;
+      return "";
     }
   }
   return null;
+}
+
+/** 新規登録画面が付けるグループ招待コードの cookie。壊れた値は無いものとして扱う。 */
+function inviteCodeFrom(headers: Headers | undefined, secure: boolean): string | null {
+  const value = cookieValue(headers, INVITE_COOKIE) ?? (secure ? null : cookieValue(headers, DEV_INVITE_COOKIE));
+  return value ? normalizeInviteCode(value) || null : null;
 }
 
 function escapeHtml(value: string) {
@@ -99,7 +108,6 @@ async function sendOtpEmail(
 
 function build(env: Bindings) {
   const ownerEmail = env.OWNER_EMAIL?.trim().toLowerCase();
-  const guestEmail = (env.GUEST_EMAIL ?? "guest@example.com").trim().toLowerCase();
   return betterAuth({
     appName: PRODUCT_NAME,
     baseURL: env.BETTER_AUTH_URL,
@@ -190,53 +198,27 @@ function build(env: Bindings) {
     databaseHooks: {
       user: {
         create: {
-          before: async (user, context) => {
-            const db = getDb(env.DB);
+          before: async (user) => {
             return {
               data: {
                 ...user,
                 // 名前はメールのローカル部 (OTP ログインでは name が空で来る場合がある)
                 name: user.name || user.email.split("@")[0] || user.email,
-                ...(await resolveSignupFields(
-                  db,
-                  user.email,
-                  inviteCodeFrom(context?.headers),
-                  ownerEmail,
-                  guestEmail,
-                )),
+                ...initialUserFields(user.email, ownerEmail),
               },
             };
           },
           after: async (created, context) => {
-            // オーナー・共有ゲストの特例は従来どおり (招待コードで自動参加させない)。
-            if (initialUserFields(created.email, ownerEmail, guestEmail).status === "active") return;
-            const code = inviteCodeFrom(context?.headers);
+            // 招待コードは新規登録画面 (/signup) だけが cookie に載せる。
+            // コードが無ければグループ未所属のまま /home から始める。
+            const code = inviteCodeFrom(
+              context?.headers,
+              env.BETTER_AUTH_URL?.startsWith("https://") ?? false,
+            );
             if (!code) return;
 
             const db = getDb(env.DB);
-            try {
-              const joined = await joinInvitedOrg(db, created.id, code);
-              if (!joined) {
-                // 検証から作成までの間にコードが失効した。承認待ちへ戻す。
-                await db
-                  .update(schema.user)
-                  .set({ status: "pending", updatedAt: new Date() })
-                  .where(eq(schema.user.id, created.id));
-                return;
-              }
-              await recordAudit(
-                db,
-                created.id,
-                "create",
-                "organizationMember",
-                `${joined.org.id}:${created.id}`,
-                null,
-                joined.membership,
-              );
-              await recordUserApprovedSafe(db, created.id, joined.org.id);
-              await broadcast(env, { entity: "permission", id: joined.org.id, action: "update" });
-            } catch (error) {
-              // 参加行を作れなかったアカウントを active のまま放置しない。
+            const joined = await joinInvitedGroup(db, created.id, code).catch((error) => {
               console.error(
                 JSON.stringify({
                   event: "invite_join_failed",
@@ -244,11 +226,20 @@ function build(env: Bindings) {
                   message: String(error),
                 }),
               );
-              await db
-                .update(schema.user)
-                .set({ status: "pending", updatedAt: new Date() })
-                .where(eq(schema.user.id, created.id));
-            }
+              return null;
+            });
+            // 検証から作成までの間にコードが失効した場合は未所属のままにする。
+            if (!joined) return;
+            await recordAudit(
+              db,
+              created.id,
+              "create",
+              "groupMember",
+              `${joined.group.id}:${created.id}`,
+              null,
+              joined.membership,
+            );
+            await broadcast(env, { entity: "permission", id: joined.group.id, action: "update" });
           },
         },
       },

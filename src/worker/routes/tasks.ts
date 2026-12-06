@@ -8,8 +8,7 @@ import { getDb } from "../db/client";
 import type { AppDb } from "../db/client";
 import {
   groupMembers,
-  organizationMembers,
-  organizationRoles,
+  groupMemberLevels,
   taskAssignees,
   taskChecklistItems,
   taskDependencies,
@@ -17,8 +16,9 @@ import {
   user,
 } from "../db/schema";
 import {
-  assignedGroupIds,
+  activeGroupIds,
   canAccessGroup,
+  groupOrgId,
   inOrg,
   orgScope,
   parseGroupId,
@@ -200,28 +200,34 @@ async function expandSelectors(
   };
   for (let i = 0; i < groupIds.length; i += 100) {
     const chunk = groupIds.slice(i, i + 100);
+    // 担当者のワイルドカードはアカウントの立場とグループの段階で決める。
     const memberRows = await db
       .select({
         groupId: groupMembers.groupId,
         userId: groupMembers.userId,
         accountRole: user.role,
-        isAdmin: organizationRoles.isAdmin,
+        level: groupMemberLevels.level,
       })
       .from(groupMembers)
       .innerJoin(user, eq(user.id, groupMembers.userId))
       .leftJoin(
-        organizationMembers,
+        groupMemberLevels,
         and(
-          eq(organizationMembers.userId, groupMembers.userId),
-          eq(organizationMembers.status, "active"),
+          eq(groupMemberLevels.groupId, groupMembers.groupId),
+          eq(groupMemberLevels.userId, groupMembers.userId),
         ),
       )
-      .leftJoin(organizationRoles, eq(organizationRoles.id, organizationMembers.roleId))
-      .where(and(inArray(groupMembers.groupId, chunk), eq(user.status, "active")));
+      .where(
+        and(
+          inArray(groupMembers.groupId, chunk),
+          eq(groupMembers.status, "active"),
+          eq(user.status, "active"),
+        ),
+      );
     for (const member of memberRows) {
       const selectors = new Set<AssigneeSelector>([
         "all",
-        member.accountRole === "owner" ? "owner" : member.isAdmin ? "admin" : "member",
+        member.accountRole === "owner" ? "owner" : member.level === "manage" ? "admin" : "member",
       ]);
       for (const selector of selectors) {
         add(member.groupId, selector, member.userId);
@@ -294,15 +300,15 @@ async function validAssignees(
   const rows = await db
     .select({ id: user.id })
     .from(user)
-    .innerJoin(
-      organizationMembers,
+    .innerJoin(groupMembers, eq(groupMembers.userId, user.id))
+    .where(
       and(
-        eq(organizationMembers.userId, user.id),
-        eq(organizationMembers.status, "active"),
-        current.orgId ? eq(organizationMembers.orgId, current.orgId) : undefined,
+        inArray(user.id, unique),
+        eq(user.status, "active"),
+        eq(groupMembers.groupId, groupId),
+        eq(groupMembers.status, "active"),
       ),
-    )
-    .where(and(inArray(user.id, unique), eq(user.status, "active")));
+    );
   const candidates = rows.filter((row) => !visible || visible.has(row.id));
   return candidates.length === unique.length && candidates.every((row) => allowed.has(row.id));
 }
@@ -318,7 +324,7 @@ async function groupCondition(
     return eq(tasks.groupId, groupId);
   }
   if (seesAllGroups(current)) return undefined;
-  const ids = await assignedGroupIds(db, current.id, current.orgId);
+  const ids = await activeGroupIds(db, current.id);
   return ids.length ? inArray(tasks.groupId, ids) : eq(tasks.groupId, "__none__");
 }
 
@@ -332,7 +338,7 @@ export async function listTasksResponse(
   const group = await groupCondition(db, current, groupId);
   if (group === null) return Response.json({ error: "forbidden" }, { status: 403 });
 
-  const filters = [isNull(tasks.deletedAt), orgScope(tasks.orgId, current.orgId)];
+  const filters = [isNull(tasks.deletedAt), orgScope(tasks.orgId, c.get("orgIds"))];
   if (group) filters.push(group);
   const rows = await db
     .select()
@@ -501,7 +507,7 @@ export async function createTaskResponse(
         labels: JSON.stringify(labels),
         assigneeSelectors: JSON.stringify(assigneeSelectors),
         position: Date.now(),
-        orgId: current.orgId ?? "org-default",
+        orgId: await groupOrgId(db, rest.groupId ?? null),
         createdBy: current.id,
         createdAt: now,
         updatedAt: now,
@@ -523,7 +529,7 @@ export async function createTaskResponse(
     assigneeIds,
   });
   await broadcast(c.env, { entity: "task", id: created.id, action: "create" });
-  scheduleFunnel(c, recordFirstUseSafe(db, current.id, current.orgId ?? null));
+  scheduleFunnel(c, recordFirstUseSafe(db, current.id, created.orgId));
   try {
     for (const userId of assigneeIds) {
       if (userId === current.id) continue;
@@ -562,7 +568,7 @@ export async function updateTaskResponse(
 
   const db = getDb(c.env.DB);
   const before = (await currentRow(db, "task", id)) as TaskRow | undefined;
-  if (!before || !inOrg(current, before.orgId)) return Response.json({ error: "not_found" }, { status: 404 });
+  if (!before || !inOrg(c.get("orgIds"), before.orgId)) return Response.json({ error: "not_found" }, { status: 404 });
   if (!(await can(db, current, before.groupId, "task.edit"))) {
     return Response.json({ error: "forbidden" }, { status: 403 });
   }
@@ -580,8 +586,11 @@ export async function updateTaskResponse(
   const nextSelectors = [...new Set(assigneeSelectors ?? selectorsOf(before))];
   const targetGroupId = parsed.data.groupId ?? before.groupId;
   if (!targetGroupId) return Response.json({ error: "group_required" }, { status: 400 });
+  const groupChanged = parsed.data.groupId !== undefined && parsed.data.groupId !== before.groupId;
   const added = nextAssigneeIds.filter((userId) => !beforeIds.has(userId));
-  if (!(await validAssignees(db, current, added, targetGroupId))) {
+  // グループを移すときは、残す担当も含めて全員が移動先の承認済みメンバーか検証する
+  // (旧グループのメンバーが残留して通知を受け続けるのを防ぐ)。
+  if (!(await validAssignees(db, current, groupChanged ? nextAssigneeIds : added, targetGroupId))) {
     return Response.json({ error: "invalid_assignee" }, { status: 400 });
   }
 
@@ -593,6 +602,8 @@ export async function updateTaskResponse(
       : {}),
     updatedAt: new Date(),
     ...(parsed.data.status ? { position: Date.now() } : {}),
+    // テナント境界 (org_id) も移動先グループの組織に揃える。
+    ...(groupChanged ? { orgId: await groupOrgId(db, targetGroupId) } : {}),
   };
 
   const [updated] = await db
@@ -695,7 +706,7 @@ taskRoutes.delete("/:id", async (c) => {
   const db = getDb(c.env.DB);
   const id = c.req.param("id");
   const before = (await currentRow(db, "task", id)) as TaskRow | undefined;
-  if (!before || !inOrg(c.get("user"), before.orgId)) return c.json({ error: "not_found" }, 404);
+  if (!before || !inOrg(c.get("orgIds"), before.orgId)) return c.json({ error: "not_found" }, 404);
   if (!(await can(db, c.get("user"), before.groupId, "task.delete"))) {
     return c.json({ error: "forbidden" }, 403);
   }
@@ -724,7 +735,7 @@ async function checklistTask(c: Context<App>, id: string) {
 
 taskRoutes.get("/:id/checklist", async (c) => {
   const { db, task } = await checklistTask(c, c.req.param("id"));
-  if (!task || !inOrg(c.get("user"), task.orgId)) return c.json({ error: "not_found" }, 404);
+  if (!task || !inOrg(c.get("orgIds"), task.orgId)) return c.json({ error: "not_found" }, 404);
   if (task.groupId) {
     if (!(await canAccessGroup(db, c.get("user"), task.groupId))) {
       return c.json({ error: "forbidden" }, 403);
@@ -746,7 +757,7 @@ taskRoutes.post("/:id/checklist", async (c) => {
     return c.json({ error: "invalid_body", issues: parsed.error.issues }, 400);
   }
   const { db, task } = await checklistTask(c, c.req.param("id"));
-  if (!task || !inOrg(c.get("user"), task.orgId)) return c.json({ error: "not_found" }, 404);
+  if (!task || !inOrg(c.get("orgIds"), task.orgId)) return c.json({ error: "not_found" }, 404);
   if (!(await can(db, c.get("user"), task.groupId, "task.edit"))) {
     return c.json({ error: "forbidden" }, 403);
   }
@@ -781,7 +792,7 @@ taskRoutes.patch("/:id/checklist/:itemId", async (c) => {
     return c.json({ error: "invalid_body", issues: parsed.error.issues }, 400);
   }
   const { db, task } = await checklistTask(c, c.req.param("id"));
-  if (!task || !inOrg(c.get("user"), task.orgId)) return c.json({ error: "not_found" }, 404);
+  if (!task || !inOrg(c.get("orgIds"), task.orgId)) return c.json({ error: "not_found" }, 404);
   if (!(await can(db, c.get("user"), task.groupId, "task.edit"))) {
     return c.json({ error: "forbidden" }, 403);
   }
@@ -811,7 +822,7 @@ taskRoutes.patch("/:id/checklist/:itemId", async (c) => {
 
 taskRoutes.delete("/:id/checklist/:itemId", async (c) => {
   const { db, task } = await checklistTask(c, c.req.param("id"));
-  if (!task || !inOrg(c.get("user"), task.orgId)) return c.json({ error: "not_found" }, 404);
+  if (!task || !inOrg(c.get("orgIds"), task.orgId)) return c.json({ error: "not_found" }, 404);
   if (!(await can(db, c.get("user"), task.groupId, "task.edit"))) {
     return c.json({ error: "forbidden" }, 403);
   }
@@ -851,13 +862,13 @@ taskRoutes.post("/:id/dependencies", async (c) => {
   }
   const db = getDb(c.env.DB);
   const task = await dependencyTask(db, c.req.param("id"));
-  if (!task || !inOrg(c.get("user"), task.orgId)) return c.json({ error: "not_found" }, 404);
+  if (!task || !inOrg(c.get("orgIds"), task.orgId)) return c.json({ error: "not_found" }, 404);
   if (!(await can(db, c.get("user"), task.groupId, "task.edit"))) {
     return c.json({ error: "forbidden" }, 403);
   }
 
   const dependsOn = await dependencyTask(db, parsed.data.dependsOnTaskId);
-  if (!dependsOn || !inOrg(c.get("user"), dependsOn.orgId)) {
+  if (!dependsOn || !inOrg(c.get("orgIds"), dependsOn.orgId)) {
     return c.json({ error: "not_found" }, 404);
   }
   if (dependsOn.id === task.id) {
@@ -915,7 +926,7 @@ taskRoutes.post("/:id/dependencies", async (c) => {
 taskRoutes.delete("/:id/dependencies/:dependsOnTaskId", async (c) => {
   const db = getDb(c.env.DB);
   const task = await dependencyTask(db, c.req.param("id"));
-  if (!task || !inOrg(c.get("user"), task.orgId)) return c.json({ error: "not_found" }, 404);
+  if (!task || !inOrg(c.get("orgIds"), task.orgId)) return c.json({ error: "not_found" }, 404);
   if (!(await can(db, c.get("user"), task.groupId, "task.edit"))) {
     return c.json({ error: "forbidden" }, 403);
   }

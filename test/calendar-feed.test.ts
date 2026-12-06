@@ -2,6 +2,7 @@ import { type DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import {
+  desiredCalendarItems,
   ensureFeedToken,
   feedTokenUser,
   generateFeedToken,
@@ -107,8 +108,8 @@ describe("フィードトークン", () => {
   it("発行は冪等で、再生成すると旧トークンが解決できなくなる", async () => {
     const sqlite = newDatabase();
     sqlite.exec(`
-      INSERT INTO "user" ("id", "name", "email", "role", "status", "created_at", "updated_at")
-      VALUES ('u1', 'A', 'a@example.com', 'guest', 'active', 1, 1);
+      INSERT INTO "user" ("id", "name", "email", "email_verified", "role", "status", "created_at", "updated_at")
+      VALUES ('u1', 'A', 'a@example.com', 1, 'guest', 'active', 1, 1);
     `);
     const { db } = env(sqlite);
 
@@ -124,6 +125,22 @@ describe("フィードトークン", () => {
     expect(await feedTokenUser(db, "")).toBeNull();
     expect(await feedTokenUser(db, generateFeedToken())).toBeNull();
   });
+
+  it("停止・未確認アカウントのトークンは解決できない", async () => {
+    const sqlite = newDatabase();
+    sqlite.exec(`
+      INSERT INTO "user" ("id", "name", "email", "email_verified", "role", "status", "created_at", "updated_at")
+      VALUES
+        ('suspended', 'S', 's@example.com', 1, 'guest', 'suspended', 1, 1),
+        ('unverified', 'U', 'u@example.com', 0, 'guest', 'active', 1, 1);
+    `);
+    const { db } = env(sqlite);
+
+    const suspended = await ensureFeedToken(db, "suspended");
+    expect(await feedTokenUser(db, suspended)).toBeNull();
+    const unverified = await ensureFeedToken(db, "unverified");
+    expect(await feedTokenUser(db, unverified)).toBeNull();
+  });
 });
 
 describe("GET /calendar/feed.ics", () => {
@@ -132,13 +149,13 @@ describe("GET /calendar/feed.ics", () => {
     const sqlite = newDatabase();
     const now = 1_767_225_600_000; // 2026-01-01T00:00:00Z
     sqlite.exec(`
-      INSERT INTO "user" ("id", "name", "email", "role", "status", "created_at", "updated_at")
+      INSERT INTO "user" ("id", "name", "email", "email_verified", "role", "status", "created_at", "updated_at")
       VALUES
-        ('u1', 'A', 'a@example.com', 'guest', 'active', ${now}, ${now}),
-        ('u2', 'B', 'b@example.com', 'guest', 'active', ${now}, ${now});
+        ('u1', 'A', 'a@example.com', 1, 'guest', 'active', ${now}, ${now}),
+        ('u2', 'B', 'b@example.com', 1, 'guest', 'active', ${now}, ${now});
 
-      INSERT INTO "organizations" ("id", "name", "invite_code", "created_by", "created_at", "updated_at")
-      VALUES ('o1', 'Org', 'invite', 'u1', ${now}, ${now});
+      INSERT INTO "organizations" ("id", "name", "created_by", "created_at", "updated_at")
+      VALUES ('o1', 'Org', 'u1', ${now}, ${now});
 
       INSERT INTO "organization_roles"
         ("id", "org_id", "name", "permissions", "position", "is_admin", "created_at", "updated_at")
@@ -148,6 +165,11 @@ describe("GET /calendar/feed.ics", () => {
       VALUES ('o1', 'u1', 'r1', 'active', ${now}, ${now}), ('o1', 'u2', 'r1', 'active', ${now}, ${now});
 
       INSERT INTO "group_members" ("group_id", "user_id") VALUES ('g1', 'u1'), ('g1', 'u2');
+      INSERT INTO "group_member_levels" ("group_id", "user_id", "level") VALUES ('g1', 'u1', 'manage');
+      -- 脱退テスト用: u1 はもう 1 つ別グループにも所属している (脱退後もフィードは空にならない)。
+      INSERT INTO "groups" ("id", "name", "org_id", "position", "invite_code", "created_at", "updated_at")
+      VALUES ('g0', '別グループ', 'o1', 9, 'CODE000000', ${now}, ${now});
+      INSERT INTO "group_members" ("group_id", "user_id", "status") VALUES ('g0', 'u1', 'active');
 
       INSERT INTO "tasks"
         ("id", "title", "description", "due_date", "position", "group_id", "created_by", "created_at", "updated_at")
@@ -163,11 +185,11 @@ describe("GET /calendar/feed.ics", () => {
       VALUES ('t1', 'u1'), ('t2', 'u1'), ('t3', 'u2'), ('t4', 'u1'), ('t5', 'u1');
 
       INSERT INTO "events"
-        ("id", "title", "starts_at", "ends_at", "location", "created_by", "created_at", "updated_at")
+        ("id", "title", "starts_at", "ends_at", "location", "group_id", "created_by", "created_at", "updated_at")
       VALUES
-        ('e1', 'キックオフ', '2026-01-05T19:00', '2026-01-05T21:00', '会議室', 'u1', ${now}, ${now}),
-        ('e2', '他人の予定', '2026-01-06T19:00', NULL, NULL, 'u2', ${now}, ${now}),
-        ('e3', '欠席した予定', '2026-01-07T19:00', NULL, NULL, 'u1', ${now}, ${now});
+        ('e1', 'キックオフ', '2026-01-05T19:00', '2026-01-05T21:00', '会議室', 'g1', 'u1', ${now}, ${now}),
+        ('e2', '他人の予定', '2026-01-06T19:00', NULL, NULL, 'g1', 'u2', ${now}, ${now}),
+        ('e3', '欠席した予定', '2026-01-07T19:00', NULL, NULL, 'g1', 'u1', ${now}, ${now});
 
       INSERT INTO "attendance" ("event_id", "user_id", "status", "updated_at")
       VALUES ('e1', 'u1', 'yes', ${now}), ('e2', 'u2', 'yes', ${now}), ('e3', 'u1', 'no', ${now});
@@ -214,6 +236,22 @@ describe("GET /calendar/feed.ics", () => {
     expect(body).not.toContain("欠席した予定");
     expect(body).not.toContain("期限なし");
     expect(body).not.toContain("完了済み");
+  });
+
+  it("脱退後は、出欠行と担当行が残っていても中身を出さない", async () => {
+    const { sqlite, db, request } = setup();
+    const token = await ensureFeedToken(db, "u1");
+    const before = await request(`/calendar/feed.ics?token=${token}`);
+    expect(await before.text()).toContain("UID:oclabo-event-e1@oclabo");
+
+    // 脱退・除外時に group_members は消えるが、出欠や担当の行が残っている状況。
+    sqlite.exec(`DELETE FROM "group_members" WHERE "user_id" = 'u1' AND "group_id" = 'g1'`);
+    const after = await request(`/calendar/feed.ics?token=${token}`);
+    const body = await after.text();
+    expect(body).not.toContain("UID:oclabo-event-e1@oclabo");
+    expect(body).not.toContain("キックオフ");
+    expect(body).not.toContain("UID:oclabo-task-t1@oclabo");
+    expect(body).not.toContain("議事録");
   });
 
   it("ETag と If-None-Match で 304 を返す", async () => {
@@ -272,5 +310,40 @@ describe("GET /calendar/feed.ics", () => {
     expect(otherBody).toContain("他人のタスク");
     expect(otherBody).not.toContain("oclabo-task-t1@oclabo");
     expect(sqlite).toBeTruthy();
+  });
+});
+
+describe("カレンダー同期の担当者ワイルドカード", () => {
+  it("`all` は同じグループのメンバーにだけ配る (他組織のタスクを混ぜない)", async () => {
+    const sqlite = newDatabase();
+    const now = 1_767_225_600_000;
+    sqlite.exec(`
+      INSERT INTO "user" ("id", "name", "email", "role", "status", "created_at", "updated_at")
+      VALUES
+        ('u1', 'A', 'a@example.com', 'guest', 'active', ${now}, ${now}),
+        ('u2', 'B', 'b@example.com', 'guest', 'active', ${now}, ${now});
+
+      INSERT INTO "groups" ("id", "name", "org_id", "position", "invite_code", "created_at", "updated_at")
+      VALUES ('ga', 'A', 'org-a', 0, 'CODEA', ${now}, ${now}), ('gb', 'B', 'org-b', 1, 'CODEB', ${now}, ${now});
+
+      INSERT INTO "group_members" ("group_id", "user_id", "status")
+      VALUES ('ga', 'u1', 'active'), ('gb', 'u2', 'active');
+      INSERT INTO "group_member_levels" ("group_id", "user_id", "level")
+      VALUES ('ga', 'u1', 'edit'), ('gb', 'u2', 'edit');
+
+      INSERT INTO "tasks"
+        ("id", "title", "description", "due_date", "position", "group_id", "created_by",
+         "created_at", "updated_at", "assignee_selectors")
+      VALUES
+        ('mine', '自分のグループ', NULL, '2026-01-02T10:00', 0, 'ga', 'u1', ${now}, ${now}, '["all"]'),
+        ('other', '他組織のタスク', '秘密', '2026-01-02T10:00', 0, 'gb', 'u2', ${now}, ${now}, '["all"]');
+    `);
+    const db = getDb(new TestD1(sqlite) as unknown as D1Database);
+    const items = await desiredCalendarItems(
+      db,
+      { BETTER_AUTH_URL: ORIGIN } as unknown as App["Bindings"],
+      "u1",
+    );
+    expect(items.map((item) => item.summary)).toEqual(["[タスク] 自分のグループ"]);
   });
 });

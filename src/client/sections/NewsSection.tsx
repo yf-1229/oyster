@@ -22,19 +22,20 @@ import { api, cacheGet } from "../api";
 import { ListSkeleton } from "../Loading";
 import { MarkdownEditor } from "../MarkdownEditor";
 import { Empty } from "../PageHeader";
-import { usePermissions } from "../permissions";
 import { useConfirm } from "../confirm";
 
 type Editing = { mode: "create" } | { mode: "edit"; item: News } | null;
 
-/** お知らせの一覧と編集。/home に埋め込んで使う。 */
-export function NewsSection() {
+/**
+ * お知らせの一覧と編集。/home に埋め込んで使う。
+ * 投稿・編集・削除は owner (運営) だけができる。
+ */
+export function NewsSection({ isOwner }: { isOwner: boolean }) {
   const [items, setItems] = useState<News[]>([]);
   const confirmDialog = useConfirm();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Editing>(null);
-  const { can } = usePermissions();
 
   const load = useCallback(async () => {
     const cached = cacheGet<{ news: News[] }>("/news");
@@ -81,7 +82,7 @@ export function NewsSection() {
       >
         <Typography variant="h6">お知らせ</Typography>
         <Box sx={{ flexGrow: 1 }} />
-        {can("news.create") && (
+        {isOwner && (
           <Button
             variant="contained"
             size="small"
@@ -132,12 +133,12 @@ export function NewsSection() {
                   </Typography>
                 )}
               </Box>
-              {can("news.edit") && (
+              {isOwner && (
                 <IconButton size="small" aria-label="編集" onClick={() => setEditing({ mode: "edit", item })}>
                   <EditOutlinedIcon fontSize="small" />
                 </IconButton>
               )}
-              {can("news.delete") && (
+              {isOwner && (
                 <IconButton
                   size="small"
                   aria-label="削除"

@@ -7,8 +7,8 @@ import {
   commentInput,
   commentPatch,
   goWithMeSearchInput,
-  organizationCreateInput,
-  organizationJoinInput,
+  groupInput,
+  inviteCodeInput,
   organizationRoleInput,
   reactionInput,
 } from "../src/worker/validation";
@@ -159,12 +159,14 @@ describe("域の入力検証", () => {
     if (parsed.success) expect(parsed.data.labels).toEqual(["資料"]);
   });
 
-  test("組織の作成・参加入力", () => {
-    expect(organizationCreateInput.safeParse({ name: "チーム" }).success).toBe(true);
-    expect(organizationCreateInput.safeParse({ name: "" }).success).toBe(false);
-    expect(organizationCreateInput.safeParse({ name: "x", extra: true }).success).toBe(false);
-    expect(organizationJoinInput.safeParse({ inviteCode: "ABCDE23456" }).success).toBe(true);
-    expect(organizationJoinInput.safeParse({ inviteCode: "" }).success).toBe(false);
+  test("グループ作成と招待コード参加の入力", () => {
+    expect(groupInput.safeParse({ name: "チーム" }).success).toBe(true);
+    expect(groupInput.safeParse({ name: "" }).success).toBe(false);
+    expect(groupInput.safeParse({ name: "x", extra: true }).success).toBe(false);
+    // 全員公開は廃止したので受け付けない。
+    expect(groupInput.safeParse({ name: "x", isPublic: true }).success).toBe(false);
+    expect(inviteCodeInput.safeParse({ inviteCode: "ABCDE23456" }).success).toBe(true);
+    expect(inviteCodeInput.safeParse({ inviteCode: "" }).success).toBe(false);
   });
 
   test("議事録はグループに紐付けられる", async () => {
@@ -290,24 +292,6 @@ describe("deleted user email", () => {
 });
 
 describe("permission inputs", () => {
-  test("カスタム役職は Admin 固定キーを受け付けない", () => {
-    expect(
-      organizationRoleInput.safeParse({
-        name: "編集者",
-        permissions: ["task.create", "news.create"],
-      }).success,
-    ).toBe(true);
-    expect(
-      organizationRoleInput.safeParse({ name: "x", permissions: ["unknown"] }).success,
-    ).toBe(false);
-    expect(
-      organizationRoleInput.safeParse({ name: "x", permissions: ["member.approve"] }).success,
-    ).toBe(false);
-    expect(
-      organizationRoleInput.safeParse({ name: "x", permissions: ["group.permission"] }).success,
-    ).toBe(false);
-  });
-
   test("グループ段階は view/edit/manage のみ", async () => {
     const { memberLevelInput } = await import("../src/worker/validation");
     expect(memberLevelInput.safeParse({ level: "view" }).success).toBe(true);

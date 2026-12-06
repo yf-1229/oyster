@@ -22,11 +22,10 @@ export function navigate(to: string) {
 export type Route =
   | { name: "home" }
   | { name: "login" }
+  | { name: "signup" }
   | { name: "announcements" }
   | { name: "groups" }
   | { name: "group"; id: string }
-  | { name: "members" }
-  | { name: "admin" }
   | { name: "preview" }
   | { name: "docs" }
   | { name: "pricing" }
@@ -38,9 +37,11 @@ export type Route =
 export function parseRoute(pathname: string): Route {
   if (pathname === "/" || pathname === "") return { name: "home" };
   if (pathname === "/login") return { name: "login" };
-  if (pathname === "/home") return { name: "announcements" };
-  if (pathname === "/members") return { name: "members" };
-  if (pathname === "/admin") return { name: "admin" };
+  if (pathname === "/signup") return { name: "signup" };
+  // 旧タブ / 旧管理画面の URL はホーム扱いにする。
+  if (pathname === "/home" || pathname === "/members" || pathname === "/admin") {
+    return { name: "announcements" };
+  }
   if (pathname === "/preview") return { name: "preview" };
   if (pathname === "/docs") return { name: "docs" };
   if (pathname === "/pricing" || pathname === "/pricing/") return { name: "pricing" };

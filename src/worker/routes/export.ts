@@ -7,13 +7,12 @@ import {
   decisions,
   events,
   minutes,
-  organizationMembers,
   taskAssignees,
   tasks,
   user,
 } from "../db/schema";
 import { buildMarkdown, type ExportBundle } from "../export";
-import { assignedGroupIds, orgGroupIds, orgScope, seesAllGroups, visibleMemberIds } from "../groups";
+import { activeGroupIds, orgScope, seesAllGroups, visibleMemberIds } from "../groups";
 import { requireUser } from "../middleware";
 import { can } from "../permissions";
 import type { App } from "../types";
@@ -37,9 +36,7 @@ exportRoutes.post("/", async (c) => {
   if (!(await can(db, current, groupId, "export.run"))) {
     return c.json({ error: "forbidden" }, 403);
   }
-  const memberGroupIds = seesAllGroups(current)
-    ? await orgGroupIds(db, current.orgId)
-    : await assignedGroupIds(db, current.id, current.orgId);
+  const memberGroupIds = seesAllGroups(current) ? null : await activeGroupIds(db, current.id);
   const visibleUserIds = await visibleMemberIds(db, current);
   const visibleUsers = visibleUserIds ? new Set(visibleUserIds) : null;
   const members = Object.fromEntries(
@@ -47,14 +44,7 @@ exportRoutes.post("/", async (c) => {
       await db
         .select({ id: user.id, name: user.name })
         .from(user)
-        .innerJoin(
-          organizationMembers,
-          and(
-            eq(organizationMembers.userId, user.id),
-            eq(organizationMembers.orgId, current.orgId ?? ""),
-            eq(organizationMembers.status, "active"),
-          ),
-        )
+        .where(eq(user.status, "active"))
     )
       .filter((row) => !visibleUsers || visibleUsers.has(row.id))
       .map((row) => [row.id, row.name]),
@@ -73,7 +63,7 @@ exportRoutes.post("/", async (c) => {
         .where(
           and(
             isNull(tasks.deletedAt),
-            orgScope(tasks.orgId, current.orgId),
+            orgScope(tasks.orgId, c.get("orgIds")),
             groupId ? eq(tasks.groupId, groupId) : undefined,
           ),
         )
@@ -111,7 +101,7 @@ exportRoutes.post("/", async (c) => {
           .where(
             and(
               isNull(decisions.deletedAt),
-              orgScope(decisions.orgId, current.orgId),
+              orgScope(decisions.orgId, c.get("orgIds")),
               groupId ? eq(decisions.groupId, groupId) : undefined,
             ),
           )
@@ -129,7 +119,7 @@ exportRoutes.post("/", async (c) => {
           .where(
             and(
               isNull(events.deletedAt),
-              orgScope(events.orgId, current.orgId),
+              orgScope(events.orgId, c.get("orgIds")),
               groupId ? eq(events.groupId, groupId) : undefined,
             ),
           )
@@ -147,12 +137,14 @@ exportRoutes.post("/", async (c) => {
           .innerJoin(events, eq(attendance.eventId, events.id))
           .where(
             and(
-              orgScope(events.orgId, current.orgId),
+              orgScope(events.orgId, c.get("orgIds")),
               groupId
                 ? eq(events.groupId, groupId)
-                : memberGroupIds.length
-                  ? inArray(events.groupId, memberGroupIds)
-                  : eq(events.groupId, "__none__"),
+                : memberGroupIds
+                  ? memberGroupIds.length
+                    ? inArray(events.groupId, memberGroupIds)
+                    : eq(events.groupId, "__none__")
+                  : undefined,
               visibleUsers ? inArray(attendance.userId, [...visibleUsers]) : undefined,
             ),
           )
@@ -169,7 +161,7 @@ exportRoutes.post("/", async (c) => {
           .where(
             and(
               isNull(minutes.deletedAt),
-              orgScope(minutes.orgId, current.orgId),
+              orgScope(minutes.orgId, c.get("orgIds")),
               groupId ? eq(minutes.groupId, groupId) : undefined,
             ),
           )

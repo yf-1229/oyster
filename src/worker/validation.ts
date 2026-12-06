@@ -2,7 +2,7 @@ import { z } from "zod";
 import { COMMENT_TARGET_TYPES, REACTION_EMOJIS } from "../shared/comments";
 import { ATTENDANCE_STATUSES, EXPORT_TYPES } from "../shared/domain";
 import { TEXT_LIMITS } from "../shared/limits";
-import { CONFIGURABLE_PERMISSION_KEYS, LEVELS } from "../shared/permissions";
+import { LEVELS } from "../shared/permissions";
 import { ASSIGNEE_SELECTORS, PRIORITIES, RECURRENCE_RULES, TASK_STATUSES } from "../shared/tasks";
 import { AUTOMATION_TRIGGER_TYPES, AUTOMATION_ACTION_TYPES } from "../shared/automation";
 import { DIGEST_FREQUENCIES } from "../shared/digest";
@@ -247,49 +247,8 @@ export const exportInput = z
   })
   .strict();
 
-export const organizationCreateInput = z
-  .object({
-    name: z.string().trim().min(1).max(60),
-    description: z.string().trim().max(300).nullish().transform((v) => v ?? null),
-  })
-  .strict();
-
-export const organizationJoinInput = z
+export const inviteCodeInput = z
   .object({ inviteCode: z.string().trim().min(1).max(40) })
-  .strict();
-
-const rolePermissionsInput = z
-  .array(z.enum(CONFIGURABLE_PERMISSION_KEYS))
-  .max(CONFIGURABLE_PERMISSION_KEYS.length)
-  .transform((keys) => [...new Set(keys)]);
-
-export const organizationRoleInput = z
-  .object({
-    name: z.string().trim().min(1).max(40),
-    permissions: rolePermissionsInput,
-    position: z.number().int().min(0).max(9999).optional(),
-  })
-  .strict();
-
-export const organizationRoleUpdateInput = z
-  .object({
-    name: z.string().trim().min(1).max(40).optional(),
-    permissions: rolePermissionsInput.optional(),
-    position: z.number().int().min(0).max(9999).optional(),
-  })
-  .strict()
-  .refine((value) => Object.keys(value).length > 0, { message: "no fields to update" });
-
-export const organizationMemberUpdateInput = z
-  .object({
-    roleId: z.string().trim().min(1).max(100),
-  })
-  .strict();
-
-export const organizationMemberApproveInput = z
-  .object({
-    roleId: z.string().trim().min(1).max(100).nullish(),
-  })
   .strict();
 
 export const memberLevelInput = z.object({ level: z.enum(LEVELS) }).strict();
@@ -349,12 +308,7 @@ export const groupInput = z
   .object({
     name: title,
     description: nullableText(TEXT_LIMITS.groupDescription),
-    isPublic: z.boolean().optional(),
   })
-  .strict();
-
-export const groupMemberInput = z
-  .object({ userId: z.string().trim().min(1).max(100) })
   .strict();
 
 export const newsInput = z

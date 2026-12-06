@@ -1,5 +1,6 @@
 import type { ColumnLabel } from "./labels";
-import type { TaskStatus } from "./tasks";
+import type { PermissionLevel } from "./permissions";
+import type { GroupMemberStatus, TaskStatus } from "./tasks";
 
 export const ATTENDANCE_STATUSES = ["yes", "no", "maybe"] as const;
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
@@ -172,17 +173,26 @@ export type Group = {
   name: string;
   description: string | null;
   position: number;
-  /** 全員に公開するグループ (未所属でも閲覧できる)。 */
-  isPublic: boolean;
+  /** グループの招待コード。グループを管理できる人にだけ返る。 */
+  inviteCode?: string | null;
+  /** リクエストしたユーザーの参加状態。未所属は null。 */
+  memberStatus?: GroupMemberStatus | null;
+  /** リクエストしたユーザーが承認済みで所属しているか。 */
+  isMember?: boolean;
 };
 
+/** グループのメンバー。段階 (level) と参加状態 (status) を持つ。 */
 export type GroupMember = {
   userId: string;
   name: string;
   email: string;
-  /** 組織内の立場。Admin は organization_roles.is_admin で判定する。 */
-  globalRole: "owner" | "admin" | "member";
-  roleName: string | null;
+  /** アカウントの立場。owner は運営、それ以外はゲスト。 */
+  globalRole: "owner" | "guest";
+  /** 表示中のユーザーの段階 (view / edit / manage)。 */
+  level: PermissionLevel;
+  status: GroupMemberStatus;
+  /** 自分自身の行か (段階・除外の操作を出さない)。 */
+  editable: boolean;
 };
 
 export type News = {

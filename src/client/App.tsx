@@ -1,5 +1,4 @@
 import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
-import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 import SearchIcon from "@mui/icons-material/Search";
@@ -26,19 +25,17 @@ import { parseLocale } from "../shared/i18n";
 import type { SessionUser } from "../shared/tasks";
 import { api, ApiError, clearCache } from "./api";
 import { authClient } from "./auth-client";
-import { AdminPage } from "./AdminPage";
-import { AuthPage } from "./AuthPage";
 import { CommandPalette } from "./CommandPalette";
 import { DocsPage } from "./DocsPage";
 import { GroupView } from "./GroupView";
 import { HomeHub } from "./HomeHub";
+import { LoginPage } from "./LoginPage";
+import { SignupPage } from "./SignupPage";
 import { HomePage } from "./HomePage";
 import { LocaleSwitch, useLocale } from "./i18n";
 import { Loading, LoadingBar } from "./Loading";
 import { LegalPage } from "./LegalPage";
 import { NotificationsDrawer } from "./NotificationsDrawer";
-import { OnboardingPage } from "./OnboardingPage";
-import { OrgSwitcher } from "./OrgSwitcher";
 import { PermissionsProvider } from "./permissions";
 import { PreviewPage } from "./PreviewPage";
 import { PricingPage } from "./PricingPage";
@@ -88,11 +85,7 @@ export function App() {
   }, []);
 
   const user = state.kind === "user" ? state.user : null;
-  const authenticated =
-    !!user &&
-    user.emailVerified &&
-    user.status !== "suspended" &&
-    (user.role === "owner" || user.membershipStatus === "active");
+  const authenticated = !!user && user.emailVerified && user.status === "active" && !user.preview;
 
   useEffect(() => {
     if (authenticated) void refreshUnread();
@@ -102,16 +95,16 @@ export function App() {
 
   // 未ログインは概要とプレビュー以外にアクセスできない。/home などは /login へ。
   useEffect(() => {
-    if (state.kind === "anon" && route.name !== "home" && route.name !== "preview" && route.name !== "pricing" && route.name !== "terms" && route.name !== "privacy" && route.name !== "licenses" && route.name !== "login" && route.name !== "docs") {
+    if (state.kind === "anon" && route.name !== "home" && route.name !== "preview" && route.name !== "pricing" && route.name !== "terms" && route.name !== "privacy" && route.name !== "licenses" && route.name !== "login" && route.name !== "signup" && route.name !== "docs") {
       navigate("/login");
     }
   }, [state, route.name]);
 
-  // 招待リンク (?invite=) はログイン画面の招待コード欄で受ける。
+  // 招待リンク (?invite=) は新規登録画面のグループ招待コード欄で受ける。
   useEffect(() => {
     const invite = new URLSearchParams(window.location.search).get("invite");
     if (state.kind === "anon" && route.name === "home" && invite) {
-      navigate(`/login?invite=${encodeURIComponent(invite)}`);
+      navigate(`/signup?invite=${encodeURIComponent(invite)}`);
     }
   }, [state.kind, route.name]);
 
@@ -120,10 +113,10 @@ export function App() {
     if (
       authenticated &&
       (route.name === "login" ||
+        route.name === "signup" ||
         route.name === "home" ||
         route.name === "preview" ||
-        route.name === "groups" ||
-        route.name === "members")
+        route.name === "groups")
     ) {
       navigate("/home");
     }
@@ -136,17 +129,6 @@ export function App() {
     navigate("/");
     await load();
   }
-
-  /** 組織を切り替える。サーバー側のセッションに保存してから、表示中データを捨てて取り直す。 */
-  const switchOrg = useCallback(
-    async (orgId: string) => {
-      await api(`/orgs/${orgId}/activate`, { method: "POST" });
-      clearCache();
-      await load();
-      setVersion((value) => value + 1);
-    },
-    [load],
-  );
 
   if (state.kind === "loading") {
     return <Loading />;
@@ -175,25 +157,19 @@ export function App() {
     if (route.name === "terms") return <LegalPage doc="terms" />;
     if (route.name === "privacy") return <LegalPage doc="privacy" />;
     if (route.name === "licenses") return <LegalPage doc="licenses" />;
-    return <AuthPage onAuthenticated={load} />;
+    if (route.name === "signup") return <SignupPage onAuthenticated={load} />;
+    return <LoginPage onAuthenticated={load} />;
   }
 
   const currentUser = state.user;
-  if (!currentUser.emailVerified || currentUser.status === "suspended") {
+  // メール未確認・停止中・承認待ち (旧データ) はアプリを使わせず、状態画面に留める。
+  if (!currentUser.emailVerified || currentUser.status !== "active") {
     return <StatusPage user={currentUser} onLogout={logout} onRefresh={load} />;
   }
 
   // 共有プレビュー用アカウントはオンボーディングさせない。
   if (currentUser.preview) {
     return <PreviewPage onLogout={logout} />;
-  }
-
-  // 組織未参加 / 承認待ちはオンボーディングへ。owner は常に通す。
-  if (
-    currentUser.role !== "owner" &&
-    currentUser.membershipStatus !== "active"
-  ) {
-    return <OnboardingPage user={currentUser} onRefresh={load} onLogout={logout} />;
   }
 
   // ログイン状態に関係なく、規約・ポリシー・ライセンスは専用ページで表示する。
@@ -213,8 +189,6 @@ export function App() {
       onChanged={() => setVersion((value) => value + 1)}
       onUnreadChange={() => void refreshUnread()}
       onUserChanged={(next) => setState({ kind: "user", user: next })}
-      onSwitchOrg={switchOrg}
-      onRefreshUser={load}
       onLogout={logout}
     />
   );
@@ -231,8 +205,6 @@ function AppShell({
   onChanged,
   onUnreadChange,
   onUserChanged,
-  onSwitchOrg,
-  onRefreshUser,
   onLogout,
 }: {
   user: SessionUser;
@@ -245,8 +217,6 @@ function AppShell({
   onChanged: () => void;
   onUnreadChange: () => void;
   onUserChanged: (user: SessionUser) => void;
-  onSwitchOrg: (orgId: string) => Promise<void>;
-  onRefreshUser: () => Promise<void>;
   onLogout: () => void;
 }) {
   const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null);
@@ -282,21 +252,12 @@ function AppShell({
     case "docs":
       content = <DocsPage authenticated />;
       break;
-    case "admin":
-      content =
-        user.role === "owner" ? (
-          <AdminPage />
-        ) : (
-          <Typography color="text.secondary">このページはオーナー専用です。</Typography>
-        );
-      break;
     case "group":
       content = (
         <GroupView
           key={route.id}
           groupId={route.id}
           role={user.role}
-          isAdmin={user.isAdmin ?? false}
           userId={user.id}
           aiEnabled={user.aiEnabled ?? true}
           version={version}
@@ -361,7 +322,6 @@ function AppShell({
             <Box sx={{ display: "flex", alignItems: "center" }}>
               <Sunameri />
             </Box>
-            <OrgSwitcher user={user} onSwitchOrg={onSwitchOrg} onRefreshUser={onRefreshUser} />
             <Box sx={{ flexGrow: 1 }} />
             <LocaleSwitch onPersist={persistLocale} />
             <Tooltip title={t("nav.search")}>
@@ -455,19 +415,6 @@ function AppShell({
                 </MenuItem>
               ))}
               <Divider sx={{ my: 0.5 }} />
-              {user.role === "owner" && (
-                <MenuItem
-                  onClick={() => {
-                    setAccountMenu(null);
-                    navigate("/admin");
-                  }}
-                >
-                  <ListItemIcon>
-                    <AdminPanelSettingsOutlinedIcon fontSize="small" />
-                  </ListItemIcon>
-                  ファネル管理
-                </MenuItem>
-              )}
               <MenuItem
                 onClick={() => {
                   setAccountMenu(null);
@@ -502,7 +449,7 @@ function AppShell({
           py: { xs: 3, sm: 3 },
           animation: "ocFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both",
         }}
-        key={`${route.name === "group" ? `group-${route.id}` : route.name}-${user.orgId ?? "none"}`}
+        key={route.name === "group" ? `group-${route.id}` : route.name}
       >
         <PermissionsProvider groupId={route.name === "group" ? route.id : null} version={version}>
           {content}

@@ -10,12 +10,13 @@ import {
   broadcastComment,
   commentReactionsFor,
   commentRecipients,
+  filterActiveWatchers,
   listCommentThread,
   mentionCandidates,
   notifyComment,
   resolveCommentTarget,
 } from "../comments";
-import { getDb } from "../db/client";
+import { getDb, type AppDb } from "../db/client";
 import { commentReactions, comments } from "../db/schema";
 
 export const commentRoutes = new Hono<App>();
@@ -24,14 +25,12 @@ commentRoutes.use("*", requireUser);
 
 type Db = ReturnType<typeof getDb>;
 
-/** グループ新規データは owner / Admin だけが読める。別組織の対象は常に不可。 */
+/** グループに紐づく対象だけが読める。グループ外の旧データは owner のみ。 */
 async function canReadTarget(
   db: Db,
   user: App["Variables"]["user"],
   groupId: string | null,
-  orgId: string,
 ) {
-  if (!inOrg(user, orgId)) return false;
   if (!groupId) return seesAllGroups(user);
   return canAccessGroup(db, user, groupId);
 }
@@ -46,7 +45,7 @@ commentRoutes.get("/", async (c) => {
   const db = getDb(c.env.DB);
   const target = await resolveCommentTarget(db, parsed.data.targetType, parsed.data.targetId);
   if (!target) return c.json({ error: "not_found" }, 404);
-  if (!(await canReadTarget(db, c.get("user"), target.groupId, target.orgId))) {
+  if (!(await canReadTarget(db, c.get("user"), target.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
 
@@ -65,7 +64,7 @@ commentRoutes.post("/", async (c) => {
   const me = c.get("user");
   const target = await resolveCommentTarget(db, parsed.data.targetType, parsed.data.targetId);
   if (!target) return c.json({ error: "not_found" }, 404);
-  if (!(await canReadTarget(db, me, target.groupId, target.orgId))) {
+  if (!(await canReadTarget(db, me, target.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
   if (!(await can(db, me, target.groupId, "comment.create"))) {
@@ -74,6 +73,8 @@ commentRoutes.post("/", async (c) => {
 
   const members = await mentionCandidates(db, me, target.groupId);
   const { mentions, watchers } = commentRecipients(target, parsed.data.body, members, me.id);
+  // 脱退済みの作成者・担当者には通知を送らない (プレビューが外に漏れるため)。
+  const activeWatchers = await filterActiveWatchers(db, target.groupId, watchers);
   const id = crypto.randomUUID();
   const now = new Date();
   const [created] = await db
@@ -95,7 +96,7 @@ commentRoutes.post("/", async (c) => {
 
   await auditComment(db, me.id, "create", id, null, { ...created, mentions });
   await broadcastComment(c.env, id, "create");
-  await notifyComment(db, c.env, me, target, id, parsed.data.body, mentions, watchers);
+  await notifyComment(db, c.env, me, target, id, parsed.data.body, mentions, activeWatchers);
 
   const thread = await listCommentThread(db, me, target, members);
   return c.json({ comment: thread.comments.find((item) => item.id === id), members }, 201);
@@ -120,7 +121,7 @@ commentRoutes.patch("/:id", async (c) => {
 
   const target = await resolveCommentTarget(db, row.targetType, row.targetId);
   if (!target) return c.json({ error: "not_found" }, 404);
-  if (!(await canReadTarget(db, me, target.groupId, target.orgId))) {
+  if (!(await canReadTarget(db, me, target.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
 
@@ -157,7 +158,7 @@ commentRoutes.delete("/:id", async (c) => {
 
   const target = await resolveCommentTarget(db, row.targetType, row.targetId);
   if (!target) return c.json({ error: "not_found" }, 404);
-  if (!(await canReadTarget(db, me, target.groupId, target.orgId))) {
+  if (!(await canReadTarget(db, me, target.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
   const canDelete = row.createdBy === me.id || (await can(db, me, target.groupId, "comment.delete"));
@@ -190,7 +191,7 @@ commentRoutes.post("/:id/reactions", async (c) => {
 
   const target = await resolveCommentTarget(db, row.targetType, row.targetId);
   if (!target) return c.json({ error: "not_found" }, 404);
-  if (!(await canReadTarget(db, me, target.groupId, target.orgId))) {
+  if (!(await canReadTarget(db, me, target.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
 

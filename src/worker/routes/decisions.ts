@@ -4,8 +4,9 @@ import { currentRow, recordAudit } from "../audit";
 import { getDb } from "../db/client";
 import { decisions } from "../db/schema";
 import {
-  assignedGroupIds,
+  activeGroupIds,
   canAccessGroup,
+  groupOrgId,
   inOrg,
   orgScope,
   parseGroupId,
@@ -48,7 +49,7 @@ async function groupCondition(
     return eq(decisions.groupId, groupId);
   }
   if (seesAllGroups(current)) return undefined;
-  const ids = await assignedGroupIds(db, current.id, current.orgId);
+  const ids = await activeGroupIds(db, current.id);
   return ids.length ? inArray(decisions.groupId, ids) : eq(decisions.groupId, "__none__");
 }
 
@@ -58,7 +59,7 @@ decisionRoutes.get("/", async (c) => {
   const group = await groupCondition(db, c.get("user"), groupId);
   if (group === null) return c.json({ error: "forbidden" }, 403);
 
-  const filters = [isNull(decisions.deletedAt), orgScope(decisions.orgId, c.get("user").orgId)];
+  const filters = [isNull(decisions.deletedAt), orgScope(decisions.orgId, c.get("orgIds"))];
   if (group) filters.push(group);
   const rows = await db
     .select()
@@ -88,7 +89,7 @@ decisionRoutes.post("/", async (c) => {
       id: crypto.randomUUID(),
       ...rest,
       labels: JSON.stringify(labels),
-      orgId: c.get("user").orgId ?? "org-default",
+      orgId: await groupOrgId(db, parsed.data.groupId ?? null),
       createdBy: c.get("user").id,
       createdAt: now,
       updatedAt: now,
@@ -109,7 +110,7 @@ decisionRoutes.patch("/:id", async (c) => {
   const db = getDb(c.env.DB);
   const id = c.req.param("id");
   const before = (await currentRow(db, "decision", id)) as Row | undefined;
-  if (!before || !inOrg(c.get("user"), before.orgId)) return c.json({ error: "not_found" }, 404);
+  if (!before || !inOrg(c.get("orgIds"), before.orgId)) return c.json({ error: "not_found" }, 404);
   if (!(await can(db, c.get("user"), before.groupId, "decision.edit"))) {
     return c.json({ error: "forbidden" }, 403);
   }
@@ -136,7 +137,7 @@ decisionRoutes.delete("/:id", async (c) => {
   const db = getDb(c.env.DB);
   const id = c.req.param("id");
   const before = (await currentRow(db, "decision", id)) as Row | undefined;
-  if (!before || !inOrg(c.get("user"), before.orgId)) return c.json({ error: "not_found" }, 404);
+  if (!before || !inOrg(c.get("orgIds"), before.orgId)) return c.json({ error: "not_found" }, 404);
   if (!(await can(db, c.get("user"), before.groupId, "decision.delete"))) {
     return c.json({ error: "forbidden" }, 403);
   }

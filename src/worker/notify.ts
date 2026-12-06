@@ -1,11 +1,11 @@
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { isOverdue, nowJst } from "../shared/time";
-import { getDb } from "./db/client";
+import type { AppDb } from "./db/client";
 import { notifications, taskAssignees, tasks } from "./db/schema";
 import { pushMessageFromPayload, pushToUser } from "./push";
 import type { Bindings } from "./types";
 
-type Db = ReturnType<typeof getDb>;
+type Db = AppDb;
 
 export async function notify(
   db: Db,

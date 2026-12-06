@@ -79,10 +79,14 @@ pushRoutes.post("/subscribe", async (c) => {
       auth: subscriptionKeys.auth,
       createdAt: new Date(),
     })
-    .onConflictDoUpdate({
-      target: pushSubscriptions.endpoint,
-      set: { userId, p256dh: subscriptionKeys.p256dh, auth: subscriptionKeys.auth },
-    });
+    // 同一 endpoint の競合で他人の購読行を乗っ取らない (check-then-insert の窓を塞ぐ)。
+    .onConflictDoNothing({ target: pushSubscriptions.endpoint });
+  const [stored] = await db
+    .select({ userId: pushSubscriptions.userId })
+    .from(pushSubscriptions)
+    .where(eq(pushSubscriptions.endpoint, endpoint))
+    .limit(1);
+  if (stored && stored.userId !== userId) return c.json({ error: "endpoint_taken" }, 409);
   return c.json({ ok: true }, 201);
 });
 

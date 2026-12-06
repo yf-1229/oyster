@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import {
-  ADMIN_PERMISSION_KEYS,
-  CONFIGURABLE_PERMISSION_KEYS,
-  DEFAULT_ROLE_PERMISSIONS,
+  LEVELS,
+  LEVEL_PERMISSIONS,
+  PERMISSION_GROUPS,
   PERMISSION_KEYS,
   levelAllows,
   resolvePermissions,
@@ -26,88 +26,51 @@ describe("resolvePermissions", () => {
     expect(resolvePermissions({ role: "owner" })).toEqual([...PERMISSION_KEYS]);
   });
 
-  test("Admin 役職は組織管理を含む全キー", () => {
-    const keys = resolvePermissions({ role: "guest", isAdmin: true });
-    expect(keys).toEqual([...PERMISSION_KEYS]);
-    for (const key of ADMIN_PERMISSION_KEYS) expect(keys).toContain(key);
-  });
-
-  test("役職が無い (Guest) は権限なし", () => {
+  test("段階が無い (未所属) は権限なし", () => {
     expect(resolvePermissions({ role: "guest" })).toEqual([]);
-    expect(resolvePermissions({ role: "guest", rolePermissions: [] })).toEqual([]);
+    expect(resolvePermissions({ role: "guest", level: null })).toEqual([]);
   });
 
-  test("グループなしは全体スコープだけ", () => {
-    expect(
-      resolvePermissions({ role: "guest", rolePermissions: ["news.create", "task.create"] }),
-    ).toEqual(["news.create"]);
+  test("段階ごとの固定マップになる", () => {
+    for (const level of LEVELS) {
+      expect(resolvePermissions({ role: "guest", level })).toEqual([...LEVEL_PERMISSIONS[level]]);
+    }
   });
 
   test("view は作成できない", () => {
-    const keys = resolvePermissions({
-      role: "guest",
-      rolePermissions: DEFAULT_ROLE_PERMISSIONS.general,
-      level: "view",
-    });
+    const keys = resolvePermissions({ role: "guest", level: "view" });
     expect(keys).toContain("event.attend");
     expect(keys).not.toContain("task.create");
     expect(keys).not.toContain("comment.create");
   });
 
   test("コメントは edit で投稿、manage で削除できる", () => {
-    const edit = resolvePermissions({
-      role: "guest",
-      rolePermissions: DEFAULT_ROLE_PERMISSIONS.general,
-      level: "edit",
-    });
+    const edit = resolvePermissions({ role: "guest", level: "edit" });
     expect(edit).toContain("comment.create");
     expect(edit).not.toContain("comment.delete");
-    const manage = resolvePermissions({
-      role: "guest",
-      rolePermissions: DEFAULT_ROLE_PERMISSIONS.general,
-      level: "manage",
-    });
+    const manage = resolvePermissions({ role: "guest", level: "manage" });
     expect(manage).toContain("comment.create");
     expect(manage).toContain("comment.delete");
   });
 
-  test("manage は削除できるが news はできない", () => {
-    const keys = resolvePermissions({
-      role: "guest",
-      rolePermissions: DEFAULT_ROLE_PERMISSIONS.general,
-      level: "manage",
-    });
-    expect(keys).toContain("task.delete");
-    expect(keys).not.toContain("news.create");
-  });
-
-  test("カスタム役職は Admin 固定キーを含められない", () => {
-    const keys = resolvePermissions({
-      role: "guest",
-      rolePermissions: [...ADMIN_PERMISSION_KEYS, "group.permission", "task.create"],
-      level: "manage",
-    });
-    expect(keys).toEqual(["task.create"]);
-  });
-
-  test("役職の権限がグループ段階より狭ければ権限に従う", () => {
-    const keys = resolvePermissions({
-      role: "guest",
-      rolePermissions: ["task.create"],
-      level: "manage",
-    });
-    expect(keys).toContain("task.create");
-    expect(keys).not.toContain("task.delete");
-  });
-
-  test("既定の一般役職は導入前のメンバー挙動を維持する", () => {
-    expect(DEFAULT_ROLE_PERMISSIONS.general).toContain("task.delete");
-    expect(DEFAULT_ROLE_PERMISSIONS.general).not.toContain("news.create");
-    expect(DEFAULT_ROLE_PERMISSIONS.general).not.toContain("export.run");
-    expect(DEFAULT_ROLE_PERMISSIONS.general).not.toContain("goWithMe.reindex");
-    for (const key of ADMIN_PERMISSION_KEYS) {
-      expect(CONFIGURABLE_PERMISSION_KEYS).not.toContain(key);
-      expect(DEFAULT_ROLE_PERMISSIONS.general).not.toContain(key);
+  test("お知らせは権限キーに含まれない (owner 専用)", () => {
+    for (const level of LEVELS) {
+      const keys = resolvePermissions({ role: "guest", level });
+      expect(keys).not.toContain("news.create" as never);
+      expect(keys).not.toContain("news.edit" as never);
+      expect(keys).not.toContain("news.delete" as never);
     }
+    expect(PERMISSION_GROUPS.some((group) => group.label === "お知らせ")).toBe(false);
+  });
+
+  test("段階のキーはすべて既知の権限キー", () => {
+    for (const level of LEVELS) {
+      for (const key of LEVEL_PERMISSIONS[level]) expect(PERMISSION_KEYS).toContain(key);
+    }
+  });
+
+  test("manage はエクスポートまで含み、edit は含まない", () => {
+    expect(resolvePermissions({ role: "guest", level: "manage" })).toContain("export.run");
+    expect(resolvePermissions({ role: "guest", level: "edit" })).not.toContain("export.run");
   });
 });

@@ -51,7 +51,7 @@ const SERIES_FILES = [
   "../src/client/Board.tsx",
   "../src/client/HomePage.tsx",
   "../src/client/PreviewPage.tsx",
-  "../src/client/AuthPage.tsx",
+  "../src/client/auth/GoogleButton.tsx",
 ] as const;
 
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;

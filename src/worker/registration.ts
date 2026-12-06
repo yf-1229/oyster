@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { AppDb } from "./db/client";
-import { organizationMembers, user } from "./db/schema";
-import { findOrgByInviteCode, generalRoleId } from "./orgs";
+import { groupMembers, groups, user } from "./db/schema";
+import { normalizeInviteCode } from "./orgs";
 
 export type InitialUser = {
   role: "owner" | "guest";
@@ -9,60 +9,59 @@ export type InitialUser = {
   emailVerified?: true;
 };
 
-/** 新規登録は guest/pending。オーナーだけ owner/active、共有ゲストは確認済みで active。 */
-export function initialUserFields(
-  email: string,
-  ownerEmail: string | undefined,
-  guestEmail: string,
-): InitialUser {
+/**
+ * 新規登録の初期値。登録した人は誰でも「ただの 1 ユーザー」として使える。
+ * owner (OWNER_EMAIL) と共有プレビュー用ゲストだけが特例。
+ */
+export function initialUserFields(email: string, ownerEmail: string | undefined): InitialUser {
   const normalized = email.trim().toLowerCase();
-  if (normalized === guestEmail) {
-    return { role: "guest", status: "active", emailVerified: true };
-  }
   const isOwner = !!ownerEmail && normalized === ownerEmail;
-  return { role: isOwner ? "owner" : "guest", status: isOwner ? "active" : "pending" };
+  return { role: isOwner ? "owner" : "guest", status: "active" };
 }
 
 /**
- * 新規登録時の初期値。有効な組織の招待コードがあるときだけ `active` にして
- * 手動承認を飛ばす。オーナー・共有ゲストの既存特例が優先。
+ * 招待コードからグループを引く。見つからなければ null。
+ * コードはグループ単位で、組織の境界は判定しない (内部 org は隠す)。
  */
-export async function resolveSignupFields(
-  db: AppDb,
-  email: string,
-  inviteCode: string | null | undefined,
-  ownerEmail: string | undefined,
-  guestEmail: string,
-): Promise<InitialUser> {
-  const fields = initialUserFields(email, ownerEmail, guestEmail);
-  if (fields.status === "active") return fields;
-  if (!(await findOrgByInviteCode(db, inviteCode))) return fields;
-  return { ...fields, status: "active" };
+export async function findGroupByInviteCode(db: AppDb, code: string | null | undefined) {
+  const normalized = normalizeInviteCode(code);
+  if (!normalized) return null;
+  const [group] = await db
+    .select()
+    .from(groups)
+    .where(eq(groups.inviteCode, normalized))
+    .limit(1);
+  return group ?? null;
 }
 
 /**
- * 招待コードで組織へ参加させる。承認済みと同じく active + 既定役職で入れる。
- * コードが無効なら null を返し、何も書き換えない。
+ * 招待コードでグループへ参加させる。グループの管理者の承認が必要なため
+ * pending で入る。コードが無効なら null を返し、何も書き換えない。
  */
-export async function joinInvitedOrg(
+export async function joinInvitedGroup(
   db: AppDb,
   userId: string,
   inviteCode: string | null | undefined,
 ) {
-  const org = await findOrgByInviteCode(db, inviteCode);
-  if (!org) return null;
-  const now = new Date();
+  const group = await findGroupByInviteCode(db, inviteCode);
+  if (!group) return null;
+
+  const [existing] = await db
+    .select({ status: groupMembers.status })
+    .from(groupMembers)
+    .where(and(eq(groupMembers.groupId, group.id), eq(groupMembers.userId, userId)))
+    .limit(1);
+  if (existing) return { group, membership: { groupId: group.id, userId, status: existing.status } };
+
   const membership = {
-    orgId: org.id,
+    groupId: group.id,
     userId,
-    roleId: await generalRoleId(db, org.id),
-    status: "active" as const,
-    createdAt: now,
-    updatedAt: now,
+    status: "pending" as const,
   };
   await db.batch([
-    db.insert(organizationMembers).values(membership).onConflictDoNothing(),
-    db.update(user).set({ status: "active", updatedAt: now }).where(eq(user.id, userId)),
+    db.insert(groupMembers).values(membership).onConflictDoNothing(),
+    // メール確認済みなら登録直後からアプリを使える。
+    db.update(user).set({ status: "active", updatedAt: new Date() }).where(eq(user.id, userId)),
   ]);
-  return { org, membership };
+  return { group, membership };
 }

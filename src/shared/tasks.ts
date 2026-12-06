@@ -1,4 +1,3 @@
-import type { PermissionKey } from "./permissions";
 import { normalizeDue } from "./time";
 
 export const TASK_STATUSES = ["todo", "doing", "done"] as const;
@@ -157,17 +156,8 @@ export function compareDuePriority(a: Task, b: Task): number {
 
 export type AppRole = "owner" | "guest";
 
-/** 組織への参加状態。active だけがアプリを使える。 */
-export type MembershipStatus = "pending" | "active" | "suspended";
-
-/** ヘッダーの組織セレクタに出す参加組織。 */
-export type SessionOrg = {
-  id: string;
-  name: string;
-  roleName: string | null;
-  isAdmin: boolean;
-  status: MembershipStatus;
-};
+/** グループへの参加状態。active だけがグループの中身を読める。 */
+export type GroupMemberStatus = "pending" | "active";
 
 export type SessionUser = {
   id: string;
@@ -183,17 +173,6 @@ export type SessionUser = {
   digestWeekday?: number;
   /** 手動で選んだ UI / メールの言語。未設定はブラウザ設定 (メールは ja)。 */
   locale?: "ja" | "en" | null;
-  /** 参加中の組織。membershipStatus が null のときは組織未参加。 */
-  orgId?: string | null;
-  roleId?: string | null;
-  roleName?: string | null;
-  /** Admin 役職 (owner は別途 role === "owner" で判定)。 */
-  isAdmin?: boolean;
-  membershipStatus?: MembershipStatus | null;
-  /** 参加中の組織 (切替 UI 用)。1 組織だけならセレクタは出さない。 */
-  orgs?: SessionOrg[];
-  /** 役職の権限。サーバー内の権限解決で使い、クライアントにもそのまま返る。 */
-  rolePermissions?: PermissionKey[];
   /** GUEST_EMAIL の共有プレビュー用アカウント。オンボーディングさせない。 */
   preview?: boolean;
 };

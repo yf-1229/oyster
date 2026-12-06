@@ -28,21 +28,21 @@
 不採用: Next.js on Workers (SSR 不要)、外部 BaaS (Cloudflare 完結を優先)。
 
 ## 認証と権限
-- 登録は誰でも可能。登録時に Resend で確認メールを送る。
-- メール内のリンクで本人確認 → `emailVerified=true`。未確認の間は確認待ち画面のみ表示。
-- 確認後も `role=guest` / `status=pending`。オーナーが `/members` で承認すると `role=member` / `status=active`。
-- `OWNER_EMAIL` のメールは作成時に `owner` かつ `active` (メール確認は必要)。
-- ロール: `owner` / `facilitator` / `member` / `guest`。メンバー承認・グループの作成/編集/削除・
-  全体設定・ロールバックは owner のみ。グループ内メンバーの権限段階はそのグループの facilitator も設定できる。
-- 操作権限は 2 段階で決める。定義の正は `src/shared/permissions.ts`。
-  - 全体設定 (owner): ロールごと・操作ごとの上限を `role_permissions` に保存する。未設定は既定値。
-  - グループ設定 (facilitator / owner): メンバーごとに `view` / `edit` / `manage` を
-    `group_member_levels` に保存する。facilitator はそのグループで常に `manage`。
-  - 実効権限 = 全体設定 ∩ グループ段階。owner は常に全権限、guest はなし。
-  - エクスポートは既定で owner のみ。
-- グループなしのコンテンツは廃止。既存行は `g1` に移行し、`group_id` はアプリ層で必須。
-- 停止 (`suspended`) は即座に API 403。再有効化はオーナーのみ。
-- セッションは httpOnly cookie。全 API で認証と `emailVerified` をチェック。
+- ログイン (`/login`) と新規登録 (`/signup`) を分ける。どちらもメール OTP (ワンタイムコード) か Google。
+  招待コードを cookie に載せるのは `/signup` だけ。
+- 登録した人は誰でも「ただの 1 ユーザー」として `/home` に入れる (`guest` / `active`)。個人組織は作らない。
+- `OWNER_EMAIL` のメールは作成時に `owner`。owner は全グループの閲覧・管理、お知らせ、監査・ロールバック、ファネルを持つ。
+- グループ (= ワークスペース / テナント) が単位。`organizations` は内部のテナント境界としてだけ残し、
+  グループ作成時に 1 グループ 1 組織を自動作成する。UI / API に組織は出さない。
+- 参加はグループの招待コード (`groups.invite_code`) だけ。参加は `group_members.status=pending` で入り、
+  グループの manage か owner が承認すると `active`、却下すると行を消す。
+- 実効権限は段階だけで決める。定義の正は `src/shared/permissions.ts`。
+  `manage` = 全操作 + メンバー管理、`edit` = 標準操作、`view` = 閲覧のみ。
+  owner は常に全キー、未所属はなし。
+- グループの「全員に公開」は廃止。未所属のグループは一覧にも出ない。
+- お知らせは owner だけが投稿・編集・削除でき、全ユーザーに配信する。
+- `user.status=suspended` は即座に API 403。再有効化は owner のみ。
+- セッションは httpOnly cookie。全 API で認証・`emailVerified`・`status=active` をチェックする。
 
 ## データモデル (D1)
 - `users` (id, email, name, role, status, email_verified, ai_enabled, created_at)
@@ -62,8 +62,9 @@
 - `comments` (id, target_type[task|decision|minute|attachment], target_id, group_id, body, mentions, created_by, created_at, updated_at, deleted_at)
 - `comment_reactions` (comment_id, user_id, emoji) — 絵文字リアクション
 - `task_checklist_items` (id, task_id, text, done, position, created_at) — タスクのチェックリスト
-- `role_permissions` (role, permission, allowed) — ロール別の操作上限
-- `group_member_levels` (group_id, user_id, level[view|edit|manage]) — グループ内の段階
+- `group_members` (group_id, user_id, status[pending|active]) — グループ所属と参加状態
+- `group_member_levels` (group_id, user_id, level[view|edit|manage]) — グループ内の段階 (未設定は edit)
+- `groups.invite_code` — グループの招待コード (参加は承認制)
 - `audit_logs` (id, actor_id, action, entity_type, entity_id, before, after, created_at)
 - `sessions` / `accounts` (better-auth)
 
@@ -106,10 +107,10 @@ migration は既存行を `g1` に埋める (`file_chunks` は親 attachment の
 8. **LLM ラベリング**: アップロード時に Workers AI (Clef-flash) でラベル候補を生成し、人間が確定。失敗時はキーワード候補。
 9. **Markdown エクスポート**: チェックボックスで対象を選び、時系列の markdown を出力。
 10. **go-with-me**: グループのファイル本文を検索し、関連する抜粋を Markdown でコピーする。D1 の LIKE で候補を絞り、Clef-flash で上位 10 チャンクを並べ替える。24 時間キャッシュし、ユーザーごとに AI をオフできる。手動ラベル付きファイルはラベリングに送らない。
-11. **権限**: 全体設定 (owner) でロール別・操作ごとの上限、グループ設定 (facilitator) でメンバーごとの `閲覧のみ` / `編集可` / `管理可` を設定する。実効権限は両者の積で、mutation は `can()` で判定し拒否は 403。エクスポートは既定で owner のみ。グループなしのコンテンツは廃止し、既存は `g1` に移行する。
+11. **権限**: グループの段階 (`閲覧のみ` / `編集可` / `管理可`) だけで決める。mutation は `can()` で判定し拒否は 403。グループの manage と owner がメンバーと参加の承認を扱う。お知らせは owner のみ。グループなしのコンテンツは廃止し、既存は `g1` に移行する。
 12. **コメント**: タスク・決定事項・議事録・ファイルにコメントを付けられる。対象グループを閲覧できる人だけが読め、投稿は `comment.create`、他人の削除は `comment.delete`。本文の `@表示名` はグループメンバーに解決して通知し、`👍 ❤️ 🎉 👀 🙏 ✅` のリアクションを集計する。投稿・メンション・対象の作成者/担当者への通知は既存の `notify` と Web Push を使う。
 13. **チェックリスト**: タスクに項目を追加し、完了/未完了を切り替える。一覧 API は `{total, done}` を返し、ボードのカードに進捗を表示する。編集は `task.edit`。
-14. **横断検索**: `GET /api/search?q=` でタスク・決定事項・イベント・議事録・ファイル・アンケート・お知らせ・コメントを検索する。owner/facilitator は全グループ、member は所属 + 公開グループに限定する。`⌘K` / `Ctrl+K` のコマンドパレットから開き、`?tab=` / `?file=` / `?task=` / `?survey=` のディープリンクで遷移する。
+14. **横断検索**: `GET /api/search?q=` でタスク・決定事項・イベント・議事録・ファイル・アンケート・お知らせ・コメントを検索する。owner は全グループ、他は承認済みで所属しているグループに限定する。`⌘K` / `Ctrl+K` のコマンドパレットから開き、`?tab=` / `?file=` / `?task=` / `?survey=` のディープリンクで遷移する。
 
 15. **カレンダー / 繰り返し / テンプレート / 自動化 / 保存ビュー / ダイジェスト**: `GET /api/agenda` でイベントと期限タスクを月範囲で返す。タスクの完了時に次回を作り、テンプレート・自動化ルール・個人保存ビューを CRUD する。毎日 9 時 (JST) の Cron Trigger で `runDigests` を実行し、`POST /api/digest/test` でテスト送信できる。機能ガイドは `/docs` (内容は `src/shared/docs.ts`)。
 
@@ -121,7 +122,7 @@ migration は既存行を `g1` に埋める (`file_chunks` は親 attachment の
 - **M4 自動化** (実装済み): LLM ラベリング + markdown エクスポート。
 - **M5 go-with-me** (実装済み): ファイル本文の検索 + Clef-flash + D1 LIKE + 24h キャッシュ + ユーザーごとの AI オフ + 手動ラベルの尊重。カスタムラベルモデル (手動ラベル頻度の候補ミックス) は Phase 2 で未実装。
   - #25 の実測 (2026-11-26、本番 D1、`attachments` 3 件): 候補付き 1 件、そのまま採用 1/1、修正 0/1、ゼロ候補 2/3。候補付きが 1 件では採択率の低さを示せないため頻度ミックスは見送り。候補付き 30 件以上が溜まるか、「試行したがゼロ候補」を記録する列が入るまで再判定しない。集計クエリと内訳は Issue #25 を参照。
-- **M6 権限** (実装済み): `role_permissions` + `group_member_levels` + `src/shared/permissions.ts` の解決器、API / 画面の `can()` 判定、グループ必須化と `g1` への移行。
+- **M6 権限** (実装済み): `group_member_levels` + `src/shared/permissions.ts` の解決器、API / 画面の `can()` 判定、グループ必須化と `g1` への移行。
 - **M7 コラボレーション** (実装済み): コメント (@メンション・リアクション)、タスクのチェックリスト、横断検索と `⌘K` コマンドパレット。競合調査と優先度は `docs/competitor-analysis.md`。
 - **M8 時間軸と自動化** (実装済み): カレンダー / タイムライン、繰り返しタスク、テンプレート、自動化ルール、保存ビュー、メールダイジェスト、アプリ内 `/docs`。
 

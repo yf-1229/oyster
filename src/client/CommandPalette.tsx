@@ -51,7 +51,7 @@ type QuickLink = {
   icon: typeof HomeOutlinedIcon;
 };
 
-function quickLinks(user: SessionUser): QuickLink[] {
+function quickLinks(): QuickLink[] {
   const links: QuickLink[] = [
     { label: "ホーム", description: "自分のタスクとお知らせ", url: "/home", icon: HomeOutlinedIcon },
     {
@@ -61,9 +61,9 @@ function quickLinks(user: SessionUser): QuickLink[] {
       icon: GroupsOutlinedIcon,
     },
     {
-      label: "マイ設定",
+      label: "設定",
       description: "プロフィール・通知・アカウント",
-      url: "/home?tab=personal",
+      url: "/home?tab=settings",
       icon: SettingsOutlinedIcon,
     },
     {
@@ -73,20 +73,6 @@ function quickLinks(user: SessionUser): QuickLink[] {
       icon: SettingsOutlinedIcon,
     },
   ];
-  if (user.role === "owner" || user.isAdmin) {
-    links.push({
-      label: "メンバー",
-      description: "承認・停止・役職",
-      url: "/home?tab=members",
-      icon: GroupsOutlinedIcon,
-    });
-    links.push({
-      label: "組織設定",
-      description: "役職・権限・エクスポート",
-      url: "/home?tab=settings",
-      icon: SettingsOutlinedIcon,
-    });
-  }
   return links;
 }
 
@@ -144,7 +130,7 @@ export function CommandPalette({
     };
   }, [query]);
 
-  const quick = useMemo(() => quickLinks(user), [user]);
+  const quick = useMemo(() => quickLinks(), []);
   const flat = query.trim().length === 0 ? [] : results;
 
   const sections = useMemo(() => {

@@ -13,7 +13,6 @@ import { useState } from "react";
 import { PRODUCT_NAME } from "../shared/brand";
 import { EXPORT_LABELS, EXPORT_TYPES, type ExportType } from "../shared/domain";
 import { PageHeader } from "./PageHeader";
-import { GroupPermissionsPanel, OrgRolesPanel } from "./PermissionsSettings";
 import { TemplatesPanel } from "./Templates";
 import { AutomationsPanel } from "./AutomationsPanel";
 import { usePermissions } from "./permissions";
@@ -21,12 +20,10 @@ import { usePermissions } from "./permissions";
 export function SettingsPage({
   version,
   showExport = true,
-  showOrgRoles = false,
   groupId,
 }: {
   version: number;
   showExport?: boolean;
-  showOrgRoles?: boolean;
   groupId?: string | null;
 }) {
   const { can, canManageGroup } = usePermissions();
@@ -109,13 +106,6 @@ export function SettingsPage({
           </Card>
         )}
 
-        {showOrgRoles && (
-          <Card sx={{ p: 2 }}>
-            <Typography sx={{ fontSize: 16, fontWeight: 600, mb: 1.5 }}>役職と権限</Typography>
-            <OrgRolesPanel />
-          </Card>
-        )}
-
         {groupId && (
           <Card sx={{ p: 2 }}>
             <TemplatesPanel groupId={groupId} version={version} />
@@ -128,12 +118,6 @@ export function SettingsPage({
           </Card>
         )}
 
-        {groupId && canManageGroup && (
-          <Card sx={{ p: 2 }}>
-            <Typography sx={{ fontSize: 16, fontWeight: 600, mb: 1.5 }}>メンバーの権限</Typography>
-            <GroupPermissionsPanel groupId={groupId} />
-          </Card>
-        )}
       </Stack>
     </Box>
   );

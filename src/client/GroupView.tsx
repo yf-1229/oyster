@@ -7,7 +7,6 @@ import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import EventAvailableOutlinedIcon from "@mui/icons-material/EventAvailableOutlined";
 import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
-import PeopleOutlinedIcon from "@mui/icons-material/PeopleOutlined";
 import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import {
@@ -16,17 +15,16 @@ import {
   Box,
   Button,
   Chip,
-  FormControlLabel,
   IconButton,
   MenuItem,
   Stack,
-  Switch,
   Tab,
   Tabs,
   TextField,
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
+import { LEVELS, LEVEL_LABELS, type PermissionLevel } from "../shared/permissions";
 import type { Group, GroupMember } from "../shared/domain";
 import type { AppRole } from "../shared/tasks";
 import { api, cacheGet } from "./api";
@@ -57,12 +55,10 @@ type TabKey =
   | "logs"
   | "elements"
   | "go-with-me"
-  | "history"
-  | "members"
   | "settings";
 
 type ElementView = "files" | "surveys";
-/** 「設定」タブ内のサブビュー。履歴・メンバーはオーナーのみ。 */
+/** 「設定」タブ内のサブビュー。メンバーはグループの manage、履歴は owner だけ。 */
 type SettingsView = "basic" | "members" | "history";
 
 const TAB_LABELS: Record<TabKey, string> = {
@@ -73,8 +69,6 @@ const TAB_LABELS: Record<TabKey, string> = {
   logs: "議事録",
   elements: "要素",
   "go-with-me": "go-with-me",
-  history: "履歴",
-  members: "メンバー",
   settings: "設定",
 };
 
@@ -86,24 +80,12 @@ const TAB_ICONS: Record<TabKey, typeof DashboardOutlinedIcon> = {
   logs: ForumOutlinedIcon,
   elements: CategoryOutlinedIcon,
   "go-with-me": AutoAwesomeOutlinedIcon,
-  history: HistoryOutlinedIcon,
-  members: PeopleOutlinedIcon,
   settings: SettingsOutlinedIcon,
-};
-
-type Candidate = { id: string; name: string };
-
-/** グループ内のロール表示は組織内の立場に統一する。 */
-const ROLE_LABELS: Record<string, string> = {
-  owner: "オーナー",
-  admin: "Admin",
-  member: "メンバー",
 };
 
 export function GroupView({
   groupId,
   role,
-  isAdmin,
   userId,
   aiEnabled,
   version,
@@ -111,7 +93,6 @@ export function GroupView({
 }: {
   groupId: string;
   role: AppRole;
-  isAdmin: boolean;
   userId: string;
   aiEnabled: boolean;
   version: number;
@@ -132,7 +113,7 @@ export function GroupView({
   const isOwner = role === "owner";
   const { can, canManageGroup } = usePermissions();
   const confirmDialog = useConfirm();
-  const showSettings = isOwner || isAdmin || canManageGroup || can("export.run");
+  const showSettings = isOwner || canManageGroup || can("export.run");
 
   const load = useCallback(async () => {
     const cached = cacheGet<{ group: Group }>(`/groups/${groupId}`);
@@ -168,7 +149,7 @@ export function GroupView({
   const settingsItems: Array<{ value: SettingsView; label: string }> = [
     { value: "basic", label: "グループ設定" },
   ];
-  if (isOwner || isAdmin) {
+  if (isOwner || canManageGroup) {
     settingsItems.push({ value: "members", label: "メンバー" });
   }
   if (isOwner) {
@@ -268,6 +249,22 @@ export function GroupView({
     );
   };
 
+  async function leaveGroup() {
+    const ok = await confirmDialog({
+      title: "グループから抜ける",
+      message: "このグループから抜けます。担当していたタスクからも外れます。",
+      confirmLabel: "抜ける",
+    });
+    if (!ok) return;
+    try {
+      await api(`/groups/${groupId}/leave`, { method: "POST" });
+      onChanged();
+      navigate("/home");
+    } catch {
+      setError("グループから抜けられませんでした");
+    }
+  }
+
   return (
     <Box>
       <Button
@@ -278,6 +275,15 @@ export function GroupView({
         ホームに戻る
       </Button>
       <PageHeader title={group?.name ?? "グループ"} description={group?.description ?? undefined} />
+
+      {/* Admin でないメンバーは自分で抜けられる (Admin はメンバー設定から除外する) */}
+      {group?.isMember && !isOwner && !canManageGroup && (
+        <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1 }}>
+          <Button size="small" variant="outlined" color="error" onClick={() => void leaveGroup()}>
+            グループから抜ける
+          </Button>
+        </Box>
+      )}
 
       <Box sx={{ display: { xs: "block", md: "flex" }, gap: 4, alignItems: "flex-start" }}>
         {/* デスクトップ: サブタブを左の縦リストに置く */}
@@ -404,7 +410,7 @@ export function GroupView({
                   {settingsView === "basic" && (
                     <SettingsPage version={version} groupId={groupId} />
                   )}
-                  {settingsView === "members" && (isOwner || isAdmin) && (
+                  {settingsView === "members" && (isOwner || canManageGroup) && (
                     <GroupMembersPanel
                       group={group}
                       onGroupChanged={load}
@@ -433,19 +439,15 @@ function GroupMembersPanel({
   onGroupChanged: () => Promise<void>;
 }) {
   const [members, setMembers] = useState<GroupMember[]>([]);
-  const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [addUserId, setAddUserId] = useState("");
-  const [publicBusy, setPublicBusy] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [codeCopied, setCodeCopied] = useState(false);
+  const [rotating, setRotating] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [groupData, memberData] = await Promise.all([
-        api<{ members: GroupMember[] }>(`/groups/${groupId}`),
-        api<{ members: Candidate[] }>("/members"),
-      ]);
-      setMembers(groupData.members);
-      setCandidates(memberData.members);
+      const data = await api<{ members: GroupMember[] }>(`/groups/${groupId}`);
+      setMembers(data.members);
       setError(null);
     } catch {
       setError("メンバーを取得できませんでした");
@@ -456,47 +458,71 @@ function GroupMembersPanel({
     void load();
   }, [load]);
 
-  async function add() {
-    if (!addUserId) return;
-    try {
-      await api(`/groups/${groupId}/members`, {
-        method: "POST",
-        body: JSON.stringify({ userId: addUserId }),
-      });
-      setAddUserId("");
-      await load();
-    } catch {
-      setError("追加できませんでした");
-    }
-  }
-
-  async function remove(userId: string) {
-    await api(`/groups/${groupId}/members/${userId}`, { method: "DELETE" });
-    await load();
-  }
-
-  const available = candidates.filter((user) => !members.some((member) => member.userId === user.id));
-
-  async function togglePublic(next: boolean) {
-    if (!group) return;
-    setPublicBusy(true);
+  async function act(userId: string, action: "approve" | "reject" | "remove") {
+    setBusyId(userId);
     setError(null);
     try {
-      await api(`/groups/${groupId}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          name: group.name,
-          description: group.description,
-          isPublic: next,
-        }),
-      });
-      await onGroupChanged();
+      if (action === "remove") {
+        await api(`/groups/${groupId}/members/${userId}`, { method: "DELETE" });
+      } else {
+        await api(`/groups/${groupId}/members/${userId}/${action}`, { method: "POST" });
+      }
+      await load();
     } catch {
-      setError("公開設定を変更できませんでした");
+      setError(
+        action === "approve"
+          ? "承認できませんでした"
+          : action === "reject"
+            ? "却下できませんでした"
+            : "除外できませんでした",
+      );
     } finally {
-      setPublicBusy(false);
+      setBusyId(null);
     }
   }
+
+  async function changeLevel(userId: string, level: PermissionLevel) {
+    setBusyId(userId);
+    setError(null);
+    try {
+      await api(`/groups/${groupId}/members/${userId}/level`, {
+        method: "PUT",
+        body: JSON.stringify({ level }),
+      });
+      await load();
+    } catch {
+      setError("段階を変更できませんでした");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function copyCode() {
+    if (!group?.inviteCode) return;
+    try {
+      await navigator.clipboard.writeText(group.inviteCode);
+      setCodeCopied(true);
+      setTimeout(() => setCodeCopied(false), 2000);
+    } catch {
+      setError("コピーできませんでした");
+    }
+  }
+
+  async function rotateCode() {
+    setRotating(true);
+    setError(null);
+    try {
+      await api(`/groups/${groupId}/invite-code/rotate`, { method: "POST" });
+      await onGroupChanged();
+    } catch {
+      setError("招待コードを再発行できませんでした");
+    } finally {
+      setRotating(false);
+    }
+  }
+
+  const pending = members.filter((member) => member.status === "pending");
+  const active = members.filter((member) => member.status === "active");
 
   return (
     <Box sx={{ maxWidth: 720 }}>
@@ -505,59 +531,41 @@ function GroupMembersPanel({
           {error}
         </Alert>
       )}
-      <FormControlLabel
-        sx={{ m: 0, mb: 2, alignItems: "flex-start", gap: 1 }}
-        disabled={!group || publicBusy}
-        control={
-          <Switch
-            checked={!!group?.isPublic}
-            onChange={(event) => void togglePublic(event.target.checked)}
-          />
-        }
-        label={
-          <Stack spacing={0.25}>
-            <Typography sx={{ fontSize: 15, fontWeight: 600 }}>全員に公開する</Typography>
-            <Typography variant="caption" color="text.secondary">
-              オンにすると、未所属のメンバーもこのグループを一覧から見て閲覧できます (編集はメンバーのみ)。
-            </Typography>
-          </Stack>
-        }
-      />
-      <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-        <TextField
-          select
-          size="small"
-          label="メンバーを追加"
-          value={addUserId}
-          onChange={(event) => setAddUserId(event.target.value)}
-          fullWidth
-          slotProps={{ select: { displayEmpty: true } }}
+      {group?.inviteCode && (
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1}
+          sx={{ alignItems: { sm: "center" }, mb: 2, p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1 }}
         >
-          <MenuItem value="">選択してください</MenuItem>
-          {available.map((user) => (
-            <MenuItem key={user.id} value={user.id}>
-              {user.name}
-            </MenuItem>
-          ))}
-        </TextField>
-        <Button variant="contained" onClick={() => void add()} disabled={!addUserId} sx={{ height: 40 }}>
-          追加
-        </Button>
-      </Stack>
+          <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+            <Typography sx={{ fontSize: 14, fontWeight: 600 }}>招待コード</Typography>
+            <Typography variant="caption" color="text.secondary">
+              共有すると、コードを持っている人がこのグループへ参加申請できます (承認制)。
+            </Typography>
+            <Typography sx={{ fontFamily: "monospace", fontSize: 15, fontWeight: 700, letterSpacing: 1 }}>
+              {group.inviteCode}
+            </Typography>
+          </Box>
+          <Button size="small" onClick={() => void copyCode()} disabled={codeCopied}>
+            {codeCopied ? "コピーしました" : "コピー"}
+          </Button>
+          <Button size="small" onClick={() => void rotateCode()} disabled={rotating}>
+            再発行
+          </Button>
+        </Stack>
+      )}
 
-      <Stack spacing={1}>
-        {members.map((member) => (
+      <Typography
+        variant="subtitle2"
+        sx={{ mb: 1, pb: 0.5, color: "text.secondary", fontWeight: 600, borderBottom: "1px solid", borderColor: "divider" }}
+      >
+        承認待ち ({pending.length})
+      </Typography>
+      <Stack spacing={1} sx={{ mb: 3 }}>
+        {pending.map((member) => (
           <Box
             key={member.userId}
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 2,
-              p: 1.5,
-              border: "1px solid",
-              borderRadius: 1,
-              borderColor: "divider",
-            }}
+            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1 }}
           >
             <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: "action.hover", color: "primary.main" }}>
               {member.name.slice(0, 1).toUpperCase()}
@@ -568,20 +576,98 @@ function GroupMembersPanel({
                 {member.email}
               </Typography>
             </Box>
-            <Chip
+            <Button
+              variant="contained"
               size="small"
-              variant="outlined"
-              label={ROLE_LABELS[member.globalRole]}
-            />
-            <IconButton aria-label="削除" onClick={() => void remove(member.userId)}>
-              <DeleteOutlinedIcon fontSize="small" />
-            </IconButton>
+              disabled={busyId === member.userId}
+              onClick={() => void act(member.userId, "approve")}
+              sx={{ height: 32 }}
+            >
+              承認
+            </Button>
+            <Button
+              size="small"
+              color="error"
+              disabled={busyId === member.userId}
+              onClick={() => void act(member.userId, "reject")}
+              sx={{ height: 32 }}
+            >
+              却下
+            </Button>
           </Box>
         ))}
-        {members.length === 0 && (
+        {pending.length === 0 && (
+          <Typography variant="body2" color="text.secondary" sx={{ px: 1 }}>
+            承認待ちの参加はありません
+          </Typography>
+        )}
+      </Stack>
+
+      <Typography
+        variant="subtitle2"
+        sx={{ mb: 1, pb: 0.5, color: "text.secondary", fontWeight: 600, borderBottom: "1px solid", borderColor: "divider" }}
+      >
+        メンバー ({active.length})
+      </Typography>
+      <Stack spacing={1}>
+        {active.map((member) => (
+          <Box
+            key={member.userId}
+            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1 }}
+          >
+            <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: "action.hover", color: "primary.main" }}>
+              {member.name.slice(0, 1).toUpperCase()}
+            </Avatar>
+            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+              <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+                {member.name}
+                {!member.editable && " (自分)"}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {member.email}
+              </Typography>
+            </Box>
+            {member.globalRole === "owner" && (
+              <Chip size="small" label="オーナー" sx={{ height: 22, fontSize: 11 }} />
+            )}
+            {member.editable ? (
+              <TextField
+                select
+                size="small"
+                value={member.level}
+                disabled={busyId === member.userId}
+                onChange={(event) => void changeLevel(member.userId, event.target.value as PermissionLevel)}
+                sx={{ width: 120 }}
+                slotProps={{ select: { inputProps: { "aria-label": `${member.name} の段階` } } }}
+              >
+                {LEVELS.map((level) => (
+                  <MenuItem key={level} value={level}>
+                    {LEVEL_LABELS[level]}
+                  </MenuItem>
+                ))}
+              </TextField>
+            ) : (
+              <Chip size="small" label={LEVEL_LABELS[member.level]} sx={{ width: 120 }} />
+            )}
+            {member.editable && member.globalRole !== "owner" && (
+              <IconButton
+                aria-label="グループから除外"
+                disabled={busyId === member.userId}
+                onClick={() => void act(member.userId, "remove")}
+              >
+                <DeleteOutlinedIcon fontSize="small" />
+              </IconButton>
+            )}
+          </Box>
+        ))}
+        {active.length === 0 && (
           <Chip label="メンバーがいません" variant="outlined" sx={{ alignSelf: "flex-start" }} />
         )}
       </Stack>
+
+      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 2 }}>
+        参加は招待コードの共有だけで行います。締め出すときはメンバーから除外してください。
+      </Typography>
     </Box>
   );
 }

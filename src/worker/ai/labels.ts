@@ -4,7 +4,7 @@ import type { SessionUser } from "../../shared/tasks";
 import { getDb } from "../db/client";
 import { attachments, fileChunks } from "../db/schema";
 import { suggestLabelsByKeyword } from "../files/labels";
-import { assignedGroupIds, seesAllGroups } from "../groups";
+import { activeGroupIds, seesAllGroups } from "../groups";
 import type { Bindings } from "../types";
 import { scoreLabelsWithClef } from "./clef";
 
@@ -43,14 +43,10 @@ async function groupFilter(
   user: SessionUser,
   groupId: string | null,
 ): Promise<SQL> {
-  const org = eq(attachments.orgId, user.orgId ?? "");
-  if (groupId) return and(org, eq(attachments.groupId, groupId))!;
-  if (seesAllGroups(user)) return org;
-  const ids = await assignedGroupIds(db, user.id, user.orgId);
-  return and(
-    org,
-    ids.length ? inArray(attachments.groupId, ids) : eq(attachments.groupId, "__none__"),
-  )!;
+  if (groupId) return eq(attachments.groupId, groupId);
+  if (seesAllGroups(user)) return sql`1 = 1`;
+  const ids = await activeGroupIds(db, user.id);
+  return ids.length ? inArray(attachments.groupId, ids) : eq(attachments.groupId, "__none__");
 }
 
 /** Group labels by frequency; ties are ordered like GET /labels. */

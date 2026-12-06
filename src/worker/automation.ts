@@ -8,7 +8,7 @@ import type {
 import { PRIORITIES, TASK_STATUSES, type Priority, type TaskStatus } from "../shared/tasks";
 import { recordAudit } from "./audit";
 import { getDb } from "./db/client";
-import { automationRules, taskAssignees, tasks } from "./db/schema";
+import { automationRules, groupMembers, taskAssignees, tasks } from "./db/schema";
 import { notify } from "./notify";
 import { broadcast } from "./realtime";
 import type { Bindings } from "./types";
@@ -237,6 +237,16 @@ export async function applyTaskAutomations(
     return { changed: false, task, assigneeIds: plan.assigneeIds };
   }
 
+  // ルール作成後に脱退・承認待ちになったユーザーを担当に復活させない
+  // (通知でタスクのタイトルが外へ漏れるのを防ぐ)。適用のたびに現在の所属で検証する。
+  const activeMemberRows = await db
+    .select({ userId: groupMembers.userId })
+    .from(groupMembers)
+    .where(and(eq(groupMembers.groupId, task.groupId), eq(groupMembers.status, "active")));
+  const activeMembers = new Set(activeMemberRows.map((row) => row.userId));
+  const dropped = new Set(plan.addedAssignees.filter((id) => !activeMembers.has(id)));
+  const addedAssignees = plan.addedAssignees.filter((id) => activeMembers.has(id));
+
   for (const rule of plan.rules) {
     await recordAudit(db, actorId, "apply", "automation", rule.id, null, {
       taskId,
@@ -260,10 +270,10 @@ export async function applyTaskAutomations(
       .where(eq(tasks.id, taskId));
   }
 
-  if (plan.addedAssignees.length > 0) {
+  if (addedAssignees.length > 0) {
     await db
       .insert(taskAssignees)
-      .values(plan.addedAssignees.map((userId) => ({ taskId, userId })))
+      .values(addedAssignees.map((userId) => ({ taskId, userId })))
       .onConflictDoNothing();
   }
 
@@ -271,7 +281,7 @@ export async function applyTaskAutomations(
   if (plan.changed) {
     await broadcast(env, { entity: "task", id: taskId, action: "update" });
     try {
-      for (const userId of plan.addedAssignees) {
+      for (const userId of addedAssignees) {
         if (userId === actorId) continue;
         await notify(db, env, userId, "task_assigned", {
           taskId,
@@ -288,6 +298,6 @@ export async function applyTaskAutomations(
   return {
     changed: plan.changed,
     task: updated ?? task,
-    assigneeIds: plan.assigneeIds,
+    assigneeIds: plan.assigneeIds.filter((id) => !dropped.has(id)),
   };
 }

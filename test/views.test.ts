@@ -41,18 +41,11 @@ function seed(db: ReturnType<typeof newDatabase>) {
   `);
 }
 
-/** 0033 以降の組織。carol だけ Admin 役職にする。 */
-function seedOrg(db: ReturnType<typeof newDatabase>) {
+/** carol だけグループの manage にする。 */
+function seedLevels(db: ReturnType<typeof newDatabase>) {
   db.exec(`
-    INSERT INTO "organizations" ("id", "name", "invite_code", "created_by", "created_at", "updated_at")
-    VALUES ('org1', 'Org', 'INVITE0001', 'alice', ${NOW}, ${NOW});
-    INSERT INTO "organization_roles" ("id", "org_id", "name", "permissions", "position", "is_admin", "created_at", "updated_at")
-    VALUES ('admin1', 'org1', 'Admin', '[]', 0, 1, ${NOW}, ${NOW}),
-           ('general1', 'org1', '一般', '[]', 1, 0, ${NOW}, ${NOW});
-    INSERT INTO "organization_members" ("org_id", "user_id", "role_id", "status", "created_at", "updated_at")
-    VALUES ('org1', 'alice', 'general1', 'active', ${NOW}, ${NOW}),
-           ('org1', 'bob', 'general1', 'active', ${NOW}, ${NOW}),
-           ('org1', 'carol', 'admin1', 'active', ${NOW}, ${NOW});
+    INSERT INTO "group_member_levels" ("group_id", "user_id", "level")
+    VALUES ('g1', 'alice', 'edit'), ('g1', 'bob', 'edit'), ('g1', 'carol', 'manage');
   `);
 }
 
@@ -65,7 +58,7 @@ const USERS = {
 function setup() {
   const db = newDatabase();
   seed(db);
-  seedOrg(db);
+  seedLevels(db);
   const app = new Hono();
   app.route("/views", viewRoutes);
   const env = { DB: new TestD1(db) as unknown as D1Database, TEST_USERS: USERS };

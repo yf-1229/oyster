@@ -6,8 +6,8 @@ import type { SessionUser } from "../shared/tasks";
 import { authClient } from "./auth-client";
 
 /**
- * メール未確認 / アカウント停止中のみ表示する。組織への参加待ちなどの
- * オンボーディング導線は OnboardingPage が担当する。
+ * メール未確認 / アカウント停止中 / 承認待ち (旧データ) のときに表示する。
+ * 利用できない理由とログアウト・再確認の導線だけを持つ。
  */
 export function StatusPage({
   user,
@@ -32,8 +32,8 @@ export function StatusPage({
       }
     : {
         icon: <BlockOutlinedIcon sx={{ fontSize: 30 }} />,
-        title: "アクセスが停止されています",
-        body: "このアカウントは現在停止中です。利用の再開は組織の管理者 (またはオーナー) にご依頼ください。",
+        title: "このアカウントは利用できません",
+        body: "アカウントが停止中か、承認待ちのままです。再開はオーナーにご依頼ください。",
       };
 
   async function resend() {

@@ -25,7 +25,7 @@ function triggerConfig(trigger: AutomationTrigger): string {
   });
 }
 
-/** assign_user はグループメンバーだけ許可する。 */
+/** assign_user はグループの承認済みメンバーだけ許可する。 */
 async function invalidAssignees(
   db: ReturnType<typeof getDb>,
   groupId: string,
@@ -36,7 +36,7 @@ async function invalidAssignees(
   const rows = await db
     .select({ userId: groupMembers.userId })
     .from(groupMembers)
-    .where(eq(groupMembers.groupId, groupId));
+    .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.status, "active")));
   const allowed = new Set(rows.map((row) => row.userId));
   return ids.some((id) => !allowed.has(id));
 }

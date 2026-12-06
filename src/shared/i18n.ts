@@ -24,6 +24,7 @@ export const MESSAGES = {
   "nav.docs": { ja: "使い方", en: "Guide" },
   "nav.pricing": { ja: "無料β", en: "Free beta" },
   "nav.login": { ja: "ログイン", en: "Log in" },
+  "nav.signup": { ja: "新規登録", en: "Sign up" },
   "nav.search": { ja: "検索 (⌘K)", en: "Search (⌘K)" },
   "nav.searchAria": { ja: "検索", en: "Search" },
   "nav.docsAria": { ja: "使い方", en: "Guide" },
@@ -34,7 +35,8 @@ export const MESSAGES = {
   "nav.themeLight": { ja: "ライト", en: "Light" },
   "nav.themeDark": { ja: "ダーク", en: "Dark" },
 
-  "auth.titleLogin": { ja: "ログイン / 新規登録", en: "Log in / Sign up" },
+  "auth.titleLogin": { ja: "ログイン", en: "Log in" },
+  "auth.titleSignup": { ja: "新規登録", en: "Create account" },
   "auth.titleCode": { ja: "認証コードを入力", en: "Enter verification code" },
   "auth.sendFailed": {
     ja: "認証コードを送信できませんでした。時間をおいて再試行してください。",
@@ -57,64 +59,34 @@ export const MESSAGES = {
   "auth.codeLabel": { ja: "認証コード (6桁)", en: "Verification code (6 digits)" },
   "auth.codeSentTo": { ja: "{email} 宛に送信しました", en: "Sent to {email}" },
   "auth.login": { ja: "ログイン", en: "Log in" },
+  "auth.signup": { ja: "登録する", en: "Create account" },
   "auth.resendIn": { ja: "認証コードを再送信 ({seconds}秒)", en: "Resend code ({seconds}s)" },
   "auth.resend": { ja: "認証コードを再送信", en: "Resend code" },
   "auth.changeEmail": { ja: "メールアドレスを変更", en: "Change email address" },
   "auth.emailLabel": { ja: "メールアドレス", en: "Email address" },
-  "auth.inviteLabel": { ja: "招待コード (任意)", en: "Invite code (optional)" },
+  "auth.inviteLabel": { ja: "グループ招待コード (任意)", en: "Group invite code (optional)" },
   "auth.inviteHelp": {
-    ja: "有効な招待コードがあると、承認を待たずに組織へ参加できます。",
-    en: "A valid invite code joins you to the organization without waiting for approval.",
+    ja: "コードがあると、そのグループに参加申請できます。グループの管理者が承認すると中身を利用できます。",
+    en: "With a code you can request to join that group. You get access once a group admin approves.",
   },
   "auth.sendCode": { ja: "認証コードを送信", en: "Send verification code" },
   "auth.captionSent": {
-    ja: "パスワードは不要です。メールの認証コードだけでログインできます。",
-    en: "No password needed — log in with the code from your email.",
+    ja: "パスワードは不要です。メールの認証コードだけで続行できます。",
+    en: "No password needed — continue with the code from your email.",
   },
-  "auth.captionStart": {
-    ja: "入力したメールアドレスに認証コードを送ります。初回はその場でアカウントを作成し、オーナーの承認後に利用できます。",
-    en: "We'll email a verification code to the address you enter. First-time sign-in creates an account on the spot; access starts after the owner approves it.",
+  "auth.captionLogin": {
+    ja: "登録済みのメールアドレスに認証コードを送ります。初めての方は新規登録から。",
+    en: "We'll email a code to your registered address. First time here? Create an account.",
+  },
+  "auth.captionSignup": {
+    ja: "入力したメールアドレスに認証コードを送ります。登録するとすぐにグループを作成・参加できます。",
+    en: "We'll email a code to the address you enter. Once registered you can create or join groups right away.",
   },
   "auth.google": { ja: "Google でログイン", en: "Continue with Google" },
+  "auth.googleSignup": { ja: "Google で登録", en: "Sign up with Google" },
   "auth.toOverview": { ja: "概要ページへ", en: "Back to overview" },
-
-  "onboarding.welcome": { ja: "{name} さん、ようこそ", en: "Welcome, {name}" },
-  "onboarding.pendingTitle": { ja: "参加申請を承認待ちです", en: "Waiting for approval" },
-  "onboarding.pendingBodyOrg": {
-    ja: "{org} の Admin が承認すると利用できます。",
-    en: "You can start once an Admin of {org} approves you.",
-  },
-  "onboarding.pendingBody": {
-    ja: "Admin が承認すると利用できます。",
-    en: "You can start once an Admin approves you.",
-  },
-  "onboarding.recheckHint": {
-    ja: "承認後に「状態を再確認」を押してください。",
-    en: " After approval, press \"Check status\" again.",
-  },
-  "onboarding.recheck": { ja: "状態を再確認", en: "Check status" },
-  "onboarding.logout": { ja: "ログアウト", en: "Log out" },
-  "onboarding.createTitle": { ja: "組織を作る", en: "Create an organization" },
-  "onboarding.createBody": {
-    ja: "あなたが Admin になります。あとからメンバーを招待できます。",
-    en: "You become the Admin. You can invite members later.",
-  },
-  "onboarding.orgName": { ja: "組織名", en: "Organization name" },
-  "onboarding.create": { ja: "作成", en: "Create" },
-  "onboarding.joinTitle": { ja: "招待コードで参加", en: "Join with an invite code" },
-  "onboarding.joinBody": {
-    ja: "既存の組織の招待コードを入力してください。Admin の承認後に利用できます。",
-    en: "Enter the invite code for an existing organization. Access starts after an Admin approves you.",
-  },
-  "onboarding.inviteCode": { ja: "招待コード", en: "Invite code" },
-  "onboarding.join": { ja: "参加", en: "Join" },
-  "onboarding.errInvalidCode": {
-    ja: "招待コードが見つかりません。管理者に確認してください。",
-    en: "Invite code not found. Ask your administrator.",
-  },
-  "onboarding.errAlready": { ja: "すでに組織に参加しています。", en: "You have already joined an organization." },
-  "onboarding.errCreate": { ja: "組織を作成できませんでした。", en: "Could not create the organization." },
-  "onboarding.errJoin": { ja: "参加できませんでした。", en: "Could not join." },
+  "auth.toLogin": { ja: "ログインはこちら", en: "Log in instead" },
+  "auth.toSignup": { ja: "初めての方は新規登録", en: "Create an account" },
 
   "home.tagline": { ja: "チーム用データ包括管理システム", en: "Integrated data management for teams" },
   "home.heroBody": {
@@ -565,30 +537,34 @@ export const MESSAGES = {
 
   "docs.permissions.title": { ja: "権限とグループ", en: "Permissions and groups" },
   "docs.permissions.summary": {
-    ja: "権限は組織の役職 (Admin / カスタム) とグループ単位の設定で決まります。オーナーは別枠です。",
-    en: "Permissions are determined by organization roles (Admin / custom) and per-group settings. Owners are separate.",
+    ja: "登録した人は誰でも 1 ユーザーとして始められ、権限はグループごとの段階 (閲覧のみ / 編集可 / 管理可) だけで決まります。",
+    en: "Anyone who signs up starts as a single user. Permissions come only from the level within each group (View only / Can edit / Can manage).",
   },
   "docs.permissions.p1": {
-    ja: "初回ログイン後に組織を作成するか、招待コードで参加します。コード参加は Admin の承認後に使えます。",
-    en: "After your first login, create an organization or join with an invite code. Code joins become usable after Admin approval.",
+    ja: "新規登録はメールの認証コードだけ。グループが 0 件の状態から、グループを作るか招待コードで参加して始めます。",
+    en: "Sign-up needs only an email code. Start from zero groups by creating one or joining with an invite code.",
   },
   "docs.permissions.p2": {
-    ja: "組織を複数持てます。ヘッダーの組織名から切り替えると、タスク・メンバー・権限がその組織のものになります (参加は追加で、今の組織は消えません)。",
-    en: "You can belong to multiple organizations. Switch from the organization name in the header to use that organization's tasks, members, and permissions (you are added, not removed from your current organization).",
+    ja: "グループがそのままワークスペースです。複数のグループに参加でき、ホームのグループ一覧から切り替えます。",
+    en: "A group is the workspace itself. Join as many groups as you need and switch from the group list on Home.",
   },
   "docs.permissions.p3": {
-    ja: "Admin はメンバーの承認・停止、役職の作成、招待コードの再発行ができます。",
-    en: "Admins can approve and suspend members, create roles, and reissue invite codes.",
+    ja: "グループの管理可 (manage) の人は、設定から招待コードの再発行・メンバーの段階変更・参加の承認と却下ができます。",
+    en: "People with Can manage in a group can reissue the invite code, change member levels, and approve or reject joins from Settings.",
   },
   "docs.permissions.p4": {
-    ja: "グループごとに操作の段階 (閲覧のみ / 編集可 / 管理可) を調整できます (設定タブ)。",
-    en: "Adjust each group's access level (View only / Can edit / Can manage) in the Settings tab.",
+    ja: "参加は承認制です。招待コードで参加すると承認待ちになり、グループの管理者が承認すると中身を利用できます。",
+    en: "Joining requires approval. An invite code puts you in the waiting list; a group manager approves before you can open it.",
   },
   "docs.permissions.p5": {
-    ja: "API は組織に参加済み (メール確認済み + active) のアカウントだけが使えます。",
-    en: "The API is available only to accounts that have joined an organization (email verified + active).",
+    ja: "アカウント自体はメール確認済みで active なら使えます。グループ未所属でもホーム・グループ・設定・連携は開けます。",
+    en: "An account works once the email is verified and active. Home, Groups, Settings and Integrations are available even with zero groups.",
   },
-  "docs.permissions.link": { ja: "組織設定", en: "Organization settings" },
+  "docs.permissions.p6": {
+    ja: "お知らせの投稿と全ユーザーへの配信はオーナー (運営) だけが行えます。閲覧は誰でもできます。",
+    en: "Only the owner (operator) can post announcements and broadcast them to everyone; everyone can read them.",
+  },
+  "docs.permissions.link": { ja: "設定", en: "Settings" },
 
   "docs.history.title": { ja: "履歴とロールバック", en: "History and rollback" },
   "docs.history.summary": {

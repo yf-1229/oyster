@@ -1,7 +1,8 @@
 # AGENTS.md
 
 ## 概要
-Cloudflare Workers + React (Vite) + D1 の単一アプリ。仕様は `plan.md`、開発手順は `README.md` が正。
+Cloudflare Workers + React (Vite) + D1 の単一アプリ。仕様は `plan.md`、開発手順は `README.md`、
+デプロイと外部サービスの登録は `docs/deploy.md`、機能ごとの実装メモは `docs/implementation.md` が正。
 
 ## コマンド
 - `npm run dev` — Vite + Workers の開発サーバー (http://localhost:5173)
@@ -16,14 +17,18 @@ Cloudflare Workers + React (Vite) + D1 の単一アプリ。仕様は `plan.md`�
 - `compatibility_date` を上げると workerd が未対応で dev が起動しない。現在は `2026-11-03`。
 - ローカル D1 の実体は `.wrangler/state/v3/d1`。リセットは `.wrangler` 削除後に `npm run db:migrate`。
 - better-auth のテーブル名は単数 (`user` / `session` / `account` / `verification`)。スキーマ変更時は `src/worker/db/schema.ts` と `migrations/` を同時に更新する。
-- 認証は Google またはメール OTP (ワンタイムコード)。パスワードは廃止。取得はメールのみ（名前はメールのローカル部）。`emailVerified` の後にオンボーディング (組織作成 / 招待コード参加) を行う。組織の `organization_members.status=active` が揃うまでアプリ API は 403。`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` が両方あるときだけ Google が有効。
+- 認証は Google またはメール OTP (ワンタイムコード)。パスワードは廃止。取得はメールのみ（名前はメールのローカル部）。ログインは `/login`、新規登録は `/signup` に分かれ、招待コードを cookie (`oclabo_group_invite`) に載せるのは `/signup` だけ。`emailVerified` かつ `user.status=active` なら誰でもアプリ API を使える (グループ未所属でも可)。`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` が両方あるときだけ Google が有効。
 - セッションは 30 日保持（利用で延長）。パスワードログインは廃止済み。`migrations/0014_remove_credential_accounts.sql` で credential アカウント行を削除。
 - `RESEND_API_KEY` は OTP 送信用。未設定時はコードが dev サーバーのログに出る (`verification_otp_dev`)。
-- 新規登録は `guest`/`pending`。初回ログイン後のオンボーディングで組織を作成 (Admin/active) するか、招待コードで参加 (pending) する。Admin の承認で `active` になる。
+- 新規登録は `guest`/`active`。個人組織は作らず、グループ 0 件の /home から「グループを作成」か「招待コードで参加」で始める。コード参加は `group_members.status=pending` になり、グループの manage が承認すると `active`。
 - `OWNER_EMAIL` のアカウントだけ作成時に `owner`/`active`。未設定だとオーナーが作れない。
 - `.dev.vars` は gitignore。`BETTER_AUTH_URL` は `.dev.vars` が `wrangler.jsonc` の `vars` を上書きする。
-- 権限は `src/shared/permissions.ts` が正。mutation を追加したら `can()` を呼ぶ。`group_id` はアプリ層で必須。`user.role` は owner/guest の 2 値で、実効権限は `organization_roles` の役職 × `group_member_levels`。Admin は `is_admin=1` の役職で全権限、カスタム役職に Admin 固定キー (`member.approve` / `member.suspend` / `role.manage` / `org.manage` / `group.permission`) は入れられない。
+- 権限は `src/shared/permissions.ts` が正。mutation を追加したら `can()` を呼ぶ。`group_id` はアプリ層で必須。`user.role` は owner/guest の 2 値で、実効権限はグループの段階 (`group_member_levels` の view / edit / manage、未設定は edit) だけ。グループの manage と owner がメンバー管理・承認・招待コードを扱う (`canManageGroup`)。お知らせは owner 専用 (`news.*` は権限キーに無い)。
 - タスクの担当者は `task_assignees`。`tasks.assignee_id` は旧列。期限は JST の `YYYY-MM-DDTHH:mm`。
+- グループはそのままワークスペース (テナント)。参加はグループの招待コード (`groups.invite_code`) だけで行い、
+  `POST /api/groups/join` は pending、`POST /api/groups/:id/members/:userId/approve|reject` で承認・却下、
+  `POST /api/groups/:id/leave` で脱退 (担当も外れる)。コードの表示・再発行と承認はグループの manage か owner。
+  `organizations` は内部のテナント境界としてだけ残し、グループ作成時に 1 グループ 1 組織で自動作成する。
 
 ## 構造
 - `src/worker/` — Hono の入口 (`index.ts`)、better-auth、middleware、routes、Drizzle スキーマ
@@ -38,8 +43,9 @@ API の確認は `npm run dev` を起動して `curl localhost:5173/api/health`�
 ## 現状
 M0〜M8 実装済み。決定事項、audit_logs/ロールバック、TeamRoom Durable Object による
 リアルタイム同期、出欠、LINE 履歴・議事録、R2 ファイル、Tally、通知、LLM ラベル候補、
-markdown エクスポート、go-with-me、組織の役職 + グループ段階の権限、マルチテナント化
-(`organizations` / `organization_members` / `organization_roles`、Admin + カスタム役職・招待コード)。
+markdown エクスポート、go-with-me、グループ段階 (view / edit / manage) の権限、グループ中心の
+マルチテナント化 (`group_members.status` + `groups.invite_code`、`organizations` は内部のみ)、
+お知らせのオーナー専用配信、/home の 4 タブ (ホーム / グループ / 設定 / 連携)。
 M8 でカレンダー / タイムライン、繰り返しタスク、テンプレート、自動化、保存ビュー、
 メールダイジェスト、アプリ内 `/docs` を追加。セキュリティ確認は `SECURITY.md`。
 

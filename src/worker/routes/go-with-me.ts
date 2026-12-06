@@ -7,7 +7,7 @@ import { labelFiles } from "../ai/labels";
 import { searchGoWithMe } from "../ai/search";
 import { getDb } from "../db/client";
 import { attachments } from "../db/schema";
-import { assignedGroupIds, canAccessGroup, parseGroupId, seesAllGroups } from "../groups";
+import { activeGroupIds, canAccessGroup, parseGroupId, seesAllGroups } from "../groups";
 import { requireUser } from "../middleware";
 import { can } from "../permissions";
 import type { App } from "../types";
@@ -29,14 +29,10 @@ async function groupFilter(
   user: SessionUser,
   groupId: string | null,
 ): Promise<SQL> {
-  const org = eq(attachments.orgId, user.orgId ?? "");
-  if (groupId) return and(org, eq(attachments.groupId, groupId))!;
-  if (seesAllGroups(user)) return org;
-  const ids = await assignedGroupIds(db, user.id, user.orgId);
-  return and(
-    org,
-    ids.length ? inArray(attachments.groupId, ids) : eq(attachments.groupId, "__none__"),
-  )!;
+  if (groupId) return eq(attachments.groupId, groupId);
+  if (seesAllGroups(user)) return sql`1 = 1`;
+  const ids = await activeGroupIds(db, user.id);
+  return ids.length ? inArray(attachments.groupId, ids) : eq(attachments.groupId, "__none__");
 }
 
 async function countFiles(db: Db, filters: SQL[], indexed: boolean): Promise<number> {

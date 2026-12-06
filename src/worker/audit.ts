@@ -183,7 +183,6 @@ async function restore(db: Db, entityType: AuditEntityType, row: Row) {
       .set({
         name: String(row.name),
         description: (row.description as string | null) ?? null,
-        inviteCode: String(row.inviteCode),
         updatedAt: now,
       })
       .where(eq(organizations.id, id));

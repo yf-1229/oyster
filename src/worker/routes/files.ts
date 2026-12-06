@@ -8,8 +8,9 @@ import { extractBody } from "../files/extract";
 import { suggestLabels } from "../files/labels";
 import { isExecutable, sniffType } from "../files/sniff";
 import {
-  assignedGroupIds,
+  activeGroupIds,
   canAccessGroup,
+  groupOrgId,
   inOrg,
   orgScope,
   parseGroupId,
@@ -66,12 +67,19 @@ async function putBody(env: App["Bindings"], r2Key: string, body: string) {
   });
 }
 
-/** 列の末尾に置くための position。 */
-async function nextPosition(db: ReturnType<typeof getDb>, status: string) {
+/** 列の末尾に置くための position。同じグループ・状態の中だけで採番する
+ * (全体の件数の序数が漏れるのを避ける)。 */
+async function nextPosition(db: ReturnType<typeof getDb>, status: string, groupId: string) {
   const [row] = await db
     .select({ value: sql<number>`coalesce(max(${attachments.position}), -1)` })
     .from(attachments)
-    .where(and(eq(attachments.status, status), isNull(attachments.deletedAt)));
+    .where(
+      and(
+        eq(attachments.status, status),
+        isNull(attachments.deletedAt),
+        eq(attachments.groupId, groupId),
+      ),
+    );
   return Number(row?.value ?? -1) + 1;
 }
 
@@ -89,11 +97,11 @@ fileRoutes.get("/", async (c) => {
     }
     group = eq(attachments.groupId, groupId);
   } else if (!seesAllGroups(c.get("user"))) {
-    const ids = await assignedGroupIds(db, c.get("user").id, c.get("user").orgId);
+    const ids = await activeGroupIds(db, c.get("user").id);
     group = ids.length ? inArray(attachments.groupId, ids) : eq(attachments.groupId, "__none__");
   }
 
-  const filters = [isNull(attachments.deletedAt), orgScope(attachments.orgId, c.get("user").orgId)];
+  const filters = [isNull(attachments.deletedAt), orgScope(attachments.orgId, c.get("orgIds"))];
   if (group) filters.push(group);
   const rows = await db
     .select()
@@ -112,7 +120,7 @@ fileRoutes.get("/:id", async (c) => {
     .where(and(eq(attachments.id, c.req.param("id")), isNull(attachments.deletedAt)))
     .limit(1);
   if (!row) return c.json({ error: "not_found" }, 404);
-  if (!inOrg(c.get("user"), row.orgId)) return c.json({ error: "forbidden" }, 403);
+  if (!inOrg(c.get("orgIds"), row.orgId)) return c.json({ error: "forbidden" }, 403);
   if (!(await canAccessGroup(db, c.get("user"), row.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
@@ -172,9 +180,9 @@ fileRoutes.post("/", async (c) => {
       bodyMarkdown,
       status: "todo",
       url: null,
-      position: await nextPosition(db, "todo"),
+      position: await nextPosition(db, "todo", groupId),
       groupId,
-      orgId: c.get("user").orgId ?? "org-default",
+      orgId: await groupOrgId(db, groupId),
       uploadedBy: c.get("user").id,
       createdAt: now,
       updatedAt: now,
@@ -214,9 +222,9 @@ fileRoutes.post("/document", async (c) => {
       bodyMarkdown: parsed.data.bodyMarkdown,
       status: "todo",
       url: null,
-      position: await nextPosition(db, "todo"),
+      position: await nextPosition(db, "todo", parsed.data.groupId),
       groupId: parsed.data.groupId,
-      orgId: c.get("user").orgId ?? "org-default",
+      orgId: await groupOrgId(db, parsed.data.groupId),
       uploadedBy: c.get("user").id,
       createdAt: now,
       updatedAt: now,
@@ -252,9 +260,9 @@ fileRoutes.post("/link", async (c) => {
       bodyMarkdown: null,
       status: parsed.data.status,
       url: parsed.data.url,
-      position: await nextPosition(db, parsed.data.status),
+      position: await nextPosition(db, parsed.data.status, parsed.data.groupId),
       groupId: parsed.data.groupId,
-      orgId: c.get("user").orgId ?? "org-default",
+      orgId: await groupOrgId(db, parsed.data.groupId),
       uploadedBy: c.get("user").id,
       createdAt: now,
       updatedAt: now,
@@ -274,33 +282,44 @@ fileRoutes.patch("/order", async (c) => {
   }
   const db = getDb(c.env.DB);
   // D1 は 1 文 100 パラメータまでなので、id を 100 件ずつに分けてグループを引く。
-  const groupIds = new Set<string | null>();
+  // 権限判定と UPDATE の対象を同じ集合にする。クライアントが渡した id をそのまま
+  // UPDATE すると、組織の外の id を混ぜられたときに orgScope を素通りする。
+  const byGroup = new Map<string | null, string[]>();
   for (let index = 0; index < parsed.data.ids.length; index += 100) {
     const rows = await db
-      .select({ groupId: attachments.groupId })
+      .select({ id: attachments.id, groupId: attachments.groupId })
       .from(attachments)
       .where(
         and(
           inArray(attachments.id, parsed.data.ids.slice(index, index + 100)),
-          orgScope(attachments.orgId, c.get("user").orgId),
+          isNull(attachments.deletedAt),
+          orgScope(attachments.orgId, c.get("orgIds")),
         ),
       );
-    for (const row of rows) groupIds.add(row.groupId);
+    for (const row of rows) {
+      byGroup.set(row.groupId, [...(byGroup.get(row.groupId) ?? []), row.id]);
+    }
   }
   // 同じグループの id が並ぶので、グループ単位で 1 回だけ権限を見る。
-  for (const groupId of groupIds) {
+  const allowed = new Set<string>();
+  for (const [groupId, ids] of byGroup) {
     if (!(await can(db, c.get("user"), groupId, "file.edit"))) {
       return c.json({ error: "forbidden" }, 403);
     }
+    for (const id of ids) allowed.add(id);
   }
   const now = new Date();
   // 1 枚ずつ UPDATE すると列の枚数 × DB 往復がかかるため、batch にまとめる。
   // D1 は 1 バッチ 100 ステートメントまでなので分割する。
-  const updates = parsed.data.ids.map((id, index) =>
-    db
-      .update(attachments)
-      .set({ position: index, status: parsed.data.status, updatedAt: now })
-      .where(and(eq(attachments.id, id), isNull(attachments.deletedAt)))
+  const updates = parsed.data.ids.flatMap((id, index) =>
+    allowed.has(id)
+      ? [
+          db
+            .update(attachments)
+            .set({ position: index, status: parsed.data.status, updatedAt: now })
+            .where(and(eq(attachments.id, id), isNull(attachments.deletedAt))),
+        ]
+      : [],
   );
   for (let start = 0; start < updates.length; start += 100) {
     const chunk = updates.slice(start, start + 100) as [
@@ -324,7 +343,7 @@ fileRoutes.patch("/:id", async (c) => {
     | (typeof attachments.$inferSelect)
     | undefined;
   if (!before) return c.json({ error: "not_found" }, 404);
-  if (!inOrg(c.get("user"), before.orgId)) return c.json({ error: "forbidden" }, 403);
+  if (!inOrg(c.get("orgIds"), before.orgId)) return c.json({ error: "forbidden" }, 403);
   if (!(await can(db, c.get("user"), before.groupId, "file.edit"))) {
     return c.json({ error: "forbidden" }, 403);
   }
@@ -364,7 +383,7 @@ fileRoutes.get("/:id/download", async (c) => {
     .where(and(eq(attachments.id, c.req.param("id")), isNull(attachments.deletedAt)))
     .limit(1);
   if (!row) return c.json({ error: "not_found" }, 404);
-  if (!inOrg(c.get("user"), row.orgId)) return c.json({ error: "forbidden" }, 403);
+  if (!inOrg(c.get("orgIds"), row.orgId)) return c.json({ error: "forbidden" }, 403);
   if (!(await canAccessGroup(db, c.get("user"), row.groupId))) {
     return c.json({ error: "forbidden" }, 403);
   }
@@ -397,7 +416,7 @@ fileRoutes.delete("/:id", async (c) => {
     | undefined;
   if (!before) return c.json({ error: "not_found" }, 404);
   const groupId = before.groupId ?? null;
-  if (!inOrg(c.get("user"), before.orgId)) {
+  if (!inOrg(c.get("orgIds"), before.orgId)) {
     return c.json({ error: "forbidden" }, 403);
   }
   if (!(await can(db, c.get("user"), groupId, "file.delete"))) {

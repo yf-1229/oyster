@@ -1,8 +1,17 @@
 import { and, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { ASSIGNEE_SELECTORS, PRIORITY_LABELS, type AssigneeSelector, type Priority } from "../shared/tasks";
 import { getDb } from "./db/client";
-import { attendance, calendarConnections, calendarFeedTokens, events, groupMembers, tasks, taskAssignees, user } from "./db/schema";
-import { resolveMembership } from "./orgs";
+import {
+  attendance,
+  calendarConnections,
+  calendarFeedTokens,
+  events,
+  groupMemberLevels,
+  groupMembers,
+  tasks,
+  taskAssignees,
+  user,
+} from "./db/schema";
 import type { Bindings } from "./types";
 
 /** Google OAuth と Calendar API v3 のエンドポイント。 */
@@ -356,32 +365,48 @@ export async function desiredCalendarItems(
     .where(eq(taskAssignees.userId, userId));
   const explicit = new Set(explicitRows.map((row) => row.taskId));
 
-  const membershipRow = await resolveMembership(db, userId);
-  if (!membershipRow || membershipRow.status !== "active") return [];
-
   const [account] = await db
     .select({ role: user.role })
     .from(user)
     .where(eq(user.id, userId))
     .limit(1);
-  const selectorRole: AssigneeSelector =
-    account?.role === "owner" ? "owner" : membershipRow.isAdmin ? "admin" : "member";
+  // 担当者のワイルドカードはグループの段階で決める (manage を Admin として扱う)。
   const memberRows = await db
-    .select({ groupId: groupMembers.groupId })
+    .select({ groupId: groupMembers.groupId, level: groupMemberLevels.level })
     .from(groupMembers)
-    .where(eq(groupMembers.userId, userId));
-  const membership = new Map(memberRows.map((row) => [row.groupId, selectorRole]));
+    .leftJoin(
+      groupMemberLevels,
+      and(
+        eq(groupMemberLevels.groupId, groupMembers.groupId),
+        eq(groupMemberLevels.userId, groupMembers.userId),
+      ),
+    )
+    .where(and(eq(groupMembers.userId, userId), eq(groupMembers.status, "active")));
+  if (memberRows.length === 0 && account?.role !== "owner") return [];
+  const selectorRole: AssigneeSelector = account?.role === "owner" ? "owner" : "member";
+  const membership = new Map(
+    memberRows.map((row) => [
+      row.groupId,
+      account?.role === "owner" ? "owner" : row.level === "manage" ? "admin" : "member",
+    ]),
+  );
 
   const taskRows = await db
     .select()
     .from(tasks)
     .where(and(isNull(tasks.deletedAt), isNotNull(tasks.dueDate), ne(tasks.status, "done")));
   for (const row of taskRows) {
+    // 担当行が残っていても、承認済みで参加しているグループのタスクだけを載せる。
+    // 脱退済み・承認待ちの担当や、所属の無い旧データは owner 以外に出さない。
+    if (account?.role !== "owner" && !membership.has(row.groupId ?? "")) continue;
     const selectors = parseSelectors(row.assigneeSelectors);
     const bySelector = selectors.some((selector) => {
       if (!row.groupId) return false;
       const role = membership.get(row.groupId);
-      return selector === "all" || (role !== undefined && selector === role);
+      // `all` は「そのグループの全員」なので、配るのはメンバーと owner だけ。
+      // ここで membership を見ないと、他グループのタスクが自分のカレンダーに入る。
+      if (selector === "all") return role !== undefined || account?.role === "owner";
+      return role !== undefined && selector === role;
     });
     if (!explicit.has(row.id) && !bySelector) continue;
     const item = taskCalendarItem(
@@ -409,7 +434,15 @@ export async function desiredCalendarItems(
     ? await db
         .select()
         .from(events)
-        .where(and(inArray(events.id, [...byStatus.keys()]), isNull(events.deletedAt)))
+        .where(
+          and(
+            inArray(events.id, [...byStatus.keys()]),
+            isNull(events.deletedAt),
+            // 出欠行が脱退後も残っている場合に備え、今も所属しているグループの
+            // イベントだけを載せる (owner は従来どおり全体)。
+            account?.role === "owner" ? undefined : inArray(events.groupId, [...membership.keys()]),
+          ),
+        )
     : [];
   for (const row of eventRows) {
     const item = eventCalendarItem(
@@ -442,13 +475,20 @@ export function generateFeedToken(): string {
     .replace(/=+$/, "");
 }
 
-/** トークンからユーザーを解決する。存在しなければ null。 */
+/** トークンからユーザーを解決する。停止・退会済みや未確認アドレスなら null。 */
 export async function feedTokenUser(db: Db, token: string): Promise<string | null> {
   if (!token) return null;
   const [row] = await db
     .select({ userId: calendarFeedTokens.userId })
     .from(calendarFeedTokens)
-    .where(eq(calendarFeedTokens.token, token))
+    .innerJoin(user, eq(user.id, calendarFeedTokens.userId))
+    .where(
+      and(
+        eq(calendarFeedTokens.token, token),
+        eq(user.status, "active"),
+        eq(user.emailVerified, true),
+      ),
+    )
     .limit(1);
   return row?.userId ?? null;
 }

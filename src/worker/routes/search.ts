@@ -8,7 +8,7 @@ import {
   type CommentTargetType,
 } from "../../shared/comments";
 import { searchHref, searchVariants, snippetAround, type SearchResult } from "../../shared/search";
-import { getDb } from "../db/client";
+import { getDb, type AppDb } from "../db/client";
 import {
   attachments,
   comments,
@@ -20,7 +20,7 @@ import {
   surveys,
   tasks,
 } from "../db/schema";
-import { assignedGroupIds, orgGroupIds, orgScope, seesAllGroups } from "../groups";
+import { activeGroupIds, orgScope, seesAllGroups } from "../groups";
 import { requireUser } from "../middleware";
 import type { App } from "../types";
 
@@ -31,27 +31,15 @@ searchRoutes.use("*", requireUser);
 const LIMIT_PER_TYPE = 5;
 
 /**
- * アクティブ組織内で検索できるグループ (所属 + 公開)。owner/Admin はその組織の全グループ。
- * null は組織未解決で全件、空配列は該当なし。
+ * 検索できるグループ。owner は全件 (null)、他は承認済みで所属しているグループだけ。
+ * 空配列は該当なし。
  */
 async function searchableGroupIds(
-  db: ReturnType<typeof getDb>,
+  db: AppDb,
   user: App["Variables"]["user"],
 ): Promise<string[] | null> {
-  if (!user.orgId) return seesAllGroups(user) ? null : [];
-  const orgGroups = await orgGroupIds(db, user.orgId);
-  if (seesAllGroups(user)) return orgGroups;
-  const assigned = new Set(await assignedGroupIds(db, user.id, user.orgId));
-  const publicRows = await db
-    .select({ id: groups.id })
-    .from(groups)
-    .where(and(eq(groups.isPublic, true), eq(groups.orgId, user.orgId)));
-  return [
-    ...new Set([
-      ...orgGroups.filter((id) => assigned.has(id)),
-      ...publicRows.map((row) => row.id),
-    ]),
-  ];
+  if (seesAllGroups(user)) return null;
+  return activeGroupIds(db, user.id);
 }
 
 function groupScope(column: AnyColumn, ids: string[] | null) {
@@ -104,7 +92,7 @@ searchRoutes.get("/", async (c) => {
         .where(
           and(
             isNull(tasks.deletedAt),
-            orgScope(tasks.orgId, me.orgId),
+            orgScope(tasks.orgId, c.get("orgIds")),
             groupScope(tasks.groupId, groupIds),
             matchesAny([tasks.title, tasks.description], needles),
           ),
@@ -123,7 +111,7 @@ searchRoutes.get("/", async (c) => {
         .where(
           and(
             isNull(decisions.deletedAt),
-            orgScope(decisions.orgId, me.orgId),
+            orgScope(decisions.orgId, c.get("orgIds")),
             groupScope(decisions.groupId, groupIds),
             matchesAny([decisions.title, decisions.body], needles),
           ),
@@ -143,7 +131,7 @@ searchRoutes.get("/", async (c) => {
         .where(
           and(
             isNull(events.deletedAt),
-            orgScope(events.orgId, me.orgId),
+            orgScope(events.orgId, c.get("orgIds")),
             groupScope(events.groupId, groupIds),
             matchesAny([events.title, events.location, events.description], needles),
           ),
@@ -162,7 +150,7 @@ searchRoutes.get("/", async (c) => {
         .where(
           and(
             isNull(minutes.deletedAt),
-            orgScope(minutes.orgId, me.orgId),
+            orgScope(minutes.orgId, c.get("orgIds")),
             groupScope(minutes.groupId, groupIds),
             matchesAny([minutes.title, minutes.bodyMarkdown], needles),
           ),
@@ -182,7 +170,7 @@ searchRoutes.get("/", async (c) => {
         .where(
           and(
             isNull(attachments.deletedAt),
-            orgScope(attachments.orgId, me.orgId),
+            orgScope(attachments.orgId, c.get("orgIds")),
             groupScope(attachments.groupId, groupIds),
             matchesAny([attachments.filename, attachments.labels], needles),
           ),
@@ -201,7 +189,7 @@ searchRoutes.get("/", async (c) => {
         .where(
           and(
             isNull(surveys.deletedAt),
-            orgScope(surveys.orgId, me.orgId),
+            orgScope(surveys.orgId, c.get("orgIds")),
             groupScope(surveys.groupId, groupIds),
             matchesAny([surveys.title, surveys.fileName], needles),
           ),
@@ -219,7 +207,7 @@ searchRoutes.get("/", async (c) => {
         .where(
           and(
             isNull(news.deletedAt),
-            orgScope(news.orgId, me.orgId),
+            orgScope(news.orgId, c.get("orgIds")),
             matchesAny([news.title, news.body], needles),
           ),
         )
@@ -238,7 +226,7 @@ searchRoutes.get("/", async (c) => {
         .where(
           and(
             isNull(comments.deletedAt),
-            orgScope(comments.orgId, me.orgId),
+            orgScope(comments.orgId, c.get("orgIds")),
             groupScope(comments.groupId, groupIds),
             matchesAny([comments.body], needles),
           ),

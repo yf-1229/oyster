@@ -90,8 +90,11 @@ export function PublicNav({ current }: { current: "overview" | "preview" | "docs
             {t("nav.pricing")}
           </Button>
           <LocaleSwitch />
-          <Button size="small" variant="contained" onClick={() => navigate("/login")}>
+          <Button size="small" onClick={() => navigate("/login")} sx={{ color: "text.secondary" }}>
             {t("nav.login")}
+          </Button>
+          <Button size="small" variant="contained" onClick={() => navigate("/signup")}>
+            {t("nav.signup")}
           </Button>
         </Stack>
       </Container>
