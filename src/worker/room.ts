@@ -4,7 +4,7 @@ import { base64ToBytes, bytesToBase64 } from "../shared/base64";
 import { markdownFromYdoc, ydocFromMarkdown } from "./collab";
 import { recordAudit } from "./audit";
 import { getDb } from "./db/client";
-import { attachments } from "./db/schema";
+import { attachments, user as userTable } from "./db/schema";
 import { canAccessGroup } from "./groups";
 import { TEXT_LIMITS } from "../shared/limits";
 import { can } from "./permissions";
@@ -71,6 +71,12 @@ export class TeamRoom {
       const event = (await request.json().catch(() => null)) as RealtimeEvent | null;
       if (!event || typeof event.entity !== "string") {
         return Response.json({ error: "invalid_event" }, { status: 400 });
+      }
+      // 所属・段階・アカウント状態の変更は、開いているセッションの権限を無効化しうる。
+      // join 時だけ検証していると除外後も本文を受信・編集し続けられるため、
+      // このタイミングで全セッションを再検証する。
+      if (event.entity === "permission" || event.entity === "group" || event.entity === "user") {
+        await this.revalidateSessions();
       }
       const message = JSON.stringify({ t: "mutation", ...event });
       for (const socket of this.state.getWebSockets()) {
@@ -276,6 +282,12 @@ export class TeamRoom {
       ? ("owner" as const)
       : ("guest" as const);
     const user = { id: userId, role };
+    // どのグループにも属さない旧データの文書は owner 以外には開かせない
+    // (canAccessGroup は groupId=null を「誰でも可」としてしまうため、ここで弾く)。
+    if (!meta.groupId && role !== "owner") {
+      this.send(socket, { t: "error", doc: docId, code: "forbidden" });
+      return;
+    }
     // 読み取り権限が無ければ本文を 1 バイトも送らない。編集可否だけで判断しない
     // (未所属のグループの添付 ID を知っていても、その文書は開けない)。
     if (!(await canAccessGroup(db, user, meta.groupId))) {
@@ -309,6 +321,39 @@ export class TeamRoom {
     }
     this.send(socket, { t: "peers", doc: docId, peers: this.peersOf(docId) });
     this.sendToDoc(docId, { t: "peers", doc: docId, peers: this.peersOf(docId) }, socket);
+  }
+
+  /**
+   * 所属・段階・アカウント状態の変更後に、開いているセッションの権限を再検証する。
+   * 失効したらその場で切断し、編集可否が変わっていたら反映する。
+   */
+  private async revalidateSessions() {
+    const db = getDb(this.env.DB);
+    for (const [socket, session] of [...this.sessions]) {
+      if (!session.docId) continue;
+      const doc = this.docs.get(session.docId);
+      const groupId = doc?.groupId ?? null;
+      const isOwner = this.state.getTags(socket).includes("r:owner");
+      const viewer = { id: session.userId, role: isOwner ? ("owner" as const) : ("guest" as const) };
+      // グループに属さない旧データの文書は owner 以外には開かせない (join と同じ判定)。
+      let allowed = isOwner || !!groupId;
+      if (allowed) allowed = await canAccessGroup(db, viewer, groupId);
+      if (allowed) {
+        const [account] = await db
+          .select({ status: userTable.status, emailVerified: userTable.emailVerified })
+          .from(userTable)
+          .where(eq(userTable.id, session.userId))
+          .limit(1);
+        allowed = !!account && account.status === "active" && account.emailVerified;
+      }
+      if (!allowed) {
+        this.send(socket, { t: "error", doc: session.docId, code: "forbidden" });
+        this.detach(socket);
+        socket.close(1008, "forbidden");
+        continue;
+      }
+      session.canEdit = await can(db, viewer, groupId, "file.edit");
+    }
   }
 
   private async loadDocMeta(docId: string) {

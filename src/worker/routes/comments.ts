@@ -10,6 +10,7 @@ import {
   broadcastComment,
   commentReactionsFor,
   commentRecipients,
+  filterActiveWatchers,
   listCommentThread,
   mentionCandidates,
   notifyComment,
@@ -72,6 +73,8 @@ commentRoutes.post("/", async (c) => {
 
   const members = await mentionCandidates(db, me, target.groupId);
   const { mentions, watchers } = commentRecipients(target, parsed.data.body, members, me.id);
+  // 脱退済みの作成者・担当者には通知を送らない (プレビューが外に漏れるため)。
+  const activeWatchers = await filterActiveWatchers(db, target.groupId, watchers);
   const id = crypto.randomUUID();
   const now = new Date();
   const [created] = await db
@@ -93,7 +96,7 @@ commentRoutes.post("/", async (c) => {
 
   await auditComment(db, me.id, "create", id, null, { ...created, mentions });
   await broadcastComment(c.env, id, "create");
-  await notifyComment(db, c.env, me, target, id, parsed.data.body, mentions, watchers);
+  await notifyComment(db, c.env, me, target, id, parsed.data.body, mentions, activeWatchers);
 
   const thread = await listCommentThread(db, me, target, members);
   return c.json({ comment: thread.comments.find((item) => item.id === id), members }, 201);

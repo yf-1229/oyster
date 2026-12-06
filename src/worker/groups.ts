@@ -58,7 +58,7 @@ export function inOrg(orgIds: string[] | null | undefined, orgId: string | null 
   return !!orgId && orgIds.includes(orgId);
 }
 
-/** owner は全員、それ以外は自分が参加しているグループのメンバーだけ。 */
+/** owner は全員、それ以外は自分が承認済みで参加しているグループのメンバーだけ。 */
 export async function visibleMemberIds(db: AppDb, user: User): Promise<string[] | null> {
   if (seesAllGroups(user)) return null;
   const groupIds = await activeGroupIds(db, user.id);
@@ -66,7 +66,7 @@ export async function visibleMemberIds(db: AppDb, user: User): Promise<string[] 
   const rows = await db
     .select({ userId: groupMembers.userId })
     .from(groupMembers)
-    .where(inArray(groupMembers.groupId, groupIds));
+    .where(and(inArray(groupMembers.groupId, groupIds), eq(groupMembers.status, "active")));
   return [...new Set([user.id, ...rows.map((row) => row.userId)])];
 }
 

@@ -15,6 +15,7 @@ import {
   commentReactions,
   comments,
   decisions,
+  groupMembers,
   minutes,
   taskAssignees,
   tasks,
@@ -252,6 +253,43 @@ export function commentRecipients(
     (id) => id !== authorId && !mentionSet.has(id),
   );
   return { mentions, watchers };
+}
+
+/**
+ * 通知先 (作成者・担当者) のうち、今も対象グループの承認済みメンバー
+ * (または運営 owner) で有効なアカウントだけを残す。脱退済みの作成者に
+ * コメントのプレビューが通知で流れ続けるのを防ぐ。
+ */
+export async function filterActiveWatchers(
+  db: Db,
+  groupId: string | null,
+  userIds: string[],
+): Promise<string[]> {
+  if (userIds.length === 0) return [];
+  const ids = [...new Set(userIds)];
+  const accounts = await db
+    .select({ id: user.id, role: user.role, status: user.status })
+    .from(user)
+    .where(inArray(user.id, ids));
+  const accountById = new Map(accounts.map((row) => [row.id, row]));
+  const memberRows = groupId
+    ? await db
+        .select({ userId: groupMembers.userId })
+        .from(groupMembers)
+        .where(
+          and(
+            eq(groupMembers.groupId, groupId),
+            inArray(groupMembers.userId, ids),
+            eq(groupMembers.status, "active"),
+          ),
+        )
+    : [];
+  const memberIds = new Set(memberRows.map((row) => row.userId));
+  return ids.filter((id) => {
+    const account = accountById.get(id);
+    if (!account || account.status !== "active") return false;
+    return account.role === "owner" || memberIds.has(id);
+  });
 }
 
 /** コメント投稿の通知。通知失敗で本体を失敗させない。 */

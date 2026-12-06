@@ -211,3 +211,51 @@ Sentry (`is:unresolved`, 直近 30 日) は **0 件** だった。
 - dev サーバーで通し確認: OTP ログイン → `/api/me` は `guest`/`active` → グループ作成 (manage) →
   タスク作成 201 → `GET /api/tasks?groupId=` と `GET /api/tasks` の両方に自分のタスクだけが出る。
 - `npm run typecheck` / `npm test` (41 files / 442 tests) / `npm run build` 成功。
+
+## 一般公開前レビュー (2026-12-06, 第 3 回)
+
+一般公開可否の判断のため、データ分離を主眼に全ルートを 4 領域 (コア CRUD / M8 新機能 /
+ファイル・アンケート・外部連携 / リアルタイム・通知・グループ管理) に分けて
+並行の静的監査にかけた。cookie を使う通常の API 経路は `canAccessGroup` / `activeGroupIds` /
+`can()` / `orgScope` が一貫しており、IDOR・承認待ちの読み書き・旧データの兄弟グループ漏洩は
+見つからなかった。問題は「権限を一度だけ検証してキャッシュする」経路 (ICS フィード・
+Web Push・WebSocket・自動化) に集中した。以下を修正した。
+
+| # | 重大度 | 問題 | 対応 |
+|---|---|---|---|
+| 1 | 高 | ICS フィード / Google 同期が、脱退・除外後も出席イベントの中身 (タイトル・場所・説明) を出し続けていた。`removeGroupMembership` が `attendance` を消さず、フィード側も出席を無条件で返すため | `removeGroupMembership` に出欠削除を追加。`desiredCalendarItems` は承認済み所属グループでタスク・イベントを再フィルタ (過去データにも効く読み手側の防御) |
+| 2 | 中 | フィードトークンが停止・退会 (`suspended`) やメール未確認のまま有効だった (cookie を持たない経路だけ `requireUser` の状態チェックが効かない) | `feedTokenUser` が user 表を JOIN し `status=active` かつ `emailVerified` を検査 |
+| 3 | 中 | 自動化 `assign_user` が承認待ち (pending) メンバーを登録でき、適用時にも再検証しなかった。脱退者がルールに残っていると、タスク作成のたびに担当行が復活しタイトル入りの通知がテナント外へ送られ続ける | `invalidAssignees` を `status=active` に限定。`applyTaskAutomations` も適用のたびに現在の active メンバーで `addedAssignees` をフィルタ |
+| 4 | 中 | 共同編集 WebSocket が join 時だけ権限検証し、除外・降格・停止後もセッションが生き続けて本文の受信・編集ができた | DO が `permission` / `group` / `user` の mutation を受信したら全セッションを再検証 (所属 + アカウント状態 + 編集可否)。失効したらその場で切断 |
+| 5 | 中 | `DELETE /api/me/api-tokens/:id` が id だけで削除してから所有権を確認する IDOR パターンだった (UUID 非推測なので実害は低い) | 所有権を WHERE に入れた |
+| 6 | 中 | `attachments.group_id` が NULL の旧データの文書が、DO の join で全ログインユーザーに開きえた (`canAccessGroup` が null を「誰でも可」とする) | join 時に groupId が null なら owner 以外は `forbidden`。本番 D1 に該当行が無いか公開前に `SELECT count(*) FROM attachments WHERE group_id IS NULL AND deleted_at IS NULL` で確認すること |
+| 7 | 低 | コメント通知の宛先 (作成者・担当者) が脱退後も届き続けていた (`tasks.createdBy` は消えない) | `filterActiveWatchers` で承認済みメンバー (または owner) かつ active なアカウントだけに通知 |
+| 8 | 低 | タスクのグループ間移動で `org_id` が旧組織のまま残り、移動先で orgScope に引っかかる。残留担当も移動先メンバーか検証されない | groupId 変更時に `orgId` を移動先の組織に更新し、担当全員を移動先で `validAssignees` に通す |
+| 9 | 低 | `visibleMemberIds` が pending を含み、エクスポートの members に承認待ちの名前が出た | `status=active` で絞る |
+| 10 | 低 | `POST /api/groups/join` にレート制限がなく、参加要求の連打で管理者へ通知スパムが可能だった (コード空間は 32^10 ≒ 2^50 で総当たり非現実的。`groups.invite_code` の unique index は 0038 から存在) | `GUEST_RATE_LIMIT` を `join:<userId>` キーで適用 (10/分) |
+| 11 | 低 | Push 購読の upsert が check-then-insert で、同一 endpoint の競合時に他人の購読行を乗っ取りえた | `onConflictDoNothing` + 再照合で他人の行なら 409 |
+| 12 | 低 | `POST /api/surveys/from-tally` がレート制限の結果を捨てていた | 429 を返す |
+| 13 | 低 | 添付の `position` 採番が全テナント横断の `max(position)` で、全体の件数の序数が漏れえた | グループ × 状態で採番 |
+
+### 実測 (2026-12-06, ローカル)
+
+- `test/data-isolation.test.ts` (新規): 自動化の pending・未所属の拒否、適用時フィルタ (通知が
+  現役メンバーにだけ届く)、API トークン削除の所有権、コメント通知宛先のフィルタ。
+- `test/calendar-feed.test.ts`: 停止・未確認トークンの無効化、脱退後に出欠・担当行が残っていても
+  フィードに出ないこと (別グループに残所属するシナリオ) を追加。
+- `test/group-join.test.ts`: 脱退で出欠も消えることを追加。
+- いずれも修正前のコードで失敗することを確認してから直した (修正前のコードでは追加テスト 7 件が落ちる)。
+- `npm run typecheck` / `npm test` (42 files / 450 tests) / `npm run build` はすべて成功。
+
+### 残存リスク (受容)
+
+- `requireApiToken` の `?token=` フォールバック (ヘッダーを設定できない MCP クライアント向け)。
+  アクセスログに残りうるが、機能として必要なため維持。可能なら Bearer ヘッダーを使うこと。
+- Tally の apiKey は D1 に平文で保存される (アカウントごと)。暗号化は運用要件が固まってから。
+- mutation broadcast (`{entity, id, action}`) は全テナントの同一 DO 部屋に配信される。本文は
+  乗らないが、他テナントのオブジェクト ID と活動パターンが (接続中のクライアントに) 見える。
+- SELECT → 権限判定 → UPDATE が別クエリの箇所 (tasks など) は、同一リクエスト内の並行変更で
+  判定後の行が動く競合が理論上残る。D1 は書き込みが実質直列で実害は限定的と判断。
+- レート制限は引き続きアイソレート単位のメモリ (Platform の ratelimits は DO ベースなので
+  GUEST/UPLOAD/join は大丈夫、better-auth 分は従前どおり)。
+

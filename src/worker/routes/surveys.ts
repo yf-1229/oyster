@@ -321,7 +321,7 @@ surveyRoutes.patch("/:id/labels", async (c) => {
 /** Tally の取得済み回答をアンケート (CSV) として取り込む。TALLY_ENABLED が無効なら封鎖。 */
 surveyRoutes.post("/from-tally", async (c) => {
   if (!tallyEnabled(c.env)) return c.notFound();
-  await uploadRateLimited(c);
+  if (await uploadRateLimited(c)) return c.json({ error: "rate_limited" }, 429);
   const body = await c.req.json().catch(() => null);
   const snapshotId = (body as { snapshotId?: unknown } | null)?.snapshotId;
   const groupId = parseGroupId((body as { groupId?: unknown } | null)?.groupId);

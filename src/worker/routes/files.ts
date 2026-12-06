@@ -67,12 +67,19 @@ async function putBody(env: App["Bindings"], r2Key: string, body: string) {
   });
 }
 
-/** 列の末尾に置くための position。 */
-async function nextPosition(db: ReturnType<typeof getDb>, status: string) {
+/** 列の末尾に置くための position。同じグループ・状態の中だけで採番する
+ * (全体の件数の序数が漏れるのを避ける)。 */
+async function nextPosition(db: ReturnType<typeof getDb>, status: string, groupId: string) {
   const [row] = await db
     .select({ value: sql<number>`coalesce(max(${attachments.position}), -1)` })
     .from(attachments)
-    .where(and(eq(attachments.status, status), isNull(attachments.deletedAt)));
+    .where(
+      and(
+        eq(attachments.status, status),
+        isNull(attachments.deletedAt),
+        eq(attachments.groupId, groupId),
+      ),
+    );
   return Number(row?.value ?? -1) + 1;
 }
 
@@ -173,7 +180,7 @@ fileRoutes.post("/", async (c) => {
       bodyMarkdown,
       status: "todo",
       url: null,
-      position: await nextPosition(db, "todo"),
+      position: await nextPosition(db, "todo", groupId),
       groupId,
       orgId: await groupOrgId(db, groupId),
       uploadedBy: c.get("user").id,
@@ -215,7 +222,7 @@ fileRoutes.post("/document", async (c) => {
       bodyMarkdown: parsed.data.bodyMarkdown,
       status: "todo",
       url: null,
-      position: await nextPosition(db, "todo"),
+      position: await nextPosition(db, "todo", parsed.data.groupId),
       groupId: parsed.data.groupId,
       orgId: await groupOrgId(db, parsed.data.groupId),
       uploadedBy: c.get("user").id,
@@ -253,7 +260,7 @@ fileRoutes.post("/link", async (c) => {
       bodyMarkdown: null,
       status: parsed.data.status,
       url: parsed.data.url,
-      position: await nextPosition(db, parsed.data.status),
+      position: await nextPosition(db, parsed.data.status, parsed.data.groupId),
       groupId: parsed.data.groupId,
       orgId: await groupOrgId(db, parsed.data.groupId),
       uploadedBy: c.get("user").id,

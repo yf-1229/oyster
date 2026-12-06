@@ -67,6 +67,13 @@ function setup() {
 
     INSERT INTO "task_assignees" ("task_id", "user_id")
     VALUES ('t2', 'joiner');
+
+    INSERT INTO "events"
+      ("id", "title", "starts_at", "group_id", "created_by", "created_at", "updated_at")
+    VALUES ('e2', '定例会', '2026-01-05T19:00', 'g2', 'manager', ${NOW}, ${NOW});
+
+    INSERT INTO "attendance" ("event_id", "user_id", "status", "updated_at")
+    VALUES ('e2', 'joiner', 'yes', ${NOW});
   `);
   function userFor(id: string): SessionUser | null {
     const row = db
@@ -88,7 +95,12 @@ function setup() {
   }
   const app = new Hono();
   app.route("/groups", groupRoutes);
-  const env = { DB: new TestD1(db) as unknown as D1Database, TEST_USER: userFor };
+  const env = {
+    DB: new TestD1(db) as unknown as D1Database,
+    TEST_USER: userFor,
+    // 参加要求のレート制限 (本番は GUEST_RATE_LIMIT binding)。テストでは常に通す。
+    GUEST_RATE_LIMIT: { limit: async () => ({ success: true }) },
+  };
   const call = (method: string, path: string, user: string, body?: unknown) =>
     app.request(
       path,
@@ -190,7 +202,7 @@ describe("グループ招待コード", () => {
     expect(membership(db, "g2", "owner").n).toBe(0);
   });
 
-  test("自分で抜けると所属・段階・担当が消える", async () => {
+  test("自分で抜けると所属・段階・担当・出欠が消える", async () => {
     const { db, call } = setup();
     expect((await call("POST", "/groups/join", "joiner", { inviteCode: "GROUPCODE2" })).status).toBe(201);
     const left = await call("POST", "/groups/g2/leave", "joiner");
@@ -200,6 +212,11 @@ describe("グループ招待コード", () => {
       .prepare('SELECT COUNT(*) AS "n" FROM "task_assignees" WHERE "task_id" = ? AND "user_id" = ?')
       .get("t2", "joiner") as { n: number };
     expect(assignee.n).toBe(0);
+    // 出欠が残っていると ICS フィードが脱退後もイベントを出し続けるため消す。
+    const attendance = db
+      .prepare('SELECT COUNT(*) AS "n" FROM "attendance" WHERE "event_id" = ? AND "user_id" = ?')
+      .get("e2", "joiner") as { n: number };
+    expect(attendance.n).toBe(0);
     // 未所属だと 404
     expect((await call("POST", "/groups/g2/leave", "joiner")).status).toBe(404);
   });

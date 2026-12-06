@@ -586,8 +586,11 @@ export async function updateTaskResponse(
   const nextSelectors = [...new Set(assigneeSelectors ?? selectorsOf(before))];
   const targetGroupId = parsed.data.groupId ?? before.groupId;
   if (!targetGroupId) return Response.json({ error: "group_required" }, { status: 400 });
+  const groupChanged = parsed.data.groupId !== undefined && parsed.data.groupId !== before.groupId;
   const added = nextAssigneeIds.filter((userId) => !beforeIds.has(userId));
-  if (!(await validAssignees(db, current, added, targetGroupId))) {
+  // グループを移すときは、残す担当も含めて全員が移動先の承認済みメンバーか検証する
+  // (旧グループのメンバーが残留して通知を受け続けるのを防ぐ)。
+  if (!(await validAssignees(db, current, groupChanged ? nextAssigneeIds : added, targetGroupId))) {
     return Response.json({ error: "invalid_assignee" }, { status: 400 });
   }
 
@@ -599,6 +602,8 @@ export async function updateTaskResponse(
       : {}),
     updatedAt: new Date(),
     ...(parsed.data.status ? { position: Date.now() } : {}),
+    // テナント境界 (org_id) も移動先グループの組織に揃える。
+    ...(groupChanged ? { orgId: await groupOrgId(db, targetGroupId) } : {}),
   };
 
   const [updated] = await db

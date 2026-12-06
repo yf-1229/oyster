@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { recordAudit } from "../audit";
 import { llmExtEnabled } from "../features";
@@ -77,12 +77,13 @@ apiTokenRoutes.post("/", async (c) => {
 apiTokenRoutes.delete("/:id", async (c) => {
   const db = getDb(c.env.DB);
   const id = c.req.param("id");
+  const userId = c.get("user").id;
+  // 所有権は WHERE に入れる (id だけの削除だと他ユーザーのトークンを失効させられる)。
   const [deleted] = await db
     .delete(userApiTokens)
-    .where(eq(userApiTokens.id, id))
+    .where(and(eq(userApiTokens.id, id), eq(userApiTokens.userId, userId)))
     .returning();
-  const userId = c.get("user").id;
-  if (!deleted || deleted.userId !== userId) return c.json({ error: "not_found" }, 404);
+  if (!deleted) return c.json({ error: "not_found" }, 404);
 
   await recordAudit(db, userId, "delete", "apiToken", id, { name: deleted.name }, null);
   return c.body(null, 204);

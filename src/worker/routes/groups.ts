@@ -3,6 +3,8 @@ import { Hono } from "hono";
 import { recordAudit } from "../audit";
 import { getDb, type AppDb } from "../db/client";
 import {
+  attendance,
+  events,
   groupMemberLevels,
   groupMembers,
   groups,
@@ -17,6 +19,7 @@ import { newInviteCode, newTenantOrg, normalizeInviteCode } from "../orgs";
 import { requireUser } from "../middleware";
 import { notify } from "../notify";
 import { canManageGroup } from "../permissions";
+import { joinRateLimited } from "../ratelimit";
 import { broadcast } from "../realtime";
 import type { App } from "../types";
 import { groupInput, inviteCodeInput, memberLevelInput } from "../validation";
@@ -50,9 +53,10 @@ function toGroup(row: Group) {
   };
 }
 
-/** グループからの除外時に、所属・段階・そのグループ内の担当を消す。 */
+/** グループからの除外時に、所属・段階・そのグループ内の担当と出欠を消す。 */
 async function removeGroupMembership(db: AppDb, groupId: string, userId: string) {
   const groupTaskIds = db.select({ id: tasks.id }).from(tasks).where(eq(tasks.groupId, groupId));
+  const groupEventIds = db.select({ id: events.id }).from(events).where(eq(events.groupId, groupId));
   await db.batch([
     db.delete(groupMembers).where(
       and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)),
@@ -62,6 +66,10 @@ async function removeGroupMembership(db: AppDb, groupId: string, userId: string)
     ),
     db.delete(taskAssignees).where(
       and(eq(taskAssignees.userId, userId), inArray(taskAssignees.taskId, groupTaskIds)),
+    ),
+    // 出欠を残すと ICS フィード・Google 同期が脱退後もイベントの中身を出し続けるため消す。
+    db.delete(attendance).where(
+      and(eq(attendance.userId, userId), inArray(attendance.eventId, groupEventIds)),
     ),
   ]);
 }
@@ -269,6 +277,8 @@ groupRoutes.delete("/:id", async (c) => {
  * 参加は承認待ち (pending) になり、グループの管理者が承認する。
  */
 groupRoutes.post("/join", async (c) => {
+  // コードの総当たりと参加要求の連打 (管理者への通知スパム) を抑える。
+  if (await joinRateLimited(c)) return c.json({ error: "rate_limited" }, 429);
   const parsed = inviteCodeInput.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) {
     return c.json({ error: "invalid_body", issues: parsed.error.issues }, 400);
