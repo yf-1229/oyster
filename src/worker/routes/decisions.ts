@@ -4,7 +4,7 @@ import { currentRow, recordAudit } from "../audit";
 import { getDb } from "../db/client";
 import { decisions } from "../db/schema";
 import {
-  assignedGroupIds,
+  activeGroupIds,
   canAccessGroup,
   groupOrgId,
   inOrg,
@@ -49,7 +49,7 @@ async function groupCondition(
     return eq(decisions.groupId, groupId);
   }
   if (seesAllGroups(current)) return undefined;
-  const ids = await assignedGroupIds(db, current.id);
+  const ids = await activeGroupIds(db, current.id);
   return ids.length ? inArray(decisions.groupId, ids) : eq(decisions.groupId, "__none__");
 }
 

@@ -4,7 +4,6 @@ import { getDb } from "../db/client";
 import { minutes, events } from "../db/schema";
 import {
   activeGroupIds,
-  assignedGroupIds,
   canAccessGroup,
   groupOrgId,
   inOrg,
@@ -34,7 +33,7 @@ async function minuteGroupCondition(
     return eq(minutes.groupId, groupId);
   }
   if (seesAllGroups(current)) return undefined;
-  const ids = await assignedGroupIds(db, current.id);
+  const ids = await activeGroupIds(db, current.id);
   return ids.length ? inArray(minutes.groupId, ids) : eq(minutes.groupId, "__none__");
 }
 

@@ -249,8 +249,16 @@ groupRoutes.delete("/:id", async (c) => {
   }
   const [deleted] = await db.delete(groups).where(eq(groups.id, id)).returning({ id: groups.id });
   if (!deleted) return c.json({ error: "not_found" }, 404);
-  // 内部組織は 1 グループ 1 組織なので、グループと一緒に片付ける。
-  await db.delete(organizations).where(eq(organizations.id, before.orgId));
+  // 内部組織は 1 グループ 1 組織なのでグループと一緒に片付ける。ただし旧データで
+  // 同じ組織を複数グループが共有している場合は、他のグループを孤立させないよう残す。
+  const [sibling] = await db
+    .select({ id: groups.id })
+    .from(groups)
+    .where(eq(groups.orgId, before.orgId))
+    .limit(1);
+  if (!sibling) {
+    await db.delete(organizations).where(eq(organizations.id, before.orgId));
+  }
   await recordAudit(db, c.get("user").id, "delete", "group", id, before, null);
   await broadcast(c.env, { entity: "group", id, action: "delete" });
   return c.body(null, 204);

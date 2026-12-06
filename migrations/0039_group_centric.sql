@@ -29,14 +29,39 @@ WHERE NOT EXISTS (
   WHERE l."group_id" = gm."group_id" AND l."user_id" = gm."user_id"
 );
 
--- 組織側で停止されていたメンバーはグループからも外す (締め出し = グループから除外)。
+-- 組織側で停止されていたメンバーは、その組織のグループからも外す
+-- (締め出し = グループから除外)。停止は組織ごとの状態なので、無関係な組織にある
+-- グループの所属は残す (グループの org_id と organization_members.org_id を相関させる)。
 DELETE FROM "group_member_levels"
-WHERE "user_id" IN (
-  SELECT "user_id" FROM "organization_members" WHERE "status" = 'suspended'
+WHERE EXISTS (
+  SELECT 1
+  FROM "group_members" gm
+  INNER JOIN "groups" g ON g."id" = gm."group_id"
+  INNER JOIN "organization_members" om
+    ON om."user_id" = gm."user_id" AND om."org_id" = g."org_id"
+   AND om."status" = 'suspended'
+  WHERE gm."group_id" = "group_member_levels"."group_id"
+    AND gm."user_id" = "group_member_levels"."user_id"
 );
 DELETE FROM "group_members"
-WHERE "user_id" IN (
-  SELECT "user_id" FROM "organization_members" WHERE "status" = 'suspended'
+WHERE EXISTS (
+  SELECT 1
+  FROM "groups" g
+  INNER JOIN "organization_members" om
+    ON om."user_id" = "group_members"."user_id" AND om."org_id" = g."org_id"
+   AND om."status" = 'suspended'
+  WHERE g."id" = "group_members"."group_id"
+);
+-- 外したメンバーの担当も外す (脱退時と同じ後始末)。
+DELETE FROM "task_assignees"
+WHERE EXISTS (
+  SELECT 1
+  FROM "tasks" t
+  INNER JOIN "groups" g ON g."id" = t."group_id"
+  INNER JOIN "organization_members" om
+    ON om."user_id" = "task_assignees"."user_id" AND om."org_id" = g."org_id"
+   AND om."status" = 'suspended'
+  WHERE t."id" = "task_assignees"."task_id"
 );
 
 -- organizations の作り直し (invite_code を落とす)。

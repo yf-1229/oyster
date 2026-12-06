@@ -9,7 +9,6 @@ import { suggestLabels } from "../files/labels";
 import { isExecutable, sniffType } from "../files/sniff";
 import {
   activeGroupIds,
-  assignedGroupIds,
   canAccessGroup,
   groupOrgId,
   inOrg,

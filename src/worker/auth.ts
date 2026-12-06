@@ -13,22 +13,31 @@ import { broadcast } from "./realtime";
 import { initialUserFields, joinInvitedGroup } from "./registration";
 import type { Bindings } from "./types";
 
-const INVITE_COOKIE = "oclabo_group_invite";
+// `__Host-` 接頭辞は Secure・Path=/・Domain 無しを強制するため、兄弟サブドメインが
+// `Domain=example.com` で仕込んだ cookie とは別物になり、上書きされない。
+// http の開発環境だけは接頭辞を使えないので旧名にフォールバックする。
+const INVITE_COOKIE = "__Host-oclabo_group_invite";
+const DEV_INVITE_COOKIE = "oclabo_group_invite";
 
-/** 新規登録画面が付けるグループ招待コードの cookie。壊れた値は無いものとして扱う。 */
-function inviteCodeFrom(headers: Headers | undefined): string | null {
+function cookieValue(headers: Headers | undefined, name: string): string | null {
   const raw = headers?.get("cookie");
   if (!raw) return null;
   for (const part of raw.split(";")) {
     const separator = part.indexOf("=");
-    if (separator < 0 || part.slice(0, separator).trim() !== INVITE_COOKIE) continue;
+    if (separator < 0 || part.slice(0, separator).trim() !== name) continue;
     try {
-      return normalizeInviteCode(decodeURIComponent(part.slice(separator + 1))) || null;
+      return decodeURIComponent(part.slice(separator + 1));
     } catch {
-      return null;
+      return "";
     }
   }
   return null;
+}
+
+/** 新規登録画面が付けるグループ招待コードの cookie。壊れた値は無いものとして扱う。 */
+function inviteCodeFrom(headers: Headers | undefined, secure: boolean): string | null {
+  const value = cookieValue(headers, INVITE_COOKIE) ?? (secure ? null : cookieValue(headers, DEV_INVITE_COOKIE));
+  return value ? normalizeInviteCode(value) || null : null;
 }
 
 function escapeHtml(value: string) {
@@ -202,7 +211,10 @@ function build(env: Bindings) {
           after: async (created, context) => {
             // 招待コードは新規登録画面 (/signup) だけが cookie に載せる。
             // コードが無ければグループ未所属のまま /home から始める。
-            const code = inviteCodeFrom(context?.headers);
+            const code = inviteCodeFrom(
+              context?.headers,
+              env.BETTER_AUTH_URL?.startsWith("https://") ?? false,
+            );
             if (!code) return;
 
             const db = getDb(env.DB);

@@ -6,7 +6,7 @@ import { scheduleCalendarSync } from "../calendar";
 import { getDb } from "../db/client";
 import { attendance, events } from "../db/schema";
 import {
-  assignedGroupIds,
+  activeGroupIds,
   canAccessGroup,
   groupOrgId,
   inOrg,
@@ -53,7 +53,7 @@ async function groupCondition(
     return eq(events.groupId, groupId);
   }
   if (seesAllGroups(current)) return undefined;
-  const ids = await assignedGroupIds(db, current.id);
+  const ids = await activeGroupIds(db, current.id);
   return ids.length ? inArray(events.groupId, ids) : eq(events.groupId, "__none__");
 }
 

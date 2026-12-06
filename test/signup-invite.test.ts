@@ -6,8 +6,15 @@ import { newDatabase, TestD1 } from "./d1";
 const NOW = 1_700_000_000;
 const OWNER = "owner@example.com";
 
-/** 本物の better-auth の create hook を通して、招待コード付きサインアップを再現する。 */
-async function signUp(inviteCookie?: string) {
+/**
+ * 本物の better-auth の create hook を通して、招待コード付きサインアップを再現する。
+ * 本番 (https) は `__Host-` 接頭辞の cookie だけを見る。
+ */
+async function signUp({
+  code,
+  cookieName = "oclabo_group_invite",
+  baseUrl = "http://localhost:5173",
+}: { code?: string; cookieName?: string; baseUrl?: string } = {}) {
   const raw = newDatabase();
   raw.exec(`
     INSERT INTO "user" ("id", "name", "email", "role", "status", "created_at", "updated_at")
@@ -18,7 +25,7 @@ async function signUp(inviteCookie?: string) {
   `);
   const env = {
     DB: new TestD1(raw),
-    BETTER_AUTH_URL: "http://localhost:5173",
+    BETTER_AUTH_URL: baseUrl,
     BETTER_AUTH_SECRET: "x".repeat(32),
     OWNER_EMAIL: OWNER,
   } as unknown as Bindings;
@@ -33,7 +40,7 @@ async function signUp(inviteCookie?: string) {
   const otp = JSON.parse(logs.find((line) => line.includes("verification_otp_dev"))!).code as string;
 
   const headers = new Headers();
-  if (inviteCookie) headers.set("cookie", `oclabo_group_invite=${inviteCookie}`);
+  if (code) headers.set("cookie", `${cookieName}=${code}`);
   await auth.api.signInEmailOTP({
     body: { email: "new@example.com", otp },
     headers,
@@ -59,7 +66,7 @@ describe("signup with a group invite code", () => {
   });
 
   test("有効なコードは承認待ちのグループ参加を作る", async () => {
-    const raw = await signUp("GROUPCODE1");
+    const raw = await signUp({ code: "GROUPCODE1" });
     const user = newUser(raw);
     expect(user.role).toBe("guest");
     expect(user.status).toBe("active");
@@ -79,9 +86,31 @@ describe("signup with a group invite code", () => {
   });
 
   test("無効なコードは参加を作らず、アカウントは使える", async () => {
-    const raw = await signUp("BADCODE");
+    const raw = await signUp({ code: "BADCODE" });
     const user = newUser(raw);
     expect(user.status).toBe("active");
+    expect(
+      raw.prepare('SELECT COUNT(*) AS "n" FROM "group_members" WHERE "user_id" = ?').get(user.id),
+    ).toEqual({ n: 0 });
+  });
+
+  test("本番 (https) は __Host- 接頭辞の cookie を読む", async () => {
+    const raw = await signUp({
+      code: "GROUPCODE1",
+      cookieName: "__Host-oclabo_group_invite",
+      baseUrl: "https://oyster.example.com",
+    });
+    const user = newUser(raw);
+    expect(
+      raw
+        .prepare('SELECT "group_id", "status" FROM "group_members" WHERE "user_id" = ?')
+        .get(user.id),
+    ).toEqual({ group_id: "gx", status: "pending" });
+  });
+
+  test("本番 (https) は接頭辞なしの cookie を無視する (Domain で仕込まれた値)", async () => {
+    const raw = await signUp({ code: "GROUPCODE1", baseUrl: "https://oyster.example.com" });
+    const user = newUser(raw);
     expect(
       raw.prepare('SELECT COUNT(*) AS "n" FROM "group_members" WHERE "user_id" = ?').get(user.id),
     ).toEqual({ n: 0 });

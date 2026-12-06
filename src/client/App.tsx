@@ -162,7 +162,8 @@ export function App() {
   }
 
   const currentUser = state.user;
-  if (!currentUser.emailVerified || currentUser.status === "suspended") {
+  // メール未確認・停止中・承認待ち (旧データ) はアプリを使わせず、状態画面に留める。
+  if (!currentUser.emailVerified || currentUser.status !== "active") {
     return <StatusPage user={currentUser} onLogout={logout} onRefresh={load} />;
   }
 

@@ -4,15 +4,24 @@ import { authClient } from "../auth-client";
 import { useLocale } from "../i18n";
 import { GoogleButton } from "./GoogleButton";
 
-/** グループ招待コードはアカウント作成時 (better-auth の hook) にだけ読む。 */
-const INVITE_COOKIE = "oclabo_group_invite";
+/**
+ * グループ招待コードはアカウント作成時 (better-auth の hook) にだけ読む。
+ * https では `__Host-` 接頭辞を使い、兄弟サブドメインが `Domain=` で仕込んだ cookie に
+ * すり替えられないようにする (http の開発環境では接頭辞を使えない)。
+ */
+const INVITE_COOKIE = "__Host-oclabo_group_invite";
+const DEV_INVITE_COOKIE = "oclabo_group_invite";
 
 /** 招待コードを cookie に載せる。空なら消す (前の登録の値を持ち越さない)。 */
 function rememberInvite(value: string) {
   const normalized = value.trim().toUpperCase();
-  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  const https = window.location.protocol === "https:";
+  const secure = https ? "; Secure" : "";
   const maxAge = normalized ? "Max-Age=600" : "Max-Age=0";
-  document.cookie = `${INVITE_COOKIE}=${encodeURIComponent(normalized)}; Path=/; ${maxAge}; SameSite=Lax${secure}`;
+  const name = https ? INVITE_COOKIE : DEV_INVITE_COOKIE;
+  document.cookie = `${name}=${encodeURIComponent(normalized)}; Path=/; ${maxAge}; SameSite=Lax${secure}`;
+  // 名前を切り替えたときに古い値が残らないよう、もう一方も消す。
+  document.cookie = `${https ? DEV_INVITE_COOKIE : INVITE_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
 }
 
 /**

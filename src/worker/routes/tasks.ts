@@ -16,7 +16,7 @@ import {
   user,
 } from "../db/schema";
 import {
-  assignedGroupIds,
+  activeGroupIds,
   canAccessGroup,
   groupOrgId,
   inOrg,
@@ -324,7 +324,7 @@ async function groupCondition(
     return eq(tasks.groupId, groupId);
   }
   if (seesAllGroups(current)) return undefined;
-  const ids = await assignedGroupIds(db, current.id);
+  const ids = await activeGroupIds(db, current.id);
   return ids.length ? inArray(tasks.groupId, ids) : eq(tasks.groupId, "__none__");
 }
 
