@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Button } from "@mui/material";
 import {
   detectLocale,
   parseLocale,
@@ -63,21 +62,3 @@ export function useLocale(): LocaleContextValue {
   return value;
 }
 
-/** ヘッダー用の ja/en トグル。onPersist はログイン中だけ DB 保存に使う。 */
-export function LocaleSwitch({ onPersist }: { onPersist?: (locale: Locale) => void }) {
-  const { locale, setLocale, t } = useLocale();
-  const next: Locale = locale === "ja" ? "en" : "ja";
-  return (
-    <Button
-      size="small"
-      onClick={() => {
-        setLocale(next);
-        onPersist?.(next);
-      }}
-      aria-label={t(next === "en" ? "common.switchToEnglish" : "common.switchToJapanese")}
-      sx={{ color: "text.secondary", minWidth: 0, px: 1, flexShrink: 0 }}
-    >
-      {next === "en" ? "EN" : "日本語"}
-    </Button>
-  );
-}

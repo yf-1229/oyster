@@ -32,7 +32,7 @@ import { HomeHub } from "./HomeHub";
 import { LoginPage } from "./LoginPage";
 import { SignupPage } from "./SignupPage";
 import { HomePage } from "./HomePage";
-import { LocaleSwitch, useLocale } from "./i18n";
+import { useLocale } from "./i18n";
 import { Loading, LoadingBar } from "./Loading";
 import { LegalPage } from "./LegalPage";
 import { NotificationsDrawer } from "./NotificationsDrawer";
@@ -224,11 +224,6 @@ function AppShell({
   const { mode, setMode } = useColorScheme();
   const { t } = useLocale();
 
-  // 言語の手動選択は DB のマイ設定に保存し、次回ログインでも維持する。
-  const persistLocale = useCallback((next: "ja" | "en") => {
-    void api("/me", { method: "PATCH", body: JSON.stringify({ locale: next }) }).catch(() => undefined);
-  }, []);
-
   // ⌘K / Ctrl+K で横断検索を開く。入力中でも奪わないよう preventDefault する。
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -323,7 +318,6 @@ function AppShell({
               <Sunameri />
             </Box>
             <Box sx={{ flexGrow: 1 }} />
-            <LocaleSwitch onPersist={persistLocale} />
             <Tooltip title={t("nav.search")}>
               <IconButton
                 aria-label={t("nav.searchAria")}

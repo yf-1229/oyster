@@ -40,6 +40,7 @@ import { groupRoutes } from "./routes/groups";
 import { historyRoutes } from "./routes/history";
 import { labelRoutes } from "./routes/labels";
 import { logRoutes } from "./routes/logs";
+import { memberRoutes } from "./routes/members";
 import { newsRoutes } from "./routes/news";
 import { notificationRoutes } from "./routes/notifications";
 import { permissionRoutes } from "./routes/permissions";
@@ -264,6 +265,7 @@ app.get("/api/ext/openapi.json", (c) => {
 });
 app.route("/api/ext", extRoutes);
 app.route("/api/me/api-tokens", apiTokenRoutes);
+app.route("/api/members", memberRoutes);
 app.route("/api/comments", commentRoutes);
 app.route("/api/decisions", decisionRoutes);
 app.route("/api/events", eventRoutes);

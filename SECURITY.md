@@ -293,3 +293,18 @@ owner はサービス提供者 (運営) であり、ユーザー・グループ�
   組織 (グループが消えたもの) は解決不能として非表示になる。
 - groupId が null の旧コンテンツ (attachments / tasks / comments の一部) は本番に残って
   いる場合、誰も開けなくなる。公開前に `SELECT count(*) FROM attachments WHERE group_id IS NULL AND deleted_at IS NULL` 等で確認し、必要なら `g1` へ移行する。
+
+## CSP と Cloudflare Web Analytics (2026-12-06)
+
+本番 (oyster.branchead.com) で `script-src` が inline script をブロックし、
+`static.cloudflareinsights.com/beacon.min.js` も読み込めていなかった。
+
+- 原因: Cloudflare Web Analytics の自動計測が HTML に inline の beacon スニペットを
+  注入する。`public/_headers` は旧スニペットの hash (`sha256-5NW8…`) を固定していたため、
+  beacon の更新で hash が一致しなくなり、`script-src-elem` でブロックされた。
+- 対応: hash の追従はやめ、`script-src` から hash と `https://static.cloudflareinsights.com`、
+  `connect-src` から `https://cloudflareinsights.com` を削除した (`script-src 'self'`)。
+- 運用: ダッシュボードで Web Analytics の自動計測をオフにする。オフにしない場合、この CSP
+  では beacon がブロックされる。計測を続けるなら手動設置のスニペット (外部 src) を使い、
+  `script-src` に `https://static.cloudflareinsights.com` を戻す。
+- `beacon.min.js` の `ERR_BLOCKED_BY_CLIENT` は閲覧者の広告ブロッカー由来で、アプリの不具合ではない。

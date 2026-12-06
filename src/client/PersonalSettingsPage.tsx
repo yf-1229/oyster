@@ -23,9 +23,11 @@ import {
   type DigestFrequency,
 } from "../shared/digest";
 import type { SessionUser } from "../shared/tasks";
+import type { Locale } from "../shared/i18n";
 import { api } from "./api";
 import { authClient } from "./auth-client";
 import { describeError } from "./errors";
+import { useLocale } from "./i18n";
 import { PageHeader } from "./PageHeader";
 
 type Accounts = { google: boolean; googleEnabled: boolean };
@@ -62,6 +64,8 @@ export function PersonalSettingsPage({
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const [googleDialogOpen, setGoogleDialogOpen] = useState(false);
   const [accounts, setAccounts] = useState<Accounts | null>(null);
+  // 表示言語の切り替えはここだけ。ヘッダー等には置かない。
+  const { locale, setLocale } = useLocale();
 
   const isOwner = user.role === "owner";
 
@@ -90,6 +94,7 @@ export function PersonalSettingsPage({
     digestFrequency?: DigestFrequency;
     digestHour?: number;
     digestWeekday?: number;
+    locale?: Locale;
   }) {
     setBusy(true);
     resetFeedback();
@@ -118,6 +123,12 @@ export function PersonalSettingsPage({
 
   async function saveName() {
     await patchMe({ name });
+  }
+
+  /** 言語は表示を先に切り替え、DB (マイ設定) にも保存して次回ログインでも維持する。 */
+  async function changeLocale(next: Locale) {
+    setLocale(next);
+    await patchMe({ locale: next });
   }
 
   async function sendTestDigest() {
@@ -210,6 +221,26 @@ export function PersonalSettingsPage({
               変更
             </Button>
           </Stack>
+        </Card>
+
+        <Card sx={{ p: 2 }}>
+          <Typography sx={{ fontSize: 16, fontWeight: 600, mb: 0.5 }}>言語</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            英語に対応しているのは公開ページ (概要・使い方・料金・ログイン) だけです。
+            ログイン後の画面は日本語で表示されます。
+          </Typography>
+          <TextField
+            select
+            size="small"
+            label="表示言語"
+            value={locale}
+            disabled={busy}
+            onChange={(event) => void changeLocale(event.target.value === "en" ? "en" : "ja")}
+            sx={{ minWidth: 200 }}
+          >
+            <MenuItem value="ja">日本語</MenuItem>
+            <MenuItem value="en">English</MenuItem>
+          </TextField>
         </Card>
 
         {accounts?.googleEnabled && (

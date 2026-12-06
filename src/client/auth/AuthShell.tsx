@@ -1,7 +1,6 @@
 import { Box, Paper, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 import { PRODUCT_NAME } from "../../shared/brand";
-import { LocaleSwitch } from "../i18n";
 
 /** ログイン / 新規登録で共有する枠。ブランドヘッダーとカードだけを持つ。 */
 export function AuthShell({
@@ -16,9 +15,6 @@ export function AuthShell({
   return (
     <Box sx={{ minHeight: "100dvh", display: "grid", placeItems: "center", p: 3 }}>
       <Box sx={{ width: "100%", maxWidth: 400 }}>
-        <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1 }}>
-          <LocaleSwitch />
-        </Box>
         <Box sx={{ textAlign: "center", mb: 4 }}>
           <Typography variant="h3" sx={{ fontSize: 30, color: "primary.main" }}>
             {PRODUCT_NAME}

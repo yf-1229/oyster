@@ -1,6 +1,6 @@
 import { Box, Button, Container, Stack, Typography } from "@mui/material";
 import { PRODUCT_NAME } from "../shared/brand";
-import { LocaleSwitch, useLocale } from "./i18n";
+import { useLocale } from "./i18n";
 import { navigate } from "./router";
 
 /** ログアウト状態で表示する上部ナビ。浮いたピルバー。 */
@@ -89,7 +89,6 @@ export function PublicNav({ current }: { current: "overview" | "preview" | "docs
           >
             {t("nav.pricing")}
           </Button>
-          <LocaleSwitch />
           <Button size="small" onClick={() => navigate("/login")} sx={{ color: "text.secondary" }}>
             {t("nav.login")}
           </Button>
