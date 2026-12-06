@@ -1,64 +1,85 @@
 # 認証分割・グループ中心への再編 計画
 
-認証画面の分割、組織招待コードの廃止 (グループ招待コードへの一本化)、Admin のグループ内限定化、
-メンバー管理のグループ単位化、グループ全員公開の廃止、お知らせのオーナー専用化、
-/home タブの縮小について、現状・設計・工程をまとめる実装計画書。
-実装完了後に security-audit スキルによるコードベース監査を実行する。
+認証画面の分割、組織招待コードの廃止 (グループ招待コードへの一本化)、
+「組織 = グループ」へのモデル転換、Admin のグループ内限定化、
+グループ全員公開の廃止、お知らせのオーナー専用化、/home タブの縮小について、
+現状・設計・工程をまとめる実装計画書。実装完了後に security-audit スキルによる
+コードベース監査を実行する。
 
 決定事項 (2026-11 時点、ユーザー確認済み):
 
 1. ログインと新規登録は別ページに分割する
 2. 組織招待コードは廃止し、ユーザーの参加は**グループの招待コード**で行う
-3. **Admin はグループ内だけで Admin**。組織横断の Admin 役職は廃止し、
-   グループの管理者 (manage レベル) がそのグループの中だけ管理する
-4. **コードなしで新規登録しても普通に /home に入れる** (自分の組織が自動ででき、グループ作成も可能)。
-   コードありの参加は pending となり、グループの管理者が承認する
-5. メンバーは組織横断でまとめず、グループごとに表示・管理する
-6. グループの「全員に公開」(is_public) は廃止する
-7. お知らせは owner ロールのみが操作できる (他は閲覧のみ)
-8. /home のタブは ホーム / グループ / 設定 / 連携 のみにする
+3. **登録した人は誰でも「ただの 1 ユーザー」として /home に入れる**。
+   個人組織の自動作成はしない。グループの作成も自由にできる
+4. **組織 = グループ**。UI と概念から「組織」を消し、グループがそのまま
+   ワークスペース (テナント) になる。Admin はグループ内だけで Admin
+5. グループコードでの参加は pending となり、グループの管理者が承認する
+6. メンバーはグループごとに表示・管理する (組織横断の一覧は持たない)
+7. グループの「全員に公開」(is_public) は廃止する
+8. お知らせは owner ロールのみが操作でき、全ユーザーに配信する (他は閲覧のみ)
+9. /home のタブは ホーム / グループ / 設定 / 連携 のみにする
 
 ## 前提: 現状と問題点
 
 | 項目 | 現状 | 問題点 |
 |---|---|---|
 | 認証 | `client/AuthPage.tsx` がログイン・サインアップ兼用。email OTP は初回メールでその場でアカウントを作る。Google ボタンと組織招待コード欄が同居 | ログインと登録の区別がつかない。招待コード欄が何のためか不明瞭 |
-| 組織招待コード | `organizations.invite_code`。使われどころは (1) AuthPage の `?invite=` / 手入力 → サインアップ自動参加 (`worker/registration.ts`)、(2) OnboardingPage の `POST /orgs/join`、(3) OrgSwitcher の `/orgs/join`、(4) MemberSection での表示・再発行 | どこに通じるか分かりにくい (ユーザー指摘どおり)。グループ招待コード (0038) と二重化 |
-| Admin の権限 | `organization_roles.is_admin = 1` の役職が**組織横断**で全グループ閲覧 (`seesAllGroups`)・管理 (`canManageGroup`)・承認 (`member.approve`)・役職管理を持つ | 「Admin はグループ内だけ」にしたいのに、組織に入った瞬間に全グループへ権限が及ぶ |
-| 新規登録の入口 | コードなしは guest/pending → オンボーディングで「組織を作る」か「コードで参加」を強制。アプリ API は active まで 403 | コードを持っていない人 (自分のワークスペースを作りたい人) がすぐ始められない |
-| メンバー管理 | `/home` のメンバータブ (`MemberSection`) に組織横断の一覧 + 承認・停止・役職割当。グループのメンバーは GroupView 設定タブ | 組織単位でまとめた一覧とグループ単位の管理が併存 |
-| グループ公開 | `groups.is_public`。公開グループは未所属でも閲覧可。ただし `groupLevel` の未所属既定が `manage` で、実質編集権限が出る | 「閲覧のみ公開」の意図と挙動が不一致。構造ごとなくす |
-| お知らせ | `news.create` / `news.edit` / `news.delete` はカスタム役職にも付与できる権限 | 全員向け配信なのに権限が分散している |
-| /home タブ | ホーム / グループ / メンバー (Admin) / マイ設定 / 連携 / 組織設定 (Admin) | タブが多く、メンバーが組織単位で見えてしまう |
+| 組織招待コード | `organizations.invite_code`。使われどころは (1) AuthPage の `?invite=` → サインアップ自動参加 (`worker/registration.ts`)、(2) OnboardingPage の `POST /orgs/join`、(3) OrgSwitcher の `/orgs/join`、(4) MemberSection での表示・再発行 | どこに通じるか分かりにくい (ユーザー指摘どおり)。グループ招待コード (0038) と二重化 |
+| 組織 | UI に「組織」が露出 (OrgSwitcher、組織設定タブ、オンポーディング)。アプリ API は `organization_members.status=active` まで 403。新規ユーザーは組織を作るかコード参加を強制される | 使い手にとっての単位はグループなのに、その上に組織という階層がもう一段ある。コードなしでは始められない |
+| Admin の権限 | `organization_roles.is_admin=1` の役職が**組織横断**で全グループ閲覧 (`seesAllGroups`)・管理 (`canManageGroup`)・承認を持つ | 「Admin はグループ内だけ」にしたいのに、組織に入った瞬間に全グループへ権限が及ぶ |
+| 役職 | `organization_roles` の Admin / カスタム役職が operation 権限を持つ | 組織 = グループの世界では「組織の役職」が宙に浮く |
+| メンバー管理 | `/home` のメンバータブ (`MemberSection`) に組織横断の一覧 + 承認・停止・役職割当 | 組織単位でまとめた一覧を持たせたくない |
+| グループ公開 | `groups.is_public`。未所属でも閲覧可だが、`groupLevel` の未所属既定が `manage` で実質編集権限が出る | 「閲覧のみ公開」の意図と挙動が不一致。構造ごとなくす |
+| お知らせ | `news.*` はカスタム役職にも付与できる権限 | 全員向け配信なのに権限が分散している |
+| /home タブ | ホーム / グループ / メンバー (Admin) / マイ設定 / 連携 / 組織設定 (Admin) | タブが多く、組織単位の画面が目立つ |
 
-## 1. 権限モデル: Admin のグループ内限定化
+## 1. モデル: 組織 = グループ
 
-### 新しい権限の 3 層
+### 概念図 (転換後)
+
+```
+user (グローバルなアカウント。登録したら誰でもただの 1 ユーザー)
+  └ group_members (status: pending | active, level: view | edit | manage)
+       └ group  … これ自体がワークスペース (テナント)。招待コードを持つ
+```
+
+- **ユーザーに「所属組織」は無い**。`/home` は自分が参加しているグループ (= 承認済みの
+  `group_members`) を並べる。参加前は空の状態から始め、グループを作るかコードで参加する。
+- **`organizations` は内部のテナント境界としてだけ残す** (行単位の `org_id` フィルタ、
+  テナント分離の実装都合)。UI・API には一切出さない。新規グループには
+  **1 グループ 1 組織**で内部 org を自動作成し、`groups.org_id` に紐付ける。
+- 既存の「1 組織に複数グループ」のデータはそのまま内部に残る (ユーザーからは見えないため影響なし)。
+- `organization_members` (参加状態) と `organization_roles` (役職) は**新規には使わない**。
+  アカウントの有効性ゲート (`requireUser` の 403) は `organization_members.status` を見るのをやめ、
+  メール確認済みであることだけを要件にする。参加の承認は `group_members.status` に移る。
+
+### 権限の 3 層
 
 | 層 | 主体 | できること |
 |---|---|---|
-| **owner ロール** (`OWNER_EMAIL` のアカウント) | 従来どおり全組織 | 組織設定・役職管理・お知らせ・全グループ閲覧・監査・ファネル。唯一の「組織をまたぐ」主体 |
-| **グループ管理者** (`group_member_levels.level = 'manage'` のメンバー) | そのグループの中だけ | グループ設定 (名前・説明・招待コード再発行)、メンバー追加・除外・段階設定、**参加の承認・却下** |
-| **一般メンバー** (カスタム役職 × 段階) | 役職が許す操作 | `can()` の既定どおり、役職の operation 権限 × グループ内段階 (view/edit/manage) で task 等の操作 |
+| **owner ロール** (`OWNER_EMAIL` のアカウント) | プラットフォーム全体 | 全グループ閲覧・管理、お知らせ、監査・ロールバック、ファネル。既存の owner 特例をそのまま拡張 |
+| **グループ管理者** (`group_member_levels.level = 'manage'`) | そのグループの中だけ | グループ設定 (名前・説明・招待コード再発行)、メンバー追加・除外・段階設定、**参加の承認・却下**、グループ削除 |
+| **一般メンバー** (edit / view) | 役割に応じた操作 | `edit` = タスク・コメント・ファイル等の標準操作。`view` = 閲覧のみ |
 
-つまり「Admin という組織役職」を廃止し、既存の**グループ内段階 (manage)** をグループ管理者として使う。
-operation 権限 (task.create など) を持たせる**カスタム役職はそのまま残す**。
+- **役職体系 (`organization_roles`) は廃止**する。実効権限は「段階 × 固定マップ」だけ:
+  `manage` = 全操作、`edit` = 標準操作 (現「一般」の既定権限)、`view` = 閲覧のみ。
+  段階はグループの管理者がメンバーごとに変えられる (既存の `group_member_levels` をそのまま使用)。
+- `groupLevel` の未設定既定は `manage` → **`edit`** に変更 (schema の default と揃える)。
+  グループ作成者にだけ manage を明示付与する。
 
-### 置き換え一覧 (worker)
+### worker の置き換え一覧
 
-| 現在 | 新 | 影響ファイル |
-|---|---|---|
-| `organization_roles.is_admin = 1` の Admin 役職 | 廃止。データ移行で既存 Admin は「一般」役職へ (グループ管理は manage レベルで付与し直す) | schema / migration 0039 |
-| `seesAllGroups(user)` (owner or Admin が全グループ閲覧) | owner のみ。Admin は自分の所属グループのみ | `worker/groups.ts`、`visibleGroups`、search / agenda 等 |
-| `canManageGroup(db, user, groupId)` (isAdmin or owner) | 「そのグループの manage レベル or owner」 | `worker/permissions.ts`、`requireOrgAdmin` の全使用箇所 (groups / orgs / files / tasks など) |
-| `requireOrgAdmin` (グループ作成・編集・削除・メンバー管理) | グループ作成 = **active な組織メンバーなら誰でも**。編集・削除・メンバー管理・コード再発行 = グループの manage or owner | `worker/routes/groups.ts` |
-| `member.approve` (Admin 固定キー、組織単位) | グループ単位の承認に置換: 対象グループの manage メンバー or owner が `POST /api/orgs/:orgId/members/:userId/approve` 相当を呼ぶ | 新規 `POST /api/groups/:id/members/:userId/approve` |
-| `group.permission` (Admin 固定キー) | 廃止。段階設定はグループの manage メンバーが実施 (権限キーではなく level 判定) | `shared/permissions.ts`、PermissionsSettings |
-| `groupLevel` の未設定既定 `manage` | 既定を `edit` に変更 (schema の default と揃える)。グループ作成者にだけ manage を明示付与 | `worker/permissions.ts` |
-
-owner の「全グループ閲覧」はテナント境界 (組織の所有者向け) として残す。
-Admin 固定キー (`member.approve` / `member.suspend` / `role.manage` / `org.manage`) は owner 専用キーに格上げし、
-カスタム役職には入れられないのは従来どおり。
+| 現在 | 新 |
+|---|---|
+| `requireUser` が `organization_members.status=active` を要求 (403) | メール確認済き + `user.status=active` だけ。未所属でも /home の API が使える |
+| `seesAllGroups` (owner or Admin が全グループ) | owner のみ。他は自分の所属グループのみ |
+| `canManageGroup` (isAdmin or owner) | 「そのグループの manage or owner」 |
+| `requireOrgAdmin` (グループ作成・編集・削除・メンバー管理) | 作成 = ログイン済みなら誰でも。編集・削除・メンバー管理・コード再発行 = グループの manage or owner |
+| `can()` の `rolePermissions` (役職) | 段階の固定マップへ置換。`shared/permissions.ts` から役職依存を削除 |
+| `member.approve` (組織単位の承認) | 新規 `POST /api/groups/:id/members/:userId/approve` (グループ単位) |
+| `group.permission` (Admin 固定キー) | 廃止。段階設定はグループの manage が実施 |
+| セッションの `active_org_id`・`POST /orgs/:id/activate`・OrgSwitcher | 廃止。API はすべて group_id ベースで解決 |
 
 ## 2. 認証の分割 (`/login` と `/signup`)
 
@@ -77,60 +98,56 @@ better-auth の email OTP は sign-in type でログイン・登録を兼ねる�
 (`/login` からは cookie を触らない)。
 
 - cookie 名は `oclabo_invite` から `oclabo_group_invite` に変え、**中身はグループの招待コード**を受け持つ。
-- `worker/auth.ts` の databaseHooks と `worker/registration.ts` は、コードの解決先を組織からグループに変える (§3)。
-- better-auth の `disableSignUp` (email-otp プラグイン) で「ログイン画面では新規アカウントを作らない」を厳密化できるが、
+- `worker/auth.ts` の databaseHooks と `worker/registration.ts` は §3 のグループ参加に置換。
+- better-auth の `disableSignUp` で「ログイン画面では新規アカウントを作らない」を厳密化できるが、
   メール列挙のトレードオフがある。**保留事項**とし、v1 は案内文案で分割する。
 
-## 3. 新規登録と組織参加の一本化
+## 3. 新規登録とグループ参加
 
 ### 動線 (統一後)
 
 ```
 [サインアップ /signup]
-  ├ コードなし → アカウント active + **自分の組織を自動作成** → そのまま /home
-  │               (グループ作成も可能。組織名は「◯◯の組織」で作り、設定で変更できる)
-  └ グループコードあり → アカウント作成 + そのグループの組織へ pending 参加 + グループ所属
-                          → 承認待ち画面 (pending が解けるまでアプリは 403)
+  ├ コードなし → アカウント active → そのまま /home (まだグループなし)
+  │               「グループを作る」か「招待コードで参加」で始める
+  └ グループコードあり → アカウント active + そのグループへ pending 所属
+                          → /home は「承認待ち」の表示 (グループ管理者の承認で active)
 
-[既存メンバー]  /home グループ一覧「招待コードで参加」(実装済み) → 即参加 (active のため)
+[既存メンバー]  /home グループ一覧「招待コードで参加」(実装済み) → 即 active 所属
 [グループ管理者] グループ設定 > メンバー: 「承認待ち」を承認 / 却下
 ```
 
-- **コードなし登録で /home に入れる**: サインアップフックで `organizations` を自動作成し
-  (招待コードと同じ `newInviteCode` を内部値として発行)、`organization_members` を active・一般役職で作る。
-  `user.status` も active。**OnboardingPage は廃止** (組織作成・コード参加とも自動化・別導線になったため)。
+- **コードなし登録**: 組織もグループも作らない。`user.status=active` にして /home へ。
+  「ようこそ」状態 (グループ 0 件) で GroupSection の「グループを作成」「招待コードで参加」を案内する。
 - **コードあり登録**: `joinInvitedGroup` (registration.ts の `joinInvitedOrg` 置換) で
-  pending 組織参加 + `group_members` 登録を作る。pending ユーザーは既存の承認待ち画面 (StatusPage 相当) を見る。
-- **`POST /api/groups/join` を拡張** (`worker/routes/groups.ts`):
-  - ミドルウェアを `requireUser` → `requireAccount` に緩め、境界はルート内で判定する
-    (別組織のグループコードで参加要求 = その組織への pending 参加)。
-  - コードからグループを引く (`groups.invite_code`)。
-  - ユーザーがその組織に active なら → 従来どおり即 `group_members` 追加。
-  - 未参加 / pending なら → `organization_members` を **pending** で作り、`group_members` も先に入れる。
-  - 既に pending なら 409。
-- **承認**: 新規 `POST /api/groups/:id/members/:userId/approve` (そのグループの manage or owner)。
-  承認で組織 active + 一般役職。却下で `organization_members` と `group_members` を削除。
+  `group_members` を **pending** で作る。pending のグループは /home に「承認待ち」として見える
+  (中身は読めない)。承認で active、却下で行削除。
+- **`POST /api/groups/join` を拡張**:
+  - 既存は「active な組織メンバーなら即所属」。これを「コードが正しければ
+    ログイン済みなら誰でも即 pending 所属」に単純化する (組織境界の判定は不要になる)。
+  - 既に pending なら 409。active 所属済みなら 200 (冪等) か 409 は実装時に揃える。
+- **承認・却下**: 新規 `POST /api/groups/:id/members/:userId/approve|reject`。
+  グループの manage or owner が呼べる。却下は `group_members` と `group_member_levels` を削除。
 - **通知**: pending 参加が発生したらグループの manage メンバー + owner に `notify` + Web Push (既存仕組みを流用)。
+- **OnboardingPage は廃止** (組織作成・コード参加とも別導線になったため)。
 
 ### 組織招待コードの削除
 
-- 削除する: `POST /api/orgs/join`、`POST /api/orgs/:id/invite-code/rotate`、`GET /api/orgs/me` の `inviteCode`、
-  `organizations.invite_code` 列 (migration で DROP COLUMN)、`findOrgByInviteCode`・orgs 側の `uniqueInviteCode`。
-  OrgSwitcher / OnboardingPage の「コードで組織に参加」導線も削除。
+- 削除する: `POST /api/orgs/join`、`POST /api/orgs/:id/invite-code/rotate`、`GET /api/orgs/me`、
+  `organizations.invite_code` 列 (migration で DROP COLUMN)、`findOrgByInviteCode`。
+  OrgSwitcher / OnboardingPage / MemberSection の該当 UI も削除。
 - 既存の `?invite=` リンクは無効になる。運用中なら周知が必要。
 
 ## 4. メンバーのグループ単位化
 
 - `/home` の**メンバータブと `client/sections/MemberSection.tsx` を削除**する。
-- **`GET /api/groups/:id` の members に `status` を含め、pending を「承認待ち」として返す**
-  (現在は `organization_members.status = 'active'` だけを join しているのを緩める)。
-- GroupView 設定 > メンバーに「承認待ち」セクション (承認 / 却下) と、メンバー行ごとの段階 (view/edit/manage)
-  セレクタを置く。段階設定はグループの manage メンバーができる (`group.permission` キーの廃止)。
-- 手動のメンバー追加 (組織の active メンバーから選ぶ) はグループの manage メンバー向けに残す
-  (`/api/members` は候補取得にそのまま使う)。
-- **役職 (organization_roles) の割当は owner のみ**。設定タブの組織設定 (§8) で役職の定義を管理し、
-  割当は owner がグループのメンバーパネルから行う。
-- 組織単位の `member.suspend` API は残すが、v1 では UI を作らない (グループからの除外で足りる)。**保留事項**。
+- **`GET /api/groups/:id` の members に `status` (pending/active) を含める**。
+  pending はグループの設定 > メンバーに「承認待ち」セクションで表示 (承認 / 却下)。
+- メンバー行ごとに段階 (view/edit/manage) セレクタを置く。段階設定はグループの manage メンバーができる。
+- 手動のメンバー追加は廃止し、**招待コードの共有だけで参加させる**
+  (組織横断の候補一覧 `/api/members` が不要になる)。管理者がコードを再発行して締め出す運用に寄せる。
+- 組織単位の `member.suspend` は廃止。ユーザーを締め出す = グループから除外。
+  アカウント自体の無効化は owner の既存フロー (セッション・アカウント削除) に任せる。
 
 ## 5. グループ全員公開 (is_public) の廃止
 
@@ -145,73 +162,91 @@ better-auth の email OTP は sign-in type でログイン・登録を兼ねる�
 ## 6. お知らせのオーナー専用化
 
 - `worker/routes/news.ts` の `can(db, me, null, "news.*")` 判定を `me.role === "owner"` に置換
-  (作成・編集・削除とも)。閲覧 (`GET /news`) は組織メンバー全員のまま。
+  (作成・編集・削除とも)。
+- **配信先は「アクティブ組織のメンバー」から「全ユーザー」に変える**
+  (組織がゲートでなくなったため。`notifications` は全ユーザーに挿入)。
 - `news.create` / `news.edit` / `news.delete` を権限体系から外す:
   `PERMISSION_KEYS`・`PERMISSION_LABELS`・`PERMISSION_GROUPS`・`DEFAULT_ROLE_PERMISSIONS`、
   `GLOBAL_PERMISSION_KEYS` から削除。既存の `organization_roles.permissions` JSON に残っていても
   読み出し側が `PERMISSION_KEYS` で濾過するため無視される。
 - UI (`NewsSection`): 編集ボタンは `user.role === "owner"` のときだけ表示。
-- オーナーが全員に送るのは現在どおり「アクティブ組織のメンバー全員」 (notifications + Web Push)。
 
 ## 7. /home のタブ再構成
 
 ```
 ホーム (ダッシュボード + お知らせ)
 グループ (一覧 + 招待コードで参加 + 作成 ※誰でも)
-設定   (セグメント: 個人設定 / 組織設定 [owner: 役職・管理] / ファネル [owner])
+設定   (セグメント: 個人設定 / 管理 [owner: ファネル・監査系])
 連携   (IntegrationsPage)
 ```
 
 - `HomeHub.tsx` の TABS を `home` / `groups` / `settings` / `integrations` の 4 つに縮小。
-- `members` タブは削除 (§4)。`personal` と `settings` (組織設定) は「設定」タブ内のセグメント切替に統合
-  (`Segmented` を使用。owner 以外には個人設定のみ表示)。
+- `members` タブ・`personal` と `settings` (組織設定) の分離をやめ、「設定」タブ内のセグメントに統合
+  (`Segmented` を使用)。組織設定・役職管理の UI は §1 の廃止に合わせて削除する。
 - `AdminPage` (サインアップファネル) はルート `admin` から設定タブ内の owner 専用セグメントに移す。
 - メンバー表示が必要な場所はすべてグループ詳細 (GroupView 設定 > メンバー) に集約する。
-- 組織切替 (`OrgSwitcher`) はそのまま残す (複数組織の pending / active はここで見える)。
+- ヘッダーの `OrgSwitcher` は削除 (§1)。グループ切替は /home のグループ一覧が担う。
 
-## 8. 実装工程
+## 8. バックグラウンド処理の組織依存の解消
+
+組織 = グループ化で、組織参加を前提にした仕組みは「ユーザーの所属グループ」基準に変える。
+
+| 仕組み | 現状 | 新 |
+|---|---|---|
+| メールダイジェスト (`worker/digest.ts` + Cron) | `resolveMembership` で代表 1 組織 | ユーザーの active 所属グループ全部 |
+| カレンダー同期 (ICS / `calendar-feed` トークン) | 組織単位のフィード | ユーザーの所属グループ全部 |
+| 出欠・通知の対象解決 (`visibleMemberIds`) | owner/Admin は全員、他は共通グループ | owner は全員、他は共通グループ (変更なし。Admin が一般扱いになるだけ) |
+| funnel イベント | 組織参加を「承認」段階に数える | グループ参加承認に読み替え |
+| 外部操作 API / MCP (`mcp.ts` / `ext.ts`) | `resolveMembership` で組織境界 | group_id ベース (既存どおり) に寄せる |
+
+## 9. 実装工程
 
 各工程で `npm run typecheck && npm test && npm run build` を通して commit する
 (標準の境界に従い、本番 D1 への migration と deploy は人の承認後)。
 
 | # | 工程 | 主な対象 | 確認 |
 |---|---|---|---|
-| 1 | 認証分割 + 登録フローの自動化 | `AuthPage` 分解、`/login` `/signup`、registration.ts (個人組織の自動作成 / `joinInvitedGroup`)、OnboardingPage 削除、StatusPage の承認待ち表示 | コードなし登録で即 /home・グループ作成可。コードありで pending |
-| 2 | 権限モデルの転換 (Admin のグループ内限定化) | migration 0039 (Admin 役職 → 一般への移行、`groupLevel` 既定 edit 化)、`permissions.ts` / `groups.ts` の `canManageGroup`・`seesAllGroups` 置換、`requireOrgAdmin` 全撤去、`group.permission` 廃止、グループ作成の権限緩和 | Admin でも未所属グループは 403、manage メンバーだけグループ管理可、誰でもグループ作成可 |
-| 3 | グループ単位の参加承認 | `/groups/join` 拡張 (pending 参加)、`GET /groups/:id` に status、承認 / 却下 API、GroupView の承認待ち UI、参加通知 | 承認後に active + 所属、却下で行が消える、manage メンバー以外は承認不可 |
-| 4 | 組織招待コードの削除 | `/orgs/join`・rotate・`invite_code` 列 DROP、`orgs.ts` 掃除 | orgs.test.ts の参加系をグループコード版に更新 |
-| 5 | is_public 廃止 | migration (DROP COLUMN)、worker / client / docs 一掃 | 未所属は 403 になることを確認 |
-| 6 | お知らせ owner 専用 | `news.ts`、permissions から news.* 削除、NewsSection ボタン | manage メンバー・カスタム役職が news 操作で 403、owner は可 |
-| 7 | /home タブ縮小 + MemberSection 削除 | `HomeHub.tsx`、MemberSection 削除、設定タブ統合、AdminPage 移設 | owner 以外に組織横断メンバー一覧が見えない、`?tab=members` は home 扱いに |
-| 8 | ドキュメント整合 | `plan.md`・`README.md`・`AGENTS.md`・`src/shared/docs.ts` + i18n・`SECURITY.md` | docs の記載と実装が一致 |
-| 9 | **security-audit の実行** | security-audit スキルでコードベース監査。主対象: 認証分割・参加フロー (pending / 承認)・権限モデル転換・招待コード列挙耐性。Workers / D1 固有のリスクも含む | 指摘があれば修正して再実行 |
+| 1 | データモデル転換 | migration 0039: `group_members.status` 追加、`organizations.invite_code` DROP、(必要なら) `group_member_levels` の欠損行埋め、役職 → 段階への移行 SQL (Admin=manage / 一般=edit) | 既存ユーザーの実効権限が維持されること |
+| 2 | 権限の段階化 | `permissions.ts` / `groups.ts`: `canManageGroup` → manage レベル、`seesAllGroups` → owner のみ、`requireUser` ゲート緩和、`shared/permissions.ts` から役職依存を削除、`requireOrgAdmin` 全撤去 | 未所属ユーザーが /home の API を使える、Admin でも未所属グループは 403 |
+| 3 | 認証分割 | `AuthPage` 分解、`/login` `/signup`、registration.ts (`joinInvitedGroup`・コードなし即 active)、OnboardingPage 削除 | コードなしで即 /home・グループ作成可。コードありで pending |
+| 4 | グループ参加・承認 | `/groups/join` の pending 化、approve / reject API、`GET /groups/:id` に status、GroupView の承認待ち UI、参加通知、グループ作成時の内部 org 自動作成 | 承認で active、却下で行が消える、manage 以外は承認不可 |
+| 5 | 組織 UI・API の削除 | orgs ルートの公開部分 (`/orgs/join`・rotate・activate・me)、OrgSwitcher、MemberSection、`active_org_id` | 組織を示す文言・画面がアプリから消える |
+| 6 | is_public 廃止 | migration (DROP COLUMN)、worker / client / docs 一掃 | 未所属は 403 になることを確認 |
+| 7 | お知らせ owner 専用 | `news.ts`、permissions から news.* 削除、全ユーザー配信、NewsSection ボタン | owner 以外は news 操作で 403 |
+| 8 | /home タブ縮小 | `HomeHub.tsx`、設定タブ統合、AdminPage 移設 | `?tab=members` 等の旧 URL は home 扱いに |
+| 9 | バックグラウンド解消 | digest / ICS / funnel を所属グループ基準へ | ダイジェスト・フィードが全所属グループを拾う |
+| 10 | ドキュメント整合 | `plan.md`・`README.md`・`AGENTS.md`・`src/shared/docs.ts` + i18n・`SECURITY.md` | docs の記載と実装が一致 |
+| 11 | **security-audit の実行** | security-audit スキルでコードベース監査。主対象: 認証分割・参加と承認フロー・権限の段階化・招待コード列挙耐性・組織境界の撤去で漏れたスコープ (`orgScope` の取り残し)。Workers / D1 固有のリスクも含む | 指摘があれば修正して再実行 |
 
-工程 2 が最大の変更点のため、先に `/groups` ルートの権限だけを切り替えて型・テストを直し、
-次に search / agenda / files など `seesAllGroups` を使う他ルートを追って直す (2a / 2b に分けてもよい)。
+工程 1〜2 (権限モデル) が最大の変更点。`/groups` ルートで先に切り替えて型・テストを直し、
+search / agenda / files など `seesAllGroups` を使う他ルートを追って直す (2a / 2b 分割も可)。
 
-## 9. 互換性・リスク
+## 10. 互換性・リスク
 
-- **Admin データ移行**: 既存の Admin 役職メンバーは「一般」役職になる。グループ管理は
-  移行 SQL で「自分が manage レベルだったグループ」に限定されるため、
-  必要なら移行前に Admin の所属グループへ manage を付与しておく。
-- **level 既定の変更** (`manage` → `edit`): `group_member_levels` に行がないメンバーの実効権限が下がる。
-  対象は既存データの実査が必要 (移行 SQL で既定メンバーに行を足してもよい)。
+- **役職 → 段階への移行**: 既存の Admin 役職メンバーは所属グループで manage、
+  一般役職は edit になるよう `group_member_levels` に移行 SQL で行を足す。
+  カスタム役職のきめ細かい権限 (操作ごとの許可) は失われる — 段階 3 種に集約されるため。
+- **`groupLevel` 既定の変更** (`manage` → `edit`): 行がないメンバーの実効権限が下がる。
+  移行 SQL で既存メンバーに行を足して現状維持する。
+- **組織ゲートの撤去**: `requireUser` を緩めた結果、未所属ユーザーが自分の所有データ
+  (通知・個人設定) に触れるようになる。グループ配下のデータは `canAccessGroup` が
+  引き続き守る。security-audit で `orgScope` の取り残しを重点確認する。
 - **招待コードの切替**: 組織コードの共有リンク・表示は一斉に無効化。グループコードの再共有が必要。
-- **孤立 pending**: 旧コードで pending のまま残った `organization_members` 行はグループ所属がないため
-  承認待ちに出ない。移行 SQL で洗い出して Admin (owner) に通知する。
+- **孤立 pending**: 旧コードで pending のまま残った `organization_members` 行はグループ所属が
+  ないため承認待ちに出ない。移行 SQL で洗い出して owner に通知する。
 - **is_public 廃止**: 公開していたグループは未所属メンバーから見えなくなる。周知 or 一括所属付与を検討。
-- **権限の縮小** (news.*・group.permission): 付与済みの権限が実質無効になる。
-  API は壊さないが、UI から該当スイッチを消す。
+- **digest / ICS**: 組織単位からユーザー単位 (全所属グループ) への切替で、
+  複数グループに所属するユーザーのメール量が増える可能性。結合は既存の重複除去で吸収。
 - **列の DROP**: SQLite 3.35+ の DROP COLUMN を使う (ローカル D1 は `.wrangler` 削除 + `db:migrate` で再作成)。
 
-## 10. 保留事項 (実装開始前に決める)
+## 11. 保留事項 (実装開始前に決める)
 
 1. better-auth の `disableSignUp` 有効化の要否 — ログイン画面からの新規作成を厳密に止めるか、
    文案で案内するだけで止めるか (メール列挙のトレードオフ)。
-2. 個人組織の自動命名 (「◯◯の組織」) と後からの変更 — 設定タブの組織設定は owner 専用になるため、
-   自分の組織の名前は個人設定側で変えられるようにするか。
-3. 組織単位の `member.suspend` の UI — v1 は API のみ。必要になったら設定タブに戻す。
-4. pending 参加の上限 — グループコードは承認なしでは組織に入れないが、
-   1 グループあたりの承認待ち件数やコード再発行のレート制限を入れるか。
-5. グループ作成の濫用対策 — active メンバーなら誰でも作れるため、作成数の上限や
-  オーナーへの通知 (新規グループができた) を入れるか。
+2. グループコード参加の pending をスキップするオプション (グループ設定で「コード参加は
+   即 active」にできるか)。承認の手間と入りやすさのトレードオフ。
+3. pending の所属がグループ一覧に「承認待ち」として見える範囲 — 本人だけか、
+   グループの管理者にも一覧段階で見せるか。
+4. 既存の「1 組織に複数グループ」のデータを 1 グループ 1 組織に分割するか、
+   内部にそのまま残すか (v1 は残す想定。テナント分離は group_id で保たれる)。
+5. グループ作成の濫用対策 — 作成数の上限や owner への通知 (新規グループができた) を入れるか。
