@@ -26,6 +26,10 @@ Cloudflare Workers + React (Vite) + D1 の単一アプリ。仕様は `plan.md`�
 - `RESEND_API_KEY` は OTP 送信用。未設定時はコードが dev サーバーのログに出る (`verification_otp_dev`)。
 - 新規登録は `guest`/`active`。個人組織は作らず、グループ 0 件の /home から「グループを作成」か「招待コードで参加」で始める。コード参加は `group_members.status=pending` になり、グループの manage が承認すると `active`。
 - `OWNER_EMAIL` のアカウントだけ作成時に `owner`/`active`。未設定だとオーナーが作れない。
+- UI の質感は Liquid Glass (`src/client/liquid-glass/` に上流の verbatim コピー)。ファイルは編集せず、
+  props と `className` で調整する。Tailwind v4 は `src/client/glass.css` で読み、preflight は必ず
+  base レイヤーに入れる (MUI の emotion はレイヤー外なので MUI を壊さない)。壁紙 `.oc-wallpaper` は必須。
+  詳細は `docs/implementation.md`「UI — Liquid Glass」。
 - `.dev.vars` は gitignore。`BETTER_AUTH_URL` は `.dev.vars` が `wrangler.jsonc` の `vars` を上書きする。
 - 権限は `src/shared/permissions.ts` が正。mutation を追加したら `can()` を呼ぶ。`group_id` はアプリ層で必須。`user.role` は owner/guest の 2 値で、実効権限は全員 (owner を含む) グループの段階 (`group_member_levels` の view / edit / manage、未設定は edit) だけ。owner は運営者で、グループの閲覧・管理は所属と段階次第 (未所属のグループは一切見えない)。メンバー管理・承認・招待コードはグループの manage だけ (`canManageGroup`)。お知らせ・アカウント承認・ファネルは owner 専用 (`news.*` は権限キーに無い)。
 - タスクの担当者は `task_assignees`。`tasks.assignee_id` は旧列。期限は JST の `YYYY-MM-DDTHH:mm`。
@@ -36,7 +40,7 @@ Cloudflare Workers + React (Vite) + D1 の単一アプリ。仕様は `plan.md`�
 
 ## 構造
 - `src/worker/` — Hono の入口 (`index.ts`)、better-auth、middleware、routes、Drizzle スキーマ
-- `src/client/` — React + MUI (SPA)。Apple HIG + Trello 風。API は `/api/*` のみ
+- `src/client/` — React + MUI (SPA) + Liquid Glass (WebGL2)。API は `/api/*` のみ
 - `src/shared/` — クライアントと Worker で共有する型・定数
 - `test/` — Vitest。node:sqlite で migrations を適用する結合テスト (`test/d1.ts`) と純粋関数。
 

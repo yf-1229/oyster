@@ -1,0 +1,58 @@
+/*
+ * Liquid Glass の土台。
+ *
+ * 1. Tailwind v4 の theme / utilities / preflight を読む。preflight は必ず base レイヤーに
+ *    入れる: MUI の emotion はレイヤー外なので、base レイヤーの preflight より必ず勝つ。
+ *    これで glass 側の <button> は UA 既定の枠線が消え、MUI 側の見た目は変わらない。
+ * 2. `dark:` は MUI の colorSchemeSelector: "class" に合わせて html.dark を見る。
+ * 3. 壁紙 (--oc-wallpaper) は glass が屈折させるために要る。単色の上ではガラスは
+ *    何も曲げられず、ただの白い板に見える。
+ */
+
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tailwindcss/preflight.css" layer(base);
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", "Noto Sans JP", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  --oc-wallpaper:
+    radial-gradient(1100px 760px at 8% -12%, #b9d4ff 0%, transparent 64%),
+    radial-gradient(980px 700px at 94% -4%, #ffd0e2 0%, transparent 60%),
+    radial-gradient(900px 820px at 52% 116%, #bfead9 0%, transparent 64%),
+    #e9edf5;
+}
+
+.dark {
+  --oc-wallpaper:
+    radial-gradient(1100px 760px at 8% -12%, #1b4470 0%, transparent 64%),
+    radial-gradient(980px 700px at 94% -4%, #4d1c3f 0%, transparent 60%),
+    radial-gradient(900px 820px at 52% 116%, #12413a 0%, transparent 64%),
+    #06080c;
+}
+
+/* 固定の壁紙レイヤー。コンテンツより後ろ、body の背景より前。 */
+.oc-wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--oc-wallpaper);
+  background-attachment: fixed;
+}
+
+/* ガラスの上に載る面の共通の縁。テーマ側の styleOverrides と同じ値を使う。 */
+.oc-glass-rim {
+  border: 1px solid var(--mui-palette-divider);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-wallpaper {
+    background-attachment: scroll;
+  }
+}

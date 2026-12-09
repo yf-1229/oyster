@@ -42,6 +42,7 @@ import { PricingPage } from "./PricingPage";
 import { navigate, parseRoute, usePathname } from "./router";
 import { StatusPage } from "./StatusPage";
 import { Sunameri } from "./Sunameri";
+import { glassSurface } from "./theme";
 import { useRealtime } from "./useRealtime";
 
 type State =
@@ -282,20 +283,21 @@ function AppShell({
           position: "sticky",
           top: 0,
           zIndex: 20,
-          // ヘッダーは全幅のフラットバー。ヘアライン下辺で本文と区切る。
-          bgcolor: "background.paper",
-          borderBottom: "1px solid",
-          borderColor: "divider",
+          px: { xs: 1, md: 2 },
+          pt: { xs: 1, md: 1.5 },
         }}
       >
         <LoadingBar />
-        <Container
-          maxWidth={false}
+        {/* 浮いているガラスのバー。壁紙を透かして屈折させる。 */}
+        <Box
           sx={{
-            px: { xs: 1, md: 2 },
+            ...glassSurface,
+            borderRadius: 999,
+            bgcolor: "background.paper",
+            px: { xs: 1, md: 1.5 },
           }}
         >
-          <Stack direction="row" sx={{ height: 52, alignItems: "center", gap: 1 }}>
+          <Stack direction="row" sx={{ height: 56, alignItems: "center", gap: 1 }}>
             <Typography
               component="button"
               type="button"
@@ -433,7 +435,7 @@ function AppShell({
               </MenuItem>
             </Menu>
           </Stack>
-        </Container>
+        </Box>
       </Box>
 
       <Container

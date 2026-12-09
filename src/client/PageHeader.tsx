@@ -1,5 +1,6 @@
 import { Box, Typography } from "@mui/material";
 import type { ReactNode } from "react";
+import { glassSurface } from "./theme";
 
 export function PageHeader({
   title,
@@ -27,7 +28,7 @@ export function PageHeader({
             width: 20,
             height: 3,
             mb: 1.5,
-            borderRadius: 0,
+            borderRadius: 999,
             bgcolor: "text.primary",
           }}
         />
@@ -59,11 +60,10 @@ export function Empty({ children }: { children: ReactNode }) {
   return (
     <Box
       sx={{
+        ...glassSurface,
         px: 2,
         py: 2,
-        border: "1px solid",
-        borderRadius: 1,
-        borderColor: "divider",
+        borderRadius: 2,
         color: "text.secondary",
       }}
     >

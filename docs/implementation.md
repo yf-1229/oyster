@@ -134,6 +134,37 @@
 - ラベル一括提案は `labels = '[]'` のファイルだけを対象にする。手動で付けたラベルは上書きせず、
   ラベリングのために AI へ送らない。
 
+## UI — Liquid Glass
+
+画面の質感は [Liquid Glass UI](https://liquidglass.onemorethink.dev) のコンポーネントで作る。
+npm 配布は無いので `src/client/liquid-glass/` に**丸ごとコピー**してある。上流の更新は
+レジストリ (`https://liquidglass.onemorethink.dev/r/liquid-glass.json`) を取り直して差し替える。
+
+- 見た目の値 (シェーダ定数・スプリング) は上流が正。**エンジンのファイルは編集しない**。
+  変えるのは props と `className` だけ。
+- コピーしたファイルのうち型エラーが出る 16 本の先頭にだけ `// @ts-nocheck` を足してある。
+  理由はこのリポジトリの `noUncheckedIndexedAccess` だけで、上流はその前提で書かれていない。
+  型を外しているので、glass の props を変えたときは画面側の型検査に頼りすぎないこと。
+- 依存: `tailwindcss` と `@tailwindcss/vite` (v4)、`@ui-sdk/core` / `@ui-sdk/react`
+  (0.1.0-beta.13・キーボード / ARIA / pending の挙動の提供元)。
+- Tailwind は `src/client/glass.css` で theme / utilities / **preflight (base レイヤー)** を読む。
+  MUI の emotion はレイヤー外なので常に preflight に勝つ。だから MUI の見た目は変わらず、
+  glass 側の `<button>` は UA 既定の枠線が消える。preflight をレイヤー無しで読むと MUI が壊れる。
+- `dark:` は MUI の `colorSchemeSelector: "class"` に合わせて `html.dark` を見る。
+- `index.html` の `.oc-wallpaper` (壁紙) は必須。単色の上ではガラスは何も屈折できず、
+  ただの白い板になる。色は `glass.css` の `--oc-wallpaper`。
+- ガラスが使えないとき (WebGL2 なし・reduced motion・最初のフレーム前) は各コンポーネントが
+  CSS のフォールバック見た目に落ちる。真っ白な箱にはならない。
+- `theme.ts` の MUI 側の見た目は、そのフォールバックと同じ「白の半透明 + 背景のぼかし + 細い縁」
+  に揃えてある。まだ glass コンポーネントへ置き換えていない画面も、置き換え済みの画面と同じ
+  質感で動く。色は branchead の系列トークンのままで、色を持つのは破壊的操作の赤だけ
+  (`test/design-tokens.test.ts` が許可色を検査している)。
+
+置き換え済み: アプリのヘッダー (浮いているガラスのバー)、`VerticalNav` (GlassTabs の縦置き)、
+`Segmented` (GlassTabs)、ホームの統計タイルと一覧の面、ログイン / 新規登録の枠。
+未置き換えの画面は MUI のまま (テーマでガラスの質感になる)。ボードやカレンダーの
+行・面を個別に glass へ寄せる作業は残っている。
+
 ## マイルストーン
 
 M0〜M8 を実装済み。セキュリティ確認は [`../SECURITY.md`](../SECURITY.md)。

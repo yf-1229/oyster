@@ -1,6 +1,7 @@
 import { Box, Paper, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 import { PRODUCT_NAME } from "../../shared/brand";
+import { glassSurface } from "../theme";
 
 /** ログイン / 新規登録で共有する枠。ブランドヘッダーとカードだけを持つ。 */
 export function AuthShell({
@@ -24,12 +25,10 @@ export function AuthShell({
         <Paper
           elevation={0}
           sx={{
+            ...glassSurface,
             p: { xs: 3, sm: 4 },
-            border: "1px solid",
-            borderRadius: 1,
-            borderColor: "divider",
-            borderTop: "3px solid",
-            borderTopColor: "primary.main",
+            borderRadius: 4,
+            bgcolor: "background.paper",
           }}
         >
           <Typography variant="h5" sx={{ mb: 2 }}>

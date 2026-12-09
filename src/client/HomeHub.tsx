@@ -3,7 +3,7 @@ import ExtensionOutlinedIcon from "@mui/icons-material/ExtensionOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
-import { Alert, Box, Chip, Skeleton, Stack, Tab, Tabs, Typography } from "@mui/material";
+import { Alert, Box, Chip, Skeleton, Stack, Typography } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
 import {
   PRIORITY_LABELS,
@@ -23,6 +23,7 @@ import { AdminPage } from "./AdminPage";
 import { PersonalSettingsPage } from "./PersonalSettingsPage";
 import { navigate } from "./router";
 import { Segmented } from "./Segmented";
+import { glassSurface } from "./theme";
 import { VerticalNav } from "./VerticalNav";
 
 type TabKey = "home" | "groups" | "settings" | "integrations";
@@ -119,38 +120,30 @@ export function HomeHub({
       </Box>
 
       <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-        <Tabs
-          value={tab}
-          onChange={(_, value: TabKey) => selectTab(value)}
-          variant="scrollable"
-          scrollButtons={false}
-          allowScrollButtonsMobile
+        <Box
           sx={{
             display: { xs: "flex", md: "none" },
             mx: { xs: -2, md: 0 },
+            px: 2,
             mb: 3,
             position: { xs: "sticky", md: "static" },
-            top: { xs: 56, md: 0 },
+            top: { xs: 72, md: 0 },
             zIndex: 10,
-            bgcolor: "background.paper",
-            borderBottom: "1px solid",
-            borderColor: "divider",
-            "& .MuiTab-root": { alignItems: "center", gap: 0.5 },
+            overflowX: "auto",
+            scrollbarWidth: "none",
           }}
         >
-          {tabs.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Tab
-                key={item.key}
-                value={item.key}
-                label={item.label}
-                icon={<Icon sx={{ fontSize: 18 }} />}
-                iconPosition="start"
-              />
-            );
-          })}
-        </Tabs>
+          <Segmented
+            ariaLabel="メインナビゲーション"
+            value={tab}
+            onChange={selectTab}
+            items={tabs.map((item) => ({
+              value: item.key,
+              label: item.label,
+              icon: <item.icon sx={{ fontSize: 18 }} />,
+            }))}
+          />
+        </Box>
 
         {/* タブを切り替えるたびに中身が浮き上がる */}
         <Box key={tab} sx={{ animation: "ocFadeUp 300ms cubic-bezier(0.22, 1, 0.36, 1) both" }}>
@@ -275,16 +268,10 @@ function HomeDashboard({
 
       <Box
         sx={{
-          ml: { xs: -1, md: -3 },
-          mr: { xs: -1, md: -4 },
           mb: 4,
           display: "grid",
           gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" },
-          gap: "1px",
-          bgcolor: "divider",
-          borderTop: "1px solid",
-          borderBottom: "1px solid",
-          borderColor: "divider",
+          gap: 1.5,
         }}
       >
         {stats.map((stat, index) => (
@@ -312,8 +299,8 @@ function HomeDashboard({
           px: 2,
           py: 1.75,
           mb: 4,
-          border: "1px solid",
-          borderColor: "divider",
+          ...glassSurface,
+          borderRadius: 3,
           bgcolor: "background.paper",
           cursor: "pointer",
           "&:hover": { bgcolor: "action.hover" },
@@ -357,9 +344,8 @@ function HomeDashboard({
         sx={{
           mt: 2,
           mb: 5,
-          border: "1px solid",
-          borderRadius: 1,
-          borderColor: "divider",
+          ...glassSurface,
+          borderRadius: 3,
           bgcolor: "background.paper",
         }}
       >
@@ -408,9 +394,9 @@ function HomeDashboard({
                   justifyContent: "center",
                   flexShrink: 0,
                   border: "1px solid",
-                  borderRadius: 1,
+                  borderRadius: 2,
                   borderColor: "divider",
-                  bgcolor: "background.default",
+                  bgcolor: "background.paper",
                   color: "text.secondary",
                 }}
               >
@@ -441,9 +427,8 @@ function HomeDashboard({
         sx={{
           mt: 2,
           mb: 5,
-          border: "1px solid",
-          borderRadius: 1,
-          borderColor: "divider",
+          ...glassSurface,
+          borderRadius: 3,
           bgcolor: "background.paper",
         }}
       >
@@ -514,7 +499,9 @@ function StatTile({ label, value, alert, sx }: { label: string; value?: number; 
   return (
     <Box
       sx={{
+        ...glassSurface,
         p: 2.25,
+        borderRadius: 3,
         bgcolor: "background.paper",
         ...sx,
       }}
