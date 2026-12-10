@@ -23,7 +23,7 @@ import { ListSkeleton } from "../Loading";
 import { MarkdownEditor } from "../MarkdownEditor";
 import { Empty } from "../PageHeader";
 import { useConfirm } from "../confirm";
-import { glassSurface } from "../theme";
+import { glassSurface, headingRule } from "../theme";
 
 type Editing = { mode: "create" } | { mode: "edit"; item: News } | null;
 
@@ -71,6 +71,7 @@ export function NewsSection({ isOwner }: { isOwner: boolean }) {
       <Stack
         direction="row"
         sx={{
+          ...headingRule,
           alignItems: "center",
           mb: 1.5,
           gap: 1,

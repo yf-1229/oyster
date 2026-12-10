@@ -23,7 +23,7 @@ import { AdminPage } from "./AdminPage";
 import { PersonalSettingsPage } from "./PersonalSettingsPage";
 import { navigate } from "./router";
 import { Segmented } from "./Segmented";
-import { glassSurface } from "./theme";
+import { glassSurface, headingRule } from "./theme";
 import { VerticalNav } from "./VerticalNav";
 
 type TabKey = "home" | "groups" | "settings" | "integrations";
@@ -190,6 +190,7 @@ function SectionHeader({ title, count, action }: { title: string; count?: string
     <Stack
       direction="row"
       sx={{
+        ...headingRule,
         mb: 1.5,
         alignItems: "baseline",
         justifyContent: "space-between",
@@ -255,7 +256,7 @@ function HomeDashboard({
 
   return (
     <Box>
-      <Box sx={{ mb: 3 }}>
+      <Box sx={{ ...headingRule, mb: 3 }}>
         <Typography variant="h3">ホーム</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
           {user.name} さん、{loading ? "タスクを確認しています..." : myTasks.length > 0 ? `今日は ${myTasks.length} 件のタスクがあります` : "担当タスクはありません"}

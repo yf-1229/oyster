@@ -21,6 +21,7 @@ import type { Group } from "../../shared/domain";
 import { api, ApiError, cacheGet } from "../api";
 import { Empty } from "../PageHeader";
 import { navigate } from "../router";
+import { headingRule } from "../theme";
 
 type GroupRow = Group & { memberCount: number };
 
@@ -60,6 +61,7 @@ export function GroupSection() {
       <Stack
         direction="row"
         sx={{
+          ...headingRule,
           alignItems: "center",
           mb: 1.5,
           gap: 1,

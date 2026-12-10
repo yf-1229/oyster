@@ -166,11 +166,30 @@ npm 配布は無いので `src/client/liquid-glass/` に**丸ごとコピー**�
   パネル) は `"20px"`〜`"24px"`、ダイアログは `"32px"`。
 - 角丸は **px 文字列**で書く。数値を書くと `theme.shape.borderRadius` (14) の乗算になり、
   24px のつもりの面が 336px のカプセルになる。
-- 全幅・直角の「区切り罫線」は置かない。区切りは余白 (`mb` / `gap`) か、その面自身の縁で表す。
-  行を並べるときは 1 行ずつ `glassSurface` の丸い面にして `gap` で離す (罫線で切らない)。
-- カレンダーや表のような格子は例外で残してよいが、必ず丸い面の内側に `overflow: "hidden"`
-  で収める。外側に直角の線は出さない。
-- `<Divider>` は使わない (`MuiDivider` の見た目に頼らず、上記のどちらかで表す)。
+
+### 罫線
+
+「ガラスは面、罫線は構造」。面のぼかしと影は残し、線は強弱と種類で 3 つの情報を運ぶ。
+濃さの正本は `glass.css` の `--oc-border-strong` / `--oc-border-line` / `--oc-border-faint`
+(light / dark それぞれ)。`theme.ts` の `borderTokens` と `headingRule` を経由して使う。
+
+| 線 | 意味 | 用途 |
+| --- | --- | --- |
+| 太罫 (`strong` 1.5px solid) | 構造の骨格 | カード・表・セクションの外枠 |
+| 細罫 (`line` 1px solid) | 内部の区切り | 表の行、見出しの下 |
+| 淡罫 (`faint` 1px solid) | 気配だけ | 入れ子の面、まだ何も無い場所 |
+| 点罫 (`limit` dashed) | 機能的な限界 = 先に進めない | 閲覧専用の面、権限外の操作 |
+| 破罫 (`draft` dotted) | 仮の状態 | 承認待ち (pending)、下書き |
+
+- 面 (`glassSurface`) の縁は太罫。屈折の上に載るので、1px では輪郭が読めない。
+- ページ見出しとセクションタイトルの下には必ず細罫を 1 本引く (`headingRule`)。
+  技術文書の節扉と同じで、見出しと本文の境目を線に任せる。
+- 表は見出しの下が太罫、行間が細罫 (`MuiTableHead` / `MuiTableCell` / `borderCollapse: collapse`)。
+  格子は丸い面の内側に `overflow: "hidden"` で収め、外側に直角の線を出さない。
+- 一覧の行は 1 行ずつ `glassSurface` の丸い面にして `gap` で離すのを既定にする。
+  罫線で行を切るのは表と、行の高さを揃えたい密度の高い一覧だけ。
+- 区切りは `borderTokens` を `sx` で引く。`<Divider>` は使わない (`MuiDivider` の既定の
+  見た目には頼らない)。
 
 置き換え済み: アプリのヘッダー (浮いているガラスのバー)、`VerticalNav` (GlassTabs の縦置き)、
 `Segmented` (GlassTabs)、ホームの統計タイルと一覧の面、ログイン / 新規登録の枠。
