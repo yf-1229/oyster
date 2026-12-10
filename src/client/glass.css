@@ -28,9 +28,9 @@
  * 濃さを変えるときはここだけを触る。
  */
 :root {
-  --oc-border-strong: rgba(10, 10, 10, 0.22);
-  --oc-border-line: rgba(10, 10, 10, 0.18);
-  --oc-border-faint: rgba(10, 10, 10, 0.08);
+  --oc-border-strong: rgba(10, 10, 10, 0.32);
+  --oc-border-line: rgba(10, 10, 10, 0.24);
+  --oc-border-faint: rgba(10, 10, 10, 0.1);
   --oc-wallpaper:
     radial-gradient(1100px 760px at 8% -12%, #b9d4ff 0%, transparent 64%),
     radial-gradient(980px 700px at 94% -4%, #ffd0e2 0%, transparent 60%),
@@ -39,9 +39,9 @@
 }
 
 .dark {
-  --oc-border-strong: rgba(255, 255, 255, 0.3);
-  --oc-border-line: rgba(255, 255, 255, 0.2);
-  --oc-border-faint: rgba(255, 255, 255, 0.1);
+  --oc-border-strong: rgba(255, 255, 255, 0.42);
+  --oc-border-line: rgba(255, 255, 255, 0.26);
+  --oc-border-faint: rgba(255, 255, 255, 0.12);
   --oc-wallpaper:
     radial-gradient(1100px 760px at 8% -12%, #1b4470 0%, transparent 64%),
     radial-gradient(980px 700px at 94% -4%, #4d1c3f 0%, transparent 60%),

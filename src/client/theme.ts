@@ -35,8 +35,8 @@ const borderPalette = {
 
 // MUI は palette.divider から `dividerChannel` (rgb の 3 つ組) を作るため、
 // ここだけは var() にできない。glass.css の --oc-border-line と同じ値を持つ。
-const rimLight = "rgba(10, 10, 10, 0.18)";
-const rimDark = "rgba(255, 255, 255, 0.2)";
+const rimLight = "rgba(10, 10, 10, 0.24)";
+const rimDark = "rgba(255, 255, 255, 0.26)";
 const ember = "#e7000b";
 
 const frostedLight = "rgba(255, 255, 255, 0.55)";
