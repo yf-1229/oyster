@@ -24,6 +24,7 @@ import { PersonalSettingsPage } from "./PersonalSettingsPage";
 import { navigate } from "./router";
 import { Segmented } from "./Segmented";
 import { glassSurface, headingRule } from "./theme";
+import { DraftChip } from "./borders";
 import { VerticalNav } from "./VerticalNav";
 
 type TabKey = "home" | "groups" | "settings" | "integrations";
@@ -406,9 +407,7 @@ function HomeDashboard({
                   {group.memberCount} 人
                 </Typography>
               </Box>
-              {group.memberStatus === "pending" && (
-                <Chip size="small" label="承認待ち" sx={{ height: 22, fontSize: 11 }} />
-              )}
+              {group.memberStatus === "pending" && <DraftChip label="承認待ち" />}
               <ChevronRightIcon sx={{ color: "text.secondary", fontSize: 20 }} />
             </Box>
           ))}

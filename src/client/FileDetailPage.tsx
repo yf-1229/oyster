@@ -7,9 +7,10 @@ import { Alert, Box, Chip, IconButton, MenuItem, Stack, TextField, Typography } 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AttachmentDetail } from "../shared/domain";
 import { isSpreadsheetFile } from "../shared/files";
-import { TEXT_LIMITS } from "../shared/limits";
+import { TEXT_LIMITS, formatBytes, MAX_FILE_BYTES } from "../shared/limits";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type SessionUser, type TaskStatus } from "../shared/tasks";
 import { api } from "./api";
+import { LimitChip, LineGauge } from "./borders";
 import { CommentThread } from "./Comments";
 import { describeError } from "./errors";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -191,7 +192,7 @@ export function FileDetailPage({
             sx={{ height: 22, fontSize: 11 }}
           />
         ) : (
-          <Chip size="small" label="閲覧のみ" variant="outlined" sx={{ height: 22, fontSize: 11 }} />
+          <LimitChip label="閲覧のみ" />
         )}
         <Box sx={{ flexGrow: 1 }} />
         {!file.url && (
@@ -205,6 +206,17 @@ export function FileDetailPage({
           </IconButton>
         )}
       </Stack>
+
+      {/* 上限 25MB のうち、このファイルが使っている分を罫線 1 本で示す。 */}
+      {file.size > 0 && (
+        <Box sx={{ mb: 1.5 }}>
+          <LineGauge
+            value={file.size}
+            max={MAX_FILE_BYTES}
+            label={`${formatBytes(file.size)} / ${formatBytes(MAX_FILE_BYTES)}`}
+          />
+        </Box>
+      )}
 
       {error && (
         <Alert severity="error" sx={{ mb: 1.5 }}>

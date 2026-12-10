@@ -8,6 +8,7 @@ import {
 } from "@mui/material";
 import { PRODUCT_NAME } from "../shared/brand";
 import { docsSections } from "../shared/docs";
+import { BorderLegend } from "./borders";
 import { useLocale } from "./i18n";
 import { PublicNav } from "./PublicNav";
 import { navigate } from "./router";
@@ -122,6 +123,11 @@ export function DocsPage({ authenticated }: { authenticated: boolean }) {
                 </Box>
               ))}
             </Stack>
+
+            {/* 罫線が意味を運ぶので、線種の読み方をここに 1 つだけ置く。 */}
+            <Box sx={{ mt: { xs: 4, md: 5 } }}>
+              <BorderLegend />
+            </Box>
           </Box>
         </Box>
       </Container>

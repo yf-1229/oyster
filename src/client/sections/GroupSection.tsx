@@ -6,7 +6,6 @@ import {
   Box,
   Button,
   Card,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -22,6 +21,7 @@ import { api, ApiError, cacheGet } from "../api";
 import { Empty } from "../PageHeader";
 import { navigate } from "../router";
 import { headingRule } from "../theme";
+import { DraftChip } from "../borders";
 
 type GroupRow = Group & { memberCount: number };
 
@@ -118,9 +118,7 @@ export function GroupSection() {
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
               <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                 <Typography sx={{ fontSize: 16, fontWeight: 600 }}>{group.name}</Typography>
-                {group.memberStatus === "pending" && (
-                  <Chip size="small" label="承認待ち" sx={{ height: 20, fontSize: 11 }} />
-                )}
+                {group.memberStatus === "pending" && <DraftChip label="承認待ち" />}
               </Stack>
               {group.description && (
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>

@@ -263,6 +263,22 @@ export const MESSAGES = {
   },
   "docs.toc": { ja: "目次", en: "Contents" },
 
+  "border.title": { ja: "線の意味", en: "What the lines mean" },
+  "border.strong": {
+    ja: "太罫 — カードや表の骨格",
+    en: "Heavy rule — the skeleton of a card or table",
+  },
+  "border.line": { ja: "細罫 — 行と行のあいだ", en: "Hairline — between rows" },
+  "border.faint": { ja: "淡罫 — 入れ子の面", en: "Faint rule — a nested surface" },
+  "border.limit": {
+    ja: "点罫 — ここから先は変えられません",
+    en: "Dashed — read only beyond this point",
+  },
+  "border.draft": {
+    ja: "破罫 — 承認待ち、下書き",
+    en: "Dotted — pending approval, draft",
+  },
+
   "docs.board.title": { ja: "ボードとタスク", en: "Board and tasks" },
   "docs.board.summary": {
     ja: "タスクは「予定 / 進行中 / 完了」の3列で管理します。カードはどこを掴んでもドラッグで移動でき、変更はリアルタイムで全員に届きます。",

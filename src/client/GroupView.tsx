@@ -44,7 +44,8 @@ import { usePermissions } from "./permissions";
 import { Segmented } from "./Segmented";
 import { SettingsPage } from "./SettingsPage";
 import { SurveyPage } from "./SurveyPage";
-import { glassSurface } from "./theme";
+import { borderTokens, glassSurface } from "./theme";
+import { LimitChip } from "./borders";
 import { VerticalNav } from "./VerticalNav";
 import { useConfirm } from "./confirm";
 
@@ -111,7 +112,7 @@ export function GroupView({
   const [fileId, setFileId] = useState<string | null>(null);
   const [fileDirty, setFileDirty] = useState(false);
 
-  const { can, canManageGroup } = usePermissions();
+  const { can, canManageGroup, level } = usePermissions();
   const confirmDialog = useConfirm();
   const showSettings = canManageGroup || can("export.run");
 
@@ -272,7 +273,12 @@ export function GroupView({
       >
         ホームに戻る
       </Button>
-      <PageHeader title={group?.name ?? "グループ"} description={group?.description ?? undefined} />
+      <PageHeader
+        title={group?.name ?? "グループ"}
+        description={group?.description ?? undefined}
+        // 閲覧のみの段階では、この面の先で編集できないことを点罫で示す。
+        action={level === "view" ? <LimitChip label="閲覧のみ" /> : undefined}
+      />
 
       {/* Admin でないメンバーは自分で抜けられる (Admin はメンバー設定から除外する) */}
       {group?.isMember && !canManageGroup && (
@@ -566,7 +572,7 @@ function GroupMembersPanel({
         {pending.map((member) => (
           <Box
             key={member.userId}
-            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: "20px" }}
+            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: borderTokens.draft, borderRadius: "20px" }}
           >
             <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: "action.hover", color: "primary.main" }}>
               {member.name.slice(0, 1).toUpperCase()}
@@ -614,7 +620,7 @@ function GroupMembersPanel({
         {active.map((member) => (
           <Box
             key={member.userId}
-            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: "20px" }}
+            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: borderTokens.line, borderRadius: "20px" }}
           >
             <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: "action.hover", color: "primary.main" }}>
               {member.name.slice(0, 1).toUpperCase()}
