@@ -1,6 +1,6 @@
 import { Box, Typography } from "@mui/material";
 import type { ReactNode } from "react";
-import { glassSurface } from "./theme";
+import { glassSurface, headingRule } from "./theme";
 
 export function PageHeader({
   title,
@@ -21,7 +21,7 @@ export function PageHeader({
         gap: 1,
       }}
     >
-      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+      <Box sx={{ ...headingRule, flexGrow: 1, minWidth: 0 }}>
         <Box
           aria-hidden
           sx={{

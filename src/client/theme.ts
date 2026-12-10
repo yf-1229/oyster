@@ -12,12 +12,31 @@ import { alpha, createTheme } from "@mui/material/styles";
  * 白い板になる。背景は透明にして壁紙レイヤーを透かす。
  */
 
+declare module "@mui/material/styles" {
+  interface Palette {
+    border: { strong: string; divider: string; faint: string };
+  }
+  interface PaletteOptions {
+    border?: { strong: string; divider: string; faint: string };
+  }
+}
+
 const ink = "#0a0a0a";
 const mid = "#737373";
-// ガラスの縁。明るい面では線を引かず (上流の clear glass も線を持たない)、
-// 影と背景の屈折だけで奥行きを作る。
-const rimLight = "rgba(11, 16, 20, 0.07)";
-const rimDark = "rgba(255, 255, 255, 0.16)";
+// 罫線の強さは 3 段。値は glass.css の CSS 変数が light/dark を持つ
+// (--oc-border-strong / --oc-border-line / --oc-border-faint)。
+// だからパレットには値を書かず、変数を指すだけにして二重管理を避ける。
+const borderPalette = {
+  strong: "var(--oc-border-strong)",
+  // 細罫。MUI の `borderColor: "divider"` と同じ 1 段目。
+  divider: "var(--oc-border-line)",
+  faint: "var(--oc-border-faint)",
+} as const;
+
+// MUI は palette.divider から `dividerChannel` (rgb の 3 つ組) を作るため、
+// ここだけは var() にできない。glass.css の --oc-border-line と同じ値を持つ。
+const rimLight = "rgba(10, 10, 10, 0.18)";
+const rimDark = "rgba(255, 255, 255, 0.2)";
 const ember = "#e7000b";
 
 const frostedLight = "rgba(255, 255, 255, 0.55)";
@@ -40,6 +59,7 @@ const lightPalette = {
     disabled: alpha(mid, 0.45),
   },
   divider: rimLight,
+  border: borderPalette,
   action: {
     hover: alpha(ink, 0.05),
     selected: alpha(ink, 0.09),
@@ -62,6 +82,7 @@ const darkPalette = {
     disabled: alpha("#fafafa", 0.34),
   },
   divider: rimDark,
+  border: borderPalette,
   action: {
     hover: alpha("#ffffff", 0.07),
     selected: alpha("#ffffff", 0.11),
@@ -74,6 +95,32 @@ export const fontStacks = {
   display: '"Inter", "Noto Sans JP", ui-sans-serif, system-ui, -apple-system, sans-serif',
 };
 
+/**
+ * 罫線の種類。「ガラスは面、罫線は構造」。
+ *
+ *   strong  構造の骨格 — カード・表・セクションの外枠
+ *   line    内部の区切り — リスト行・表の行・見出しの下
+ *   faint   気配だけ — 入れ子の面や、まだ何も無い場所
+ *   limit   機能的な限界 — 先には進めない (閲覧専用・権限外)
+ *   draft   仮の状態 — 承認待ち・下書き
+ *
+ * パレットの `border` (strong / divider / faint) は同じ変数を指す。
+ * 色だけ差し替えたいときは `sx={{ borderColor: "border.strong" }}` を使う。
+ */
+export const borderTokens = {
+  strong: "1.5px solid var(--oc-border-strong)",
+  line: "1px solid var(--oc-border-line)",
+  faint: "1px solid var(--oc-border-faint)",
+  limit: "1.5px dashed var(--oc-border-line)",
+  draft: "1.5px dotted var(--oc-border-line)",
+} as const;
+
+/** 見出しの下に必ず引く 1 本。技術文書の節扉と同じ役割。 */
+export const headingRule = {
+  borderBottom: borderTokens.line,
+  pb: 1,
+} as const;
+
 /** 面のぼかし量。ガラスらしさはほぼこの値で決まる。 */
 const FROST = "blur(20px) saturate(165%)";
 const FROST_HEAVY = "blur(28px) saturate(175%)";
@@ -82,8 +129,7 @@ const dropShadow = "0 18px 40px rgba(11, 16, 20, 0.10), 0 2px 8px rgba(11, 16, 2
 
 /** glass 面の共通スタイル。`sx` から使えるように切り出してある。 */
 export const glassSurface = {
-  border: "1px solid",
-  borderColor: "divider",
+  border: borderTokens.strong,
   backdropFilter: FROST,
   WebkitBackdropFilter: FROST,
   boxShadow: dropShadow,
@@ -520,14 +566,23 @@ export const theme = createTheme({
         },
       },
     },
+    // 表: 見出しの下は太罫、行間は細罫。罫線が構造を持つ。
     MuiTableHead: {
       styleOverrides: {
-        root: { backgroundColor: alpha("#ffffff", 0.28) },
+        root: {
+          backgroundColor: alpha("#ffffff", 0.28),
+          "& .MuiTableCell-root": { borderBottom: borderTokens.strong },
+        },
+      },
+    },
+    MuiTable: {
+      styleOverrides: {
+        root: { borderCollapse: "collapse" },
       },
     },
     MuiTableCell: {
       styleOverrides: {
-        root: { borderColor: "var(--mui-palette-divider)" },
+        root: { borderBottom: borderTokens.line },
       },
     },
   },
