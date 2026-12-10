@@ -8,7 +8,6 @@ import {
   Box,
   Button,
   Container,
-  Divider,
   IconButton,
   ListItemIcon,
   ListItemText,
@@ -292,7 +291,7 @@ function AppShell({
         <Box
           sx={{
             ...glassSurface,
-            borderRadius: 999,
+            borderRadius: "999px",
             bgcolor: "background.paper",
             px: { xs: 1, md: 1.5 },
           }}
@@ -364,7 +363,7 @@ function AppShell({
                 px: 1.5,
                 py: 0.5,
                 cursor: "pointer",
-                borderRadius: 1,
+                borderRadius: "999px",
                 transition: "background-color 120ms ease",
                 "&:hover": { bgcolor: "action.hover" },
                 "&:focus-visible": {
@@ -410,7 +409,7 @@ function AppShell({
                   <ListItemText>{t("nav.displayMode", { mode: t(modeKeys[value]) })}</ListItemText>
                 </MenuItem>
               ))}
-              <Divider sx={{ my: 0.5 }} />
+              <Box sx={{ height: 6 }} />
               <MenuItem
                 onClick={() => {
                   setAccountMenu(null);

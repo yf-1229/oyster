@@ -44,6 +44,7 @@ import { usePermissions } from "./permissions";
 import { Segmented } from "./Segmented";
 import { SettingsPage } from "./SettingsPage";
 import { SurveyPage } from "./SurveyPage";
+import { glassSurface } from "./theme";
 import { VerticalNav } from "./VerticalNav";
 import { useConfirm } from "./confirm";
 
@@ -311,14 +312,15 @@ export function GroupView({
             allowScrollButtonsMobile
             sx={{
               display: { xs: "flex", md: "none" },
-              mx: { xs: -2, md: 0 },
               mb: 3,
               position: { xs: "sticky", md: "static" },
               top: { xs: 56, md: 0 },
               zIndex: 10,
+              ...glassSurface,
+              borderRadius: "999px",
               bgcolor: "background.paper",
-              borderBottom: "1px solid",
-              borderColor: "divider",
+              p: 0.5,
+              "& .MuiTabs-flexContainer": { gap: 0.5 },
               "& .MuiTab-root": { alignItems: "center", gap: 0.5 },
             }}
           >
@@ -534,7 +536,7 @@ function GroupMembersPanel({
         <Stack
           direction={{ xs: "column", sm: "row" }}
           spacing={1}
-          sx={{ alignItems: { sm: "center" }, mb: 2, p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1 }}
+          sx={{ alignItems: { sm: "center" }, mb: 2, p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: "20px" }}
         >
           <Box sx={{ flexGrow: 1, minWidth: 0 }}>
             <Typography sx={{ fontSize: 14, fontWeight: 600 }}>招待コード</Typography>
@@ -556,7 +558,7 @@ function GroupMembersPanel({
 
       <Typography
         variant="subtitle2"
-        sx={{ mb: 1, pb: 0.5, color: "text.secondary", fontWeight: 600, borderBottom: "1px solid", borderColor: "divider" }}
+        sx={{ mb: 1, color: "text.secondary", fontWeight: 600 }}
       >
         承認待ち ({pending.length})
       </Typography>
@@ -564,7 +566,7 @@ function GroupMembersPanel({
         {pending.map((member) => (
           <Box
             key={member.userId}
-            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1 }}
+            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: "20px" }}
           >
             <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: "action.hover", color: "primary.main" }}>
               {member.name.slice(0, 1).toUpperCase()}
@@ -604,7 +606,7 @@ function GroupMembersPanel({
 
       <Typography
         variant="subtitle2"
-        sx={{ mb: 1, pb: 0.5, color: "text.secondary", fontWeight: 600, borderBottom: "1px solid", borderColor: "divider" }}
+        sx={{ mb: 1, color: "text.secondary", fontWeight: 600 }}
       >
         メンバー ({active.length})
       </Typography>
@@ -612,7 +614,7 @@ function GroupMembersPanel({
         {active.map((member) => (
           <Box
             key={member.userId}
-            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1 }}
+            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: "20px" }}
           >
             <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: "action.hover", color: "primary.main" }}>
               {member.name.slice(0, 1).toUpperCase()}

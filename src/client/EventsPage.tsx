@@ -246,7 +246,7 @@ export function EventsPage({
         {!loading && events.length === 0 && <Empty>イベントはまだありません</Empty>}
 
         {!loading && past.length > 0 && (
-          <Box sx={{ pt: 2, borderTop: "1px solid", borderColor: "divider", opacity: 0.75 }}>
+          <Box sx={{ pt: 2, opacity: 0.75 }}>
             <Typography sx={{ fontSize: 15, fontWeight: 600, color: "text.secondary" }}>
               過去のイベント
             </Typography>

@@ -170,7 +170,7 @@ export const theme = createTheme({
         root: {
           minHeight: 38,
           paddingInline: 16,
-          borderRadius: 999,
+          borderRadius: "999px",
           border: "1px solid",
           borderColor: "divider",
           backgroundColor: alpha("#ffffff", 0.42),
@@ -226,7 +226,7 @@ export const theme = createTheme({
     MuiIconButton: {
       styleOverrides: {
         root: {
-          borderRadius: 999,
+          borderRadius: "999px",
           border: "1px solid transparent",
           transition: "background-color 140ms ease, border-color 140ms ease",
           padding: 7,
@@ -248,7 +248,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           ...glassSurface,
-          borderRadius: 22,
+          borderRadius: "24px",
           backgroundImage: "none",
           backgroundColor: "var(--mui-palette-background-paper)",
         },
@@ -262,7 +262,7 @@ export const theme = createTheme({
     MuiDialog: {
       styleOverrides: {
         paper: {
-          borderRadius: 26,
+          borderRadius: "32px",
           border: "1px solid",
           borderColor: "divider",
           backgroundColor: "var(--mui-palette-background-paper)",
@@ -319,7 +319,7 @@ export const theme = createTheme({
       styleOverrides: {
         paper: {
           marginTop: 6,
-          borderRadius: 18,
+          borderRadius: "20px",
           border: "1px solid",
           borderColor: "divider",
           backgroundColor: "var(--mui-palette-background-paper)",
@@ -338,7 +338,7 @@ export const theme = createTheme({
         root: {
           fontSize: 14,
           minHeight: 36,
-          borderRadius: 12,
+          borderRadius: "12px",
           margin: 0,
           "&.Mui-selected": { backgroundColor: "var(--mui-palette-action-selected)" },
           "&.Mui-selected:hover": { backgroundColor: "var(--mui-palette-action-selected)" },
@@ -366,7 +366,7 @@ export const theme = createTheme({
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
-          borderRadius: 14,
+          borderRadius: "999px",
           backgroundColor: alpha("#ffffff", 0.4),
           backdropFilter: "blur(12px) saturate(160%)",
           WebkitBackdropFilter: "blur(12px) saturate(160%)",
@@ -422,7 +422,7 @@ export const theme = createTheme({
           paddingInline: 14,
           fontSize: 13.5,
           fontWeight: 500,
-          borderRadius: 999,
+          borderRadius: "999px",
           color: "var(--mui-palette-text-secondary)",
           "&.Mui-selected": {
             color: "var(--mui-palette-text-primary)",
@@ -441,7 +441,7 @@ export const theme = createTheme({
           fontWeight: 500,
           height: 26,
           fontSize: 12,
-          borderRadius: 999,
+          borderRadius: "999px",
           border: "1px solid",
           borderColor: "divider",
           backgroundColor: alpha("#ffffff", 0.4),
@@ -459,22 +459,21 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           ...glassSurface,
-          borderRadius: 18,
+          borderRadius: "20px",
           alignItems: "center",
-          borderLeft: "3px solid",
           backgroundColor: "var(--mui-palette-background-paper)",
           animation: "ocFadeUp 180ms ease-out both",
           "&.MuiAlert-standardError, &.MuiAlert-filledError": {
-            borderLeftColor: "var(--mui-palette-error-main)",
+            borderColor: "var(--mui-palette-error-main)",
           },
           "&.MuiAlert-standardWarning, &.MuiAlert-filledWarning": {
-            borderLeftColor: "var(--mui-palette-warning-main)",
+            borderColor: "var(--mui-palette-warning-main)",
           },
           "&.MuiAlert-standardSuccess, &.MuiAlert-filledSuccess": {
-            borderLeftColor: "var(--mui-palette-success-main)",
+            borderColor: "var(--mui-palette-success-main)",
           },
           "&.MuiAlert-standardInfo, &.MuiAlert-filledInfo": {
-            borderLeftColor: "var(--mui-palette-info-main)",
+            borderColor: "var(--mui-palette-info-main)",
           },
         },
       },
@@ -491,7 +490,7 @@ export const theme = createTheme({
     MuiBadge: {
       styleOverrides: {
         badge: {
-          borderRadius: 999,
+          borderRadius: "999px",
           boxShadow: "0 0 0 2px rgba(255, 255, 255, 0.7)",
         },
       },
@@ -499,7 +498,7 @@ export const theme = createTheme({
     MuiTooltip: {
       styleOverrides: {
         tooltip: {
-          borderRadius: 12,
+          borderRadius: "12px",
           border: "1px solid",
           borderColor: "divider",
           backgroundColor: "var(--mui-palette-background-paper)",

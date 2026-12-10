@@ -3,7 +3,6 @@ import {
   Box,
   Button,
   Container,
-  Divider,
   Stack,
   Typography,
 } from "@mui/material";
@@ -39,9 +38,7 @@ export function DocsPage({ authenticated }: { authenticated: boolean }) {
           {t("docs.intro", { product: PRODUCT_NAME })}
         </Typography>
 
-        <Divider sx={{ my: 3 }} />
-
-        <Box sx={{ display: { xs: "block", md: "flex" }, gap: 5, alignItems: "flex-start" }}>
+        <Box sx={{ display: { xs: "block", md: "flex" }, gap: 5, alignItems: "flex-start", mt: 3 }}>
           <Box
             component="nav"
             aria-label={t("docs.toc")}

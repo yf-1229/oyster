@@ -29,7 +29,8 @@ Cloudflare Workers + React (Vite) + D1 の単一アプリ。仕様は `plan.md`�
 - UI の質感は Liquid Glass (`src/client/liquid-glass/` に上流の verbatim コピー)。ファイルは編集せず、
   props と `className` で調整する。Tailwind v4 は `src/client/glass.css` で読み、preflight は必ず
   base レイヤーに入れる (MUI の emotion はレイヤー外なので MUI を壊さない)。壁紙 `.oc-wallpaper` は必須。
-  詳細は `docs/implementation.md`「UI — Liquid Glass」。
+  操作要素は丸 (`"999px"`)、面は `"20px"`〜`"24px"` を px 文字列で指定 (数値は theme.shape.borderRadius の乗算)。
+  全幅の直角の区切り罫線は置かず、余白か面の縁で表す。詳細は `docs/implementation.md`「UI — Liquid Glass」。
 - `.dev.vars` は gitignore。`BETTER_AUTH_URL` は `.dev.vars` が `wrangler.jsonc` の `vars` を上書きする。
 - 権限は `src/shared/permissions.ts` が正。mutation を追加したら `can()` を呼ぶ。`group_id` はアプリ層で必須。`user.role` は owner/guest の 2 値で、実効権限は全員 (owner を含む) グループの段階 (`group_member_levels` の view / edit / manage、未設定は edit) だけ。owner は運営者で、グループの閲覧・管理は所属と段階次第 (未所属のグループは一切見えない)。メンバー管理・承認・招待コードはグループの manage だけ (`canManageGroup`)。お知らせ・アカウント承認・ファネルは owner 専用 (`news.*` は権限キーに無い)。
 - タスクの担当者は `task_assignees`。`tasks.assignee_id` は旧列。期限は JST の `YYYY-MM-DDTHH:mm`。

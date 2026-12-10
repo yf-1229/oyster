@@ -10,7 +10,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   IconButton,
   Stack,
   Typography,
@@ -316,7 +315,6 @@ function SetupDialog({
               {issued.service.note(origin)}
             </Alert>
           )}
-          <Divider />
           {values.map((entry, index) => (
             <Box key={entry.label}>
               <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 0.5 }}>
@@ -335,7 +333,7 @@ function SetupDialog({
                   display: "block",
                   wordBreak: "break-all",
                   p: 1,
-                  borderRadius: 1,
+                  borderRadius: "16px",
                   bgcolor: "action.hover",
                 }}
               >

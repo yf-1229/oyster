@@ -28,7 +28,7 @@ export function PageHeader({
             width: 20,
             height: 3,
             mb: 1.5,
-            borderRadius: 999,
+            borderRadius: "999px",
             bgcolor: "text.primary",
           }}
         />
@@ -63,7 +63,7 @@ export function Empty({ children }: { children: ReactNode }) {
         ...glassSurface,
         px: 2,
         py: 2,
-        borderRadius: 2,
+        borderRadius: "20px",
         color: "text.secondary",
       }}
     >

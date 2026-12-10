@@ -18,7 +18,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  Divider,
   IconButton,
   Slider,
   Stack,
@@ -50,6 +49,7 @@ import type {
 import { SURVEY_DISMISS_REASON_LABELS, SURVEY_DISMISS_REASONS } from "../../shared/domain";
 import { toNumber, type ColumnLabel } from "../../shared/labels";
 import { describeError } from "../errors";
+import { glassSurface } from "../theme";
 import { fetchFeedback, saveAnalysis, saveFeedback } from "./data";
 import { DonutChart, exportSvgToPng, HorizontalBars, VerticalBars } from "./charts";
 import { exportSurveyPdf, type PdfSection } from "./pdf";
@@ -681,11 +681,14 @@ export function SurveyAnalyze({
           bottom: 0,
           left: 0,
           right: 0,
+          mx: 1.5,
+          mb: 1.5,
           zIndex: (theme) => theme.zIndex.appBar,
+          ...glassSurface,
+          borderRadius: "24px",
           bgcolor: "background.paper",
-          borderTop: 1,
-          borderColor: "divider",
-          px: 2,
+          overflow: "hidden",
+          px: 1.5,
           py: 1,
         }}
       >
@@ -852,8 +855,15 @@ function AnalysisCard({
           {answersOpen && (
             <Stack
               spacing={1.5}
-              sx={{ mt: 1.5, maxHeight: 360, overflow: "auto", pr: 1 }}
-              divider={<Divider flexItem />}
+              sx={{
+                ...glassSurface,
+                mt: 1.5,
+                maxHeight: 360,
+                overflow: "auto",
+                borderRadius: "24px",
+                bgcolor: "background.paper",
+                p: 1.5,
+              }}
             >
               {body.freeTextEntries.map((entry, entryIndex) => (
                 <Box key={entryIndex}>
@@ -916,8 +926,9 @@ function AnalysisCard({
         <Box
           sx={{
             mt: 1,
-            pl: 2,
-            borderLeft: 3,
+            p: 1.5,
+            border: "1px solid",
+            borderRadius: "16px",
             borderColor: "divider",
             "& .MuiChip-root": { borderColor: "warning.main", color: "warning.dark" },
           }}
@@ -1133,8 +1144,7 @@ function FilterSheet({
             </Box>
           )}
 
-          <Divider />
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} sx={{ pt: 0.5 }}>
             <Button
               color="inherit"
               onClick={() =>

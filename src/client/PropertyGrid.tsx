@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { Box, Typography } from "@mui/material";
+import { glassSurface } from "./theme";
 
-/** 角型の入力。PropertyGrid のセル内で使うことを想定。 */
+/** PropertyGrid のセル内で使う入力。セルに合わせて高さだけ詰める。 */
 export const boxedInput = {
   "& .MuiInputLabel-root": { display: "none" },
   "& .MuiOutlinedInput-root": {
-    borderRadius: 0,
+    borderRadius: "999px",
     minHeight: 34,
     "& .MuiOutlinedInput-notchedOutline": { borderColor: "divider" },
   },
@@ -18,14 +19,17 @@ export type PropertyCell = {
   span?: number;
 };
 
-/** 属性 (期限・優先度など) を一つの罫線グリッドに並べる。全タブで同じ見た目にするための共有コンポーネント。 */
+/**
+ * 属性 (期限・優先度など) を並べる共有コンポーネント。格子は丸い面の内側に収め、
+ * 角は overflow で切るので、外側に直角の罫線は出ない。
+ */
 export function PropertyGrid({ columns = 2, cells }: { columns?: number; cells: PropertyCell[] }) {
   return (
     <Box
       sx={{
-        borderTop: "1px solid",
-        borderLeft: "1px solid",
-        borderColor: "divider",
+        ...glassSurface,
+        borderRadius: "20px",
+        overflow: "hidden",
         display: "grid",
         gridTemplateColumns: `repeat(${columns}, 1fr)`,
       }}

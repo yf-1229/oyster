@@ -190,13 +190,9 @@ function SectionHeader({ title, count, action }: { title: string; count?: string
     <Stack
       direction="row"
       sx={{
-        mx: { xs: -2, md: -4 },
-        px: { xs: 2, md: 4 },
-        pb: 1,
+        mb: 1.5,
         alignItems: "baseline",
         justifyContent: "space-between",
-        borderBottom: "1px solid",
-        borderColor: "divider",
       }}
     >
       <Typography variant="h6">{title}</Typography>
@@ -300,8 +296,9 @@ function HomeDashboard({
           py: 1.75,
           mb: 4,
           ...glassSurface,
-          borderRadius: 3,
+          borderRadius: "24px",
           bgcolor: "background.paper",
+          overflow: "hidden",
           cursor: "pointer",
           "&:hover": { bgcolor: "action.hover" },
           "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
@@ -344,14 +341,14 @@ function HomeDashboard({
         sx={{
           mt: 2,
           mb: 5,
-          ...glassSurface,
-          borderRadius: 3,
-          bgcolor: "background.paper",
+          display: "flex",
+          flexDirection: "column",
+          gap: 1,
         }}
       >
         {groupsLoading &&
           [0, 1].map((key) => (
-            <Box key={key} sx={{ px: 2, py: 2.25, borderBottom: "1px solid", borderColor: "divider" }}>
+            <Box key={key} sx={{ ...glassSurface, borderRadius: "20px", px: 2, py: 2.25 }}>
               <Skeleton width="38%" height={20} />
               <Skeleton width="18%" height={16} sx={{ mt: 1 }} />
             </Box>
@@ -373,11 +370,11 @@ function HomeDashboard({
                 px: 2,
                 py: 1.5,
                 cursor: "pointer",
-                borderBottom: "1px solid",
-                borderColor: "divider",
+                ...glassSurface,
+                borderRadius: "20px",
+                bgcolor: "background.paper",
                 transition: "background-color 140ms ease",
                 "&:hover": { bgcolor: "action.hover" },
-                "&:last-of-type": { borderBottom: 0 },
                 "&:focus-visible": {
                   outline: "2px solid",
                   outlineColor: "primary.main",
@@ -394,7 +391,7 @@ function HomeDashboard({
                   justifyContent: "center",
                   flexShrink: 0,
                   border: "1px solid",
-                  borderRadius: 2,
+                  borderRadius: "16px",
                   borderColor: "divider",
                   bgcolor: "background.paper",
                   color: "text.secondary",
@@ -415,7 +412,7 @@ function HomeDashboard({
             </Box>
           ))}
         {!groupsLoading && groups.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 2 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ ...glassSurface, borderRadius: "20px", px: 2, py: 2 }}>
             参加しているグループはありません
           </Typography>
         )}
@@ -427,14 +424,14 @@ function HomeDashboard({
         sx={{
           mt: 2,
           mb: 5,
-          ...glassSurface,
-          borderRadius: 3,
-          bgcolor: "background.paper",
+          display: "flex",
+          flexDirection: "column",
+          gap: 1,
         }}
       >
         {loading &&
           [0, 1, 2].map((key) => (
-            <Box key={key} sx={{ px: 2, py: 2.25, borderBottom: "1px solid", borderColor: "divider" }}>
+            <Box key={key} sx={{ ...glassSurface, borderRadius: "20px", px: 2, py: 2.25 }}>
               <Skeleton width="45%" height={20} />
               <Skeleton width="30%" height={16} sx={{ mt: 1 }} />
             </Box>
@@ -448,12 +445,12 @@ function HomeDashboard({
               sx={{
                 px: 2,
                 py: 1.5,
-                borderBottom: "1px solid",
-                borderColor: "divider",
+                ...glassSurface,
+                borderRadius: "20px",
+                bgcolor: "background.paper",
                 transition: "background-color 140ms ease",
                 animation: `ocFadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(index, 8) * 40}ms both`,
                 "&:hover": { bgcolor: "action.hover" },
-                "&:last-child": { borderBottom: 0 },
               }}
             >
               <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", columnGap: 1, rowGap: 0.75 }}>
@@ -484,7 +481,7 @@ function HomeDashboard({
           );
         })}
         {!loading && myTasks.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 2 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ ...glassSurface, borderRadius: "20px", px: 2, py: 2 }}>
             担当タスクはありません
           </Typography>
         )}
@@ -501,7 +498,7 @@ function StatTile({ label, value, alert, sx }: { label: string; value?: number; 
       sx={{
         ...glassSurface,
         p: 2.25,
-        borderRadius: 3,
+        borderRadius: "24px",
         bgcolor: "background.paper",
         ...sx,
       }}

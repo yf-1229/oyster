@@ -44,7 +44,7 @@ export function PluginCard({
           sx={{
             width: 38,
             height: 38,
-            borderRadius: 1.5,
+            borderRadius: "16px",
             flexShrink: 0,
             display: "grid",
             placeItems: "center",

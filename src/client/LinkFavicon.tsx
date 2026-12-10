@@ -18,7 +18,7 @@ export function LinkFavicon({ url, size = 16 }: { url: string; size?: number }) 
       src={`https://www.google.com/s2/favicons?sz=32&domain=${encodeURIComponent(host)}`}
       alt=""
       onError={() => setFailed(true)}
-      sx={{ width: size, height: size, border: "1px solid", borderRadius: 1, borderColor: "divider", flexShrink: 0 }}
+      sx={{ width: size, height: size, border: "1px solid", borderRadius: "16px", borderColor: "divider", flexShrink: 0 }}
     />
   );
 }

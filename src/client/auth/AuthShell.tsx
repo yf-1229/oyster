@@ -27,7 +27,7 @@ export function AuthShell({
           sx={{
             ...glassSurface,
             p: { xs: 3, sm: 4 },
-            borderRadius: 4,
+            borderRadius: "32px",
             bgcolor: "background.paper",
           }}
         >

@@ -3,7 +3,7 @@ import CheckCircleOutlinedIcon from "@mui/icons-material/CheckCircleOutlined";
 import CloudDoneOutlinedIcon from "@mui/icons-material/CloudDoneOutlined";
 import CloudOffOutlinedIcon from "@mui/icons-material/CloudOffOutlined";
 import DownloadIcon from "@mui/icons-material/Download";
-import { Alert, Box, Chip, Divider, IconButton, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Chip, IconButton, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AttachmentDetail } from "../shared/domain";
 import { isSpreadsheetFile } from "../shared/files";
@@ -293,7 +293,11 @@ export function FileDetailPage({
               )}
             </>
           ) : spreadsheet ? (
-            <SpreadsheetPreview attachment={file} />
+            /* 格子 (表) は丸い面の内側に収める。面そのものは SpreadsheetPreview が持つので、
+               ここでは角をクリップするだけにして二重の面を作らない。 */
+            <Box sx={{ borderRadius: "24px", overflow: "hidden" }}>
+              <SpreadsheetPreview attachment={file} />
+            </Box>
           ) : image ? (
             <Box
               component="img"
@@ -303,7 +307,7 @@ export function FileDetailPage({
                 maxWidth: "100%",
                 maxHeight: 480,
                 border: "1px solid",
-                borderRadius: 1,
+                borderRadius: "16px",
                 borderColor: "divider",
                 display: "block",
               }}
@@ -315,8 +319,9 @@ export function FileDetailPage({
           )}
         </Box>
 
-        <Divider sx={{ mt: 2 }} />
-        <CommentThread targetType="attachment" targetId={file.id} version={version} />
+        <Box sx={{ mt: 2 }}>
+          <CommentThread targetType="attachment" targetId={file.id} version={version} />
+        </Box>
       </Stack>
     </Box>
   );

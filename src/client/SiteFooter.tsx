@@ -7,9 +7,8 @@ export function SiteFooter() {
       component="footer"
       sx={{
         mt: "auto",
+        pt: { xs: 1.5, md: 2 },
         bgcolor: "background.paper",
-        borderTop: "1px solid",
-        borderColor: "divider",
       }}
     >
       <Container maxWidth={false} sx={{ px: { xs: 2, md: 4 } }}>

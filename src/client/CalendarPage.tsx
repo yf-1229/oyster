@@ -27,6 +27,7 @@ import { weekdayJst } from "../shared/time";
 import { api } from "./api";
 import { Loading } from "./Loading";
 import { Empty } from "./PageHeader";
+import { glassSurface } from "./theme";
 import { Segmented } from "./Segmented";
 
 type ViewMode = "month" | "timeline";
@@ -186,9 +187,9 @@ export function CalendarPage({
             sx={{
               display: "grid",
               gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
-              borderTop: "1px solid",
-              borderLeft: "1px solid",
-              borderColor: "divider",
+              ...glassSurface,
+              borderRadius: "24px",
+              overflow: "hidden",
             }}
           >
             {WEEKDAYS.map((label, index) => (
@@ -260,11 +261,10 @@ export function CalendarPage({
                           display: "flex",
                           alignItems: "center",
                           gap: 0.4,
-                          px: 0.4,
+                          px: 0.75,
                           py: 0.15,
-                          bgcolor: item.kind === "event" ? "action.hover" : "transparent",
-                          borderLeft: "2px solid",
-                          borderColor: item.kind === "event" ? "info.main" : "primary.main",
+                          borderRadius: "999px",
+                          bgcolor: item.kind === "event" ? "action.selected" : "action.hover",
                         }}
                       >
                         <Typography variant="caption" noWrap sx={{ fontSize: 10.5, lineHeight: 1.35 }}>

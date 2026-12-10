@@ -61,13 +61,8 @@ export function GroupSection() {
         direction="row"
         sx={{
           alignItems: "center",
-          mx: { xs: -2, md: -4 },
-          px: { xs: 2, md: 4 },
           mb: 1.5,
-          pb: 1,
           gap: 1,
-          borderBottom: "1px solid",
-          borderColor: "divider",
         }}
       >
         <Typography variant="h6">グループ</Typography>
@@ -101,7 +96,7 @@ export function GroupSection() {
       <Stack spacing={1}>
         {loading &&
           [0, 1, 2].map((key) => (
-            <Skeleton key={key} variant="rounded" height={84} sx={{ borderRadius: 1 }} />
+            <Skeleton key={key} variant="rounded" height={84} sx={{ borderRadius: "24px" }} />
           ))}
         {!loading &&
           groups.map((group, index) => (

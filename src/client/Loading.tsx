@@ -7,7 +7,7 @@ export function useBusy() {
   return useSyncExternalStore(subscribeBusy, isBusy);
 }
 
-/** 明滅する正方形のドット 3 つ。 */
+/** 明滅する丸いドット 3 つ。 */
 export function BouncingDots() {
   return (
     <Box sx={{ display: "inline-flex", gap: 0.5, alignItems: "center", height: 14 }} aria-hidden>
@@ -17,6 +17,7 @@ export function BouncingDots() {
           sx={{
             width: 6,
             height: 6,
+            borderRadius: "999px",
             bgcolor: "text.primary",
             animation: `ocPulse 1s ease-in-out ${i * 0.14}s infinite`,
           }}
@@ -41,7 +42,7 @@ export function ListSkeleton({ count = 3, height = 72 }: { count?: number; heigh
   return (
     <Stack spacing={1} aria-busy="true" aria-label="読み込み中">
       {Array.from({ length: count }, (_, index) => (
-        <Skeleton key={index} variant="rounded" height={height} sx={{ borderRadius: 1 }} />
+        <Skeleton key={index} variant="rounded" height={height} sx={{ borderRadius: "24px" }} />
       ))}
     </Stack>
   );

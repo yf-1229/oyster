@@ -80,7 +80,7 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
             </Box>
           ))}
         </Stack>
-        <Stack direction="row" spacing={1} sx={{ mt: 5, pt: 3, borderTop: "1px solid", borderColor: "divider" }}>
+        <Stack direction="row" spacing={1} sx={{ mt: 6 }}>
           {others.map((key) => (
             <Button key={key} size="small" variant="outlined" onClick={() => navigate(`/${key}`)}>
               {t(DOC_TITLE_KEYS[key])}

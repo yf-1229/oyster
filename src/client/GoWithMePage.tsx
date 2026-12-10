@@ -19,6 +19,7 @@ import { api } from "./api";
 import { LabelChips } from "./Labels";
 import { Empty, PageHeader } from "./PageHeader";
 import { usePermissions } from "./permissions";
+import { glassSurface } from "./theme";
 
 const SOURCE_LABELS: Record<AiFileResult["source"], string> = {
   manual: "手動ラベル",
@@ -514,9 +515,8 @@ export function GoWithMePage({
                     key={suggestion.fileId}
                     sx={{
                       p: 1.5,
-                      border: "1px solid",
-                      borderRadius: 1,
-                      borderColor: "divider",
+                      ...glassSurface,
+                      borderRadius: "16px",
                       pointerEvents: confirming === suggestion.fileId ? "none" : "auto",
                       opacity: confirming === suggestion.fileId ? 0.6 : 1,
                     }}
