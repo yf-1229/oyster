@@ -82,7 +82,7 @@ export function LineGauge({
   return (
     <Box sx={{ width: "100%", minWidth: 120 }}>
       <Box
-        role="img"
+        role={label ? "img" : undefined}
         aria-label={label}
         sx={{ height: 2, borderRadius: "999px", bgcolor: "border.faint", overflow: "hidden" }}
       >

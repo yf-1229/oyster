@@ -11,6 +11,7 @@ import { TEXT_LIMITS, formatBytes, MAX_FILE_BYTES } from "../shared/limits";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type SessionUser, type TaskStatus } from "../shared/tasks";
 import { api } from "./api";
 import { LimitChip, LineGauge } from "./borders";
+import { borderTokens } from "./theme";
 import { CommentThread } from "./Comments";
 import { describeError } from "./errors";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -298,7 +299,10 @@ export function FileDetailPage({
                 />
               ) : (
                 body ? (
-                  <MarkdownView body={body} />
+                  // 編集権限が無い本文は点罫の面に収める (読むだけ)。
+                  <Box sx={{ border: borderTokens.limit, borderRadius: "16px", p: 1.5 }}>
+                    <MarkdownView body={body} />
+                  </Box>
                 ) : (
                   <Typography color="text.secondary">本文はありません</Typography>
                 )
@@ -318,9 +322,8 @@ export function FileDetailPage({
               sx={{
                 maxWidth: "100%",
                 maxHeight: 480,
-                border: "1px solid",
+                border: borderTokens.line,
                 borderRadius: "16px",
-                borderColor: "divider",
                 display: "block",
               }}
             />

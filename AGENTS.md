@@ -66,7 +66,8 @@ M8 でカレンダー / タイムライン、繰り返しタスク、テンプ�
   manage だけ (`/api/history?groupId=`。owner は user/apiToken 系のみ)。
 - 通知は `/api/notifications` を開いたときに期限分を遅延生成する。ブラウザ通知
   (Web Push) は `VAPID_*` 両設定で有効 (詳細は README)。
-- アップロード上限は files 25MB / LINE 5MB / 議事録 1MB。
+- アップロード上限は files 25MB (`MAX_FILE_BYTES`)、CSV / Tally 取り込み 5MB (`MAX_IMPORT_BYTES` / `MAX_SURVEY_BYTES`)。
+  `MAX_MINUTE_BYTES` (1MB) は定義だけで未使用。LINE 履歴の取り込み画面ももう無い。
 - コメント (`comments` / `comment_reactions`) は task / decision / minute / attachment に付く。
   投稿は `comment.create`、他人の削除は `comment.delete`。`@表示名` はサーバーでメンバーに解決する。
 - タスクのチェックリストは `task_checklist_items`。一覧の `Task.checklist` は `{total, done}`。

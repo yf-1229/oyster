@@ -49,7 +49,7 @@ import type {
 import { SURVEY_DISMISS_REASON_LABELS, SURVEY_DISMISS_REASONS } from "../../shared/domain";
 import { toNumber, type ColumnLabel } from "../../shared/labels";
 import { describeError } from "../errors";
-import { glassSurface } from "../theme";
+import { borderTokens, glassSurface } from "../theme";
 import { fetchFeedback, saveAnalysis, saveFeedback } from "./data";
 import { DonutChart, exportSvgToPng, HorizontalBars, VerticalBars } from "./charts";
 import { exportSurveyPdf, type PdfSection } from "./pdf";
@@ -927,9 +927,8 @@ function AnalysisCard({
           sx={{
             mt: 1,
             p: 1.5,
-            border: "1px solid",
+            border: borderTokens.line,
             borderRadius: "16px",
-            borderColor: "divider",
             "& .MuiChip-root": { borderColor: "warning.main", color: "warning.dark" },
           }}
         >
