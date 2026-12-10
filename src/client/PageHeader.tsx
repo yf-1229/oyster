@@ -1,4 +1,4 @@
-import { Box, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 import { glassSurface, headingRule } from "./theme";
 
@@ -12,46 +12,80 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <Box
-      sx={{
-        mb: 3,
-        display: "flex",
-        flexDirection: { xs: "column", md: "row" },
-        alignItems: { xs: "stretch", md: "flex-end" },
-        gap: 1,
-      }}
-    >
-      <Box sx={{ ...headingRule, flexGrow: 1, minWidth: 0 }}>
-        <Box
-          aria-hidden
-          sx={{
-            width: 20,
-            height: 3,
-            mb: 1.5,
-            borderRadius: "999px",
-            bgcolor: "text.primary",
-          }}
-        />
-        <Typography variant="h3">{title}</Typography>
-        {description && (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            {description}
-          </Typography>
+    <Box sx={{ mb: 3 }}>
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: { xs: "column", md: "row" },
+          alignItems: { xs: "stretch", md: "flex-end" },
+          gap: 1,
+        }}
+      >
+        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+          <Box
+            aria-hidden
+            sx={{
+              width: 20,
+              height: 3,
+              mb: 1.5,
+              borderRadius: "999px",
+              bgcolor: "text.primary",
+            }}
+          />
+          <Typography variant="h3">{title}</Typography>
+          {description && (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              {description}
+            </Typography>
+          )}
+        </Box>
+        {action && (
+          <Box
+            sx={{
+              display: "flex",
+              flexWrap: "wrap",
+              rowGap: 1,
+              alignItems: "center",
+              justifyContent: { xs: "flex-start", md: "flex-end" },
+            }}
+          >
+            {action}
+          </Box>
         )}
       </Box>
-      {action && (
-        <Box
-          sx={{
-            display: "flex",
-            flexWrap: "wrap",
-            rowGap: 1,
-            alignItems: "center",
-            justifyContent: { xs: "flex-start", md: "flex-end" },
-          }}
-        >
-          {action}
-        </Box>
-      )}
+      {/* 見出しの下の 1 本。面の幅いっぱいに引くので、操作ボタンの有無で線の長さが変わらない。 */}
+      <Box sx={headingRule} />
+    </Box>
+  );
+}
+
+/**
+ * 節の見出し。h6・操作・件数を 1 行に並べ、下に必ず細罫を 1 本引く。
+ *
+ * 行の高さを 34px に固定してあるので、ボタンがある節と無い節で罫線の位置が揃う。
+ */
+export function SectionHeader({
+  title,
+  count,
+  action,
+}: {
+  title: string;
+  count?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <Box sx={{ mb: 1.5 }}>
+      <Stack direction="row" sx={{ alignItems: "center", gap: 1, minHeight: 34 }}>
+        <Typography variant="h6">{title}</Typography>
+        <Box sx={{ flexGrow: 1 }} />
+        {action}
+        {count && (
+          <Typography variant="caption" color="text.secondary">
+            {count}
+          </Typography>
+        )}
+      </Stack>
+      <Box sx={headingRule} />
     </Box>
   );
 }

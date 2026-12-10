@@ -21,9 +21,9 @@ import { TEXT_LIMITS } from "../../shared/limits";
 import { api, cacheGet } from "../api";
 import { ListSkeleton } from "../Loading";
 import { MarkdownEditor } from "../MarkdownEditor";
-import { Empty } from "../PageHeader";
+import { Empty, SectionHeader } from "../PageHeader";
 import { useConfirm } from "../confirm";
-import { glassSurface, headingRule } from "../theme";
+import { glassSurface } from "../theme";
 
 type Editing = { mode: "create" } | { mode: "edit"; item: News } | null;
 
@@ -68,29 +68,22 @@ export function NewsSection({ isOwner }: { isOwner: boolean }) {
 
   return (
     <Box>
-      <Stack
-        direction="row"
-        sx={{
-          ...headingRule,
-          alignItems: "center",
-          mb: 1.5,
-          gap: 1,
-        }}
-      >
-        <Typography variant="h6">お知らせ</Typography>
-        <Box sx={{ flexGrow: 1 }} />
-        {isOwner && (
-          <Button
-            variant="contained"
-            size="small"
-            startIcon={<AddIcon />}
-            onClick={() => setEditing({ mode: "create" })}
-            sx={{ height: 34 }}
-          >
-            お知らせ
-          </Button>
-        )}
-      </Stack>
+      <SectionHeader
+        title="お知らせ"
+        action={
+          isOwner ? (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<AddIcon />}
+              onClick={() => setEditing({ mode: "create" })}
+              sx={{ height: 34 }}
+            >
+              お知らせ
+            </Button>
+          ) : undefined
+        }
+      />
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>

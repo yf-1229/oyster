@@ -115,10 +115,15 @@ export const borderTokens = {
   draft: "1.5px dotted var(--oc-border-line)",
 } as const;
 
-/** 見出しの下に必ず引く 1 本。技術文書の節扉と同じ役割。 */
+/**
+ * 見出しの下に必ず引く 1 本。
+ *
+ * 見出しの行に `borderBottom` を付けるのではなく、独立した要素として置く。
+ * 行の中身 (ボタン・件数) の高さで線の位置がずれず、幅も常に面いっぱいに揃う。
+ */
 export const headingRule = {
-  borderBottom: borderTokens.line,
-  pb: 1,
+  borderTop: borderTokens.line,
+  mt: 1.5,
 } as const;
 
 /** 面のぼかし量。ガラスらしさはほぼこの値で決まる。 */

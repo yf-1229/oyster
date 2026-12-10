@@ -23,8 +23,9 @@ import { AdminPage } from "./AdminPage";
 import { PersonalSettingsPage } from "./PersonalSettingsPage";
 import { navigate } from "./router";
 import { Segmented } from "./Segmented";
-import { glassSurface, headingRule } from "./theme";
+import { glassSurface } from "./theme";
 import { DraftChip } from "./borders";
+import { PageHeader, SectionHeader } from "./PageHeader";
 import { VerticalNav } from "./VerticalNav";
 
 type TabKey = "home" | "groups" | "settings" | "integrations";
@@ -186,29 +187,6 @@ export function HomeHub({
 
 type GroupHomeRow = Group & { memberCount: number };
 
-function SectionHeader({ title, count, action }: { title: string; count?: string; action?: React.ReactNode }) {
-  return (
-    <Stack
-      direction="row"
-      sx={{
-        ...headingRule,
-        mb: 1.5,
-        alignItems: "baseline",
-        justifyContent: "space-between",
-      }}
-    >
-      <Typography variant="h6">{title}</Typography>
-      <Box sx={{ flexGrow: 1 }} />
-      {action}
-      {count && (
-        <Typography variant="caption" color="text.secondary">
-          {count}
-        </Typography>
-      )}
-    </Stack>
-  );
-}
-
 function HomeDashboard({
   user,
   tasks,
@@ -257,12 +235,16 @@ function HomeDashboard({
 
   return (
     <Box>
-      <Box sx={{ ...headingRule, mb: 3 }}>
-        <Typography variant="h3">ホーム</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-          {user.name} さん、{loading ? "タスクを確認しています..." : myTasks.length > 0 ? `今日は ${myTasks.length} 件のタスクがあります` : "担当タスクはありません"}
-        </Typography>
-      </Box>
+      <PageHeader
+        title="ホーム"
+        description={`${user.name} さん、${
+          loading
+            ? "タスクを確認しています..."
+            : myTasks.length > 0
+              ? `今日は ${myTasks.length} 件のタスクがあります`
+              : "担当タスクはありません"
+        }`}
+      />
 
       <Box
         sx={{

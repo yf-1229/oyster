@@ -18,9 +18,8 @@ import {
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { Group } from "../../shared/domain";
 import { api, ApiError, cacheGet } from "../api";
-import { Empty } from "../PageHeader";
+import { Empty, SectionHeader } from "../PageHeader";
 import { navigate } from "../router";
-import { headingRule } from "../theme";
 import { DraftChip } from "../borders";
 
 type GroupRow = Group & { memberCount: number };
@@ -58,36 +57,31 @@ export function GroupSection() {
 
   return (
     <Box>
-      <Stack
-        direction="row"
-        sx={{
-          ...headingRule,
-          alignItems: "center",
-          mb: 1.5,
-          gap: 1,
-        }}
-      >
-        <Typography variant="h6">グループ</Typography>
-        <Box sx={{ flexGrow: 1 }} />
-        <Button
-          variant="outlined"
-          size="small"
-          startIcon={<LoginIcon />}
-          onClick={() => setJoining(true)}
-          sx={{ height: 34 }}
-        >
-          招待コードで参加
-        </Button>
-        <Button
-          variant="contained"
-          size="small"
-          startIcon={<AddIcon />}
-          onClick={() => setCreating(true)}
-          sx={{ height: 34 }}
-        >
-          グループを作成
-        </Button>
-      </Stack>
+      <SectionHeader
+        title="グループ"
+        action={
+          <>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<LoginIcon />}
+              onClick={() => setJoining(true)}
+              sx={{ height: 34 }}
+            >
+              招待コードで参加
+            </Button>
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<AddIcon />}
+              onClick={() => setCreating(true)}
+              sx={{ height: 34 }}
+            >
+              グループを作成
+            </Button>
+          </>
+        }
+      />
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
