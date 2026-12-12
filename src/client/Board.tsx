@@ -13,7 +13,6 @@ import LabelOutlinedIcon from "@mui/icons-material/LabelOutlined";
 import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import PersonOutlinedIcon from "@mui/icons-material/PersonOutlined";
 import RepeatIcon from "@mui/icons-material/Repeat";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
@@ -64,7 +63,7 @@ import {
   type TaskDependencyRef,
   type TaskStatus,
 } from "../shared/tasks";
-import { EMPTY_BOARD_FILTER, filterTasks, isFilterActive, type BoardFilter, type SavedView } from "../shared/views";
+import { EMPTY_BOARD_FILTER, filterTasks, isFilterActive, type BoardFilter } from "../shared/views";
 import { formatDueWithWeekday, isOverdue, nowJst, toDateTimeInput } from "../shared/time";
 import { api, ApiError, cacheGet } from "./api";
 import { DateTimeField } from "./DateTimeField";
@@ -167,10 +166,6 @@ export function Board({
   const [search, setSearch] = useState(() => window.location.search);
   const [filter, setFilter] = useState<BoardFilter>(EMPTY_BOARD_FILTER);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
-  const [views, setViews] = useState<SavedView[]>([]);
-  const [saveViewOpen, setSaveViewOpen] = useState(false);
-  const [viewName, setViewName] = useState("");
-  const [viewShared, setViewShared] = useState(false);
   const { can, canManageGroup } = usePermissions();
 
   const query = groupId ? `?groupId=${encodeURIComponent(groupId)}` : "";
@@ -216,56 +211,6 @@ export function Board({
       return fresh && fresh !== current.task ? { mode: "view", task: fresh } : current;
     });
   }, [tasks]);
-
-  // 保存ビューは自分の個人ビュー + グループの共有ビュー。グループが無いボード (ホーム) では使わない。
-  useEffect(() => {
-    if (!groupId) {
-      setViews([]);
-      return;
-    }
-    let cancelled = false;
-    api<{ views: SavedView[] }>(`/views?groupId=${encodeURIComponent(groupId)}`)
-      .then((data) => {
-        if (!cancelled) setViews(data.views);
-      })
-      .catch(() => {
-        if (!cancelled) setViews([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [groupId, version]);
-
-  async function saveCurrentView() {
-    if (!groupId || !viewName.trim()) return;
-    try {
-      await api("/views", {
-        method: "POST",
-        body: JSON.stringify({
-          groupId,
-          name: viewName.trim(),
-          config: filter,
-          shared: viewShared,
-        }),
-      });
-      setSaveViewOpen(false);
-      setViewName("");
-      setViewShared(false);
-      const data = await api<{ views: SavedView[] }>(`/views?groupId=${encodeURIComponent(groupId)}`);
-      setViews(data.views);
-    } catch {
-      setError("ビューを保存できませんでした");
-    }
-  }
-
-  async function deleteView(view: SavedView) {
-    try {
-      await api(`/views/${view.id}`, { method: "DELETE" });
-      setViews((current) => current.filter((item) => item.id !== view.id));
-    } catch {
-      setError("ビューを削除できませんでした");
-    }
-  }
 
   // 通知から /groups/:id?task=:taskId で来たとき、そのタスクの詳細を開く。
   useEffect(() => {
@@ -661,54 +606,7 @@ export function Board({
               クリア
             </Button>
           )}
-          {groupId && (
-            <Button
-              size="small"
-              sx={{ height: 38 }}
-              startIcon={<SaveOutlinedIcon />}
-              onClick={() => {
-                setViewName("");
-                setViewShared(false);
-                setSaveViewOpen(true);
-              }}
-              disabled={!isFilterActive(filter)}
-            >
-              ビュー保存
-            </Button>
-          )}
         </Stack>
-        {groupId && (
-          <Stack
-            direction="row"
-            spacing={0.75}
-            sx={{ mt: 1, flexWrap: "wrap", rowGap: 0.75, alignItems: "center" }}
-          >
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-              保存ビュー
-            </Typography>
-            {views.map((view) => (
-              <Chip
-                key={view.id}
-                size="small"
-                icon={view.shared ? <PeopleAltOutlinedIcon /> : undefined}
-                color={view.shared ? "primary" : "default"}
-                variant={view.shared ? "outlined" : "filled"}
-                label={view.name}
-                onClick={() => setFilter(view.config)}
-                onDelete={
-                  view.shared && view.createdBy !== currentUserId && !canManageGroup
-                    ? undefined
-                    : () => void deleteView(view)
-                }
-              />
-            ))}
-            {views.length === 0 && (
-              <Typography variant="caption" color="text.secondary">
-                絞り込んで保存できます
-              </Typography>
-            )}
-          </Stack>
-        )}
       </Box>
 
       {loading ? (
@@ -782,42 +680,6 @@ export function Board({
           await load();
         }}
       />
-
-      <Dialog open={saveViewOpen} onClose={() => setSaveViewOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle sx={{ fontWeight: 600 }}>ビューを保存</DialogTitle>
-        <DialogContent>
-          <TextField
-            autoFocus
-            fullWidth
-            label="ビュー名"
-            value={viewName}
-            onChange={(event) => setViewName(event.target.value)}
-            sx={{ mt: 1 }}
-          />
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={viewShared}
-                onChange={(event) => setViewShared(event.target.checked)}
-              />
-            }
-            label="グループに共有"
-            sx={{ mt: 1 }}
-          />
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setSaveViewOpen(false)} sx={{ color: "text.secondary" }}>
-            キャンセル
-          </Button>
-          <Button
-            variant="contained"
-            disabled={!viewName.trim()}
-            onClick={() => void saveCurrentView()}
-          >
-            保存
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       <LinkDialog
         state={linkDialog}

@@ -56,7 +56,7 @@ M0〜M8 実装済み。決定事項、audit_logs/ロールバック、TeamRoom D
 markdown エクスポート、go-with-me、グループ段階 (view / edit / manage) の権限、グループ中心の
 マルチテナント化 (`group_members.status` + `groups.invite_code`、`organizations` は内部のみ)、
 お知らせのオーナー専用配信、/home の 4 タブ (ホーム / グループ / 設定 / 連携)。
-M8 でカレンダー / タイムライン、繰り返しタスク、テンプレート、自動化、保存ビュー、
+M8 でカレンダー / タイムライン、繰り返しタスク、テンプレート、自動化、
 メールダイジェスト、アプリ内 `/docs` を追加。セキュリティ確認は `SECURITY.md`。
 
 - `TEAM_ROOM` (DO) と `FILES` (R2) は `wrangler.jsonc` で定義。ローカルでも動く。
@@ -74,8 +74,8 @@ M8 でカレンダー / タイムライン、繰り返しタスク、テンプ�
 - 横断検索は `GET /api/search?q=` と `⌘K` パレット。対象は閲覧できるグループに限る。
 - 繰り返しタスクは `tasks.recurrence` / `recurrence_until`。完了時に `spawnNextOccurrence` が次回を作り、
   `(recurrence_series_id, due_date)` の一意制約で二重生成を防ぐ。
-- テンプレート (`templates`)・自動化 (`automation_rules`)・保存ビュー (`saved_views`) は
-  `/api/templates`・`/api/automations`・`/api/views`。自動化の適用は `src/worker/automation.ts`。
+- テンプレート (`templates`)・自動化 (`automation_rules`) は `/api/templates`・`/api/automations`。
+  自動化の適用は `src/worker/automation.ts`。
 - メールダイジェストは `src/worker/digest.ts` と Cron Trigger (`0 0 * * *`)。`/api/digest/test` で確認できる。
 - 機能ガイドは `src/shared/docs.ts` が正。`/docs` はログイン前後どちらからも開ける (公開ナビ + アプリのヘッダー)。
 - 競合調査と優先度は `docs/competitor-analysis.md`。

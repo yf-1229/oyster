@@ -531,32 +531,3 @@ export const automationOrderInput = z
   })
   .strict();
 
-// --- 保存ビュー ---
-
-export const boardFilterInput = z
-  .object({
-    text: z.string().max(200).default(""),
-    assigneeId: z.string().max(100).default(""),
-    priority: z.union([z.enum(PRIORITIES), z.literal("all")]).default("all"),
-    label: z.string().max(TEXT_LIMITS.label).default(""),
-    overdueOnly: z.boolean().default(false),
-  })
-  .strict();
-
-export const savedViewInput = z
-  .object({
-    groupId: z.string().trim().min(1).max(100),
-    name: z.string().trim().min(1).max(60),
-    config: boardFilterInput,
-    shared: z.boolean().default(false),
-  })
-  .strict();
-
-export const savedViewPatchInput = z
-  .object({
-    name: z.string().trim().min(1).max(60).optional(),
-    config: boardFilterInput.optional(),
-    shared: z.boolean().optional(),
-  })
-  .strict()
-  .refine((value) => Object.keys(value).length > 0, { message: "no fields to update" });

@@ -685,35 +685,6 @@ export const automationRules = sqliteTable(
   (table) => [index("automation_rules_group_idx").on(table.groupId, table.enabled)],
 );
 
-/** ボードの保存ビュー。shared = 1 はグループ共有、0 は個人用。 */
-export const savedViews = sqliteTable(
-  "saved_views",
-  {
-    id: text("id").primaryKey(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    groupId: text("group_id").notNull(),
-    name: text("name").notNull(),
-    config: text("config").notNull().default("{}"),
-    shared: integer("shared", { mode: "boolean" }).notNull().default(false),
-    createdBy: text("created_by")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
-  },
-  (table) => [
-    uniqueIndex("saved_views_personal_unique")
-      .on(table.userId, table.groupId, table.name)
-      .where(sql`${table.shared} = 0`),
-    uniqueIndex("saved_views_shared_unique")
-      .on(table.groupId, table.name)
-      .where(sql`${table.shared} = 1`),
-    index("saved_views_group_idx").on(table.groupId),
-  ],
-);
-
 /**
  * サインアップファネル (issue #29)。外部 SaaS に送らず、この 4 段階だけを D1 に残す。
  * subject_id は匿名 cookie の id またはユーザー id で、expires_at 経過後に NULL にする。

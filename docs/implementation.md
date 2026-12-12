@@ -69,7 +69,7 @@
   結果は `?tab=` / `?file=` / `?task=` / `?survey=` のディープリンクで各画面へ移動する。
 - コメントとチェックリストの変更も `audit_logs` に記録する (履歴からのロールバック対象外)。
 
-## カレンダー・繰り返し・テンプレート・自動化・保存ビュー・ダイジェスト
+## カレンダー・繰り返し・テンプレート・自動化・ダイジェスト
 
 - 機能ガイドは `/docs` (ログイン前後どちらからも開ける)。内容の正は `src/shared/docs.ts`。
 - カレンダー: グループタブの「カレンダー」で月グリッド / タイムラインを切り替える。
@@ -82,14 +82,11 @@
 - 自動化: `automation_rules` の trigger (`task.created` / `task.status_changed`) と
   actions (優先度・ラベル・担当)。適用は `src/worker/automation.ts`。状態変更は行わない (ループ防止)。
   設定タブの「自動化」で管理する (グループ管理者のみ)。
-- 保存ビュー: `saved_views` は絞り込み条件。`shared = 1` はグループ共有、`0` は個人用。
-  `GET/POST/PATCH/DELETE /api/views?groupId=`。`GET` は自分の個人ビュー + グループの共有ビューを返す。
-  共有ビューの変更・削除は作成者かグループ管理者のみ。
 - メールダイジェスト: `user.digest_frequency` / `digest_hour` / `digest_weekday` / `digest_last_sent_at`。
   毎時 (`0 * * * *`) の Cron Trigger で `runDigests` を実行し、各ユーザーの設定した時刻・曜日 (JST) に送る。
   `POST /api/digest/test` で自分宛にテスト送信できる。
   `RESEND_API_KEY` 未設定時は `digest_dev` ログに内容を出す。
-- テンプレート・自動化・保存ビューの変更も `audit_logs` に記録する (ロールバック対象外)。
+- テンプレート・自動化の変更も `audit_logs` に記録する (ロールバック対象外)。
 
 ## 権限
 
@@ -211,7 +208,7 @@ M0〜M8 を実装済み。セキュリティ確認は [`../SECURITY.md`](../SECU
   グループ必須化と `g1` への移行)
 - M7: コメント (@メンション・絵文字リアクション)、タスクのチェックリスト、横断検索と
   `⌘K` コマンドパレット。競合調査は [`competitor-analysis.md`](./competitor-analysis.md)。
-- M8: カレンダー / タイムライン、繰り返しタスク、テンプレート、自動化ルール、保存ビュー、
+- M8: カレンダー / タイムライン、繰り返しタスク、テンプレート、自動化ルール、
   メールダイジェスト、アプリ内の機能ガイド (`/docs`) とログイン前後のリンク。
 
 リアルタイム同期は `GET /api/ws` → TeamRoom Durable Object。書き込みは D1 が正で、

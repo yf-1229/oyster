@@ -34,7 +34,6 @@ import {
   automationInput,
   automationOrderInput,
   meSettingsInput,
-  savedViewInput,
   taskInput,
   templateInput,
 } from "../src/worker/validation";
@@ -417,16 +416,5 @@ describe("new validation schemas", () => {
   it("automationOrderInput は ids の配列を要求する", () => {
     expect(automationOrderInput.safeParse({ groupId: "g1", ids: ["a", "b"] }).success).toBe(true);
     expect(automationOrderInput.safeParse({ groupId: "g1", ids: [] }).success).toBe(false);
-  });
-
-  it("savedViewInput はフィルタの既定値を埋める", () => {
-    const parsed = savedViewInput.safeParse({
-      groupId: "g1",
-      name: "自分の期限切れ",
-      config: { assigneeId: "u1", overdueOnly: true },
-    });
-    expect(parsed.success).toBe(true);
-    expect(parsed.data?.config.priority).toBe("all");
-    expect(parsed.data?.config.text).toBe("");
   });
 });

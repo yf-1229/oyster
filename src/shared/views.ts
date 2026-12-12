@@ -17,29 +17,6 @@ export const EMPTY_BOARD_FILTER: BoardFilter = {
   overdueOnly: false,
 };
 
-export type SavedView = {
-  id: string;
-  groupId: string;
-  name: string;
-  config: BoardFilter;
-  shared: boolean;
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
-};
-
-/**
- * ビューの変更・削除を許可するか。
- * 個人ビューは作成者のみ。共有ビューは作成者かグループ管理者。
- */
-export function canManageSavedView(
-  view: { shared: boolean; createdBy: string },
-  userId: string,
-  groupManager: boolean,
-): boolean {
-  return view.shared ? view.createdBy === userId || groupManager : view.createdBy === userId;
-}
-
 export function isFilterActive(filter: BoardFilter): boolean {
   return (
     filter.text.trim().length > 0 ||
