@@ -417,8 +417,8 @@ export const MESSAGES = {
 
   "docs.templates.title": { ja: "テンプレート", en: "Templates" },
   "docs.templates.summary": {
-    ja: "タスク・決定事項・議事録の入力内容をグループのテンプレートとして保存し、次の入力で再利用できます。",
-    en: "Save input for tasks, decisions, and meeting notes as group templates and reuse them the next time.",
+    ja: "タスク・議事録の入力内容をグループのテンプレートとして保存し、次の入力で再利用できます。",
+    en: "Save input for tasks and meeting notes as group templates and reuse them the next time.",
   },
   "docs.templates.p1": {
     ja: "追加フォーム上部の「テンプレート」から選ぶと内容が流し込まれます。",

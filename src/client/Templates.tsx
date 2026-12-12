@@ -196,7 +196,7 @@ export function TemplatesPanel({ groupId, version }: { groupId: string; version:
     <Box>
       <Typography sx={{ fontSize: 15, fontWeight: 700, mb: 0.5 }}>テンプレート</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        タスク・決定事項・議事録の入力内容を再利用できます。各フォームの「テンプレート」から選べます。
+        タスク・議事録の入力内容を再利用できます。各フォームの「テンプレート」から選べます。
       </Typography>
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -205,7 +205,7 @@ export function TemplatesPanel({ groupId, version }: { groupId: string; version:
       )}
       {templates.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
-          まだテンプレートがありません。タスクや決定事項の追加画面から保存できます。
+          まだテンプレートがありません。タスクや議事録の追加画面から保存できます。
         </Typography>
       ) : (
         <Stack spacing={1}>

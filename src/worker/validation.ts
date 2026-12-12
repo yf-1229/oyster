@@ -417,15 +417,6 @@ export const taskTemplatePayload = z
   })
   .strict();
 
-export const decisionTemplatePayload = z
-  .object({
-    title,
-    body: z.string().max(TEXT_LIMITS.decisionBody).default(""),
-    pinned: z.boolean().default(false),
-    labels: labels.default([]),
-  })
-  .strict();
-
 export const minuteTemplatePayload = z
   .object({
     title,
@@ -436,7 +427,6 @@ export const minuteTemplatePayload = z
 
 export const templatePayloadSchemas = {
   task: taskTemplatePayload,
-  decision: decisionTemplatePayload,
   minute: minuteTemplatePayload,
 } as const;
 
@@ -446,12 +436,6 @@ export const templateInput = z.discriminatedUnion("kind", [
     groupId: z.string().trim().min(1).max(100),
     name: templateName,
     payload: taskTemplatePayload,
-  }).strict(),
-  z.object({
-    kind: z.literal("decision"),
-    groupId: z.string().trim().min(1).max(100),
-    name: templateName,
-    payload: decisionTemplatePayload,
   }).strict(),
   z.object({
     kind: z.literal("minute"),

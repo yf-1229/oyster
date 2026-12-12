@@ -200,7 +200,6 @@ describe("digest", () => {
 describe("template helpers", () => {
   it("kind ごとの必要権限", () => {
     expect(templatePermission("task")).toBe("task.create");
-    expect(templatePermission("decision")).toBe("decision.create");
     expect(templatePermission("minute")).toBe("log.edit");
   });
 

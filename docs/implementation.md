@@ -77,7 +77,7 @@
 - 繰り返しタスク: `tasks.recurrence` (`none` / `daily` / `weekly` / `monthly`) と
   `recurrence_until`。完了にすると次回を自動作成し、`tasks_recurrence_unique`
   (`recurrence_series_id`, `due_date`) で二重生成を防ぐ。担当とチェックリスト (未完了) を引き継ぐ。
-- テンプレート: `templates` にタスク / 決定事項 / 議事録の payload を保存する。
+- テンプレート: `templates` にタスク / 議事録の payload を保存する。
   `GET/POST/PATCH/DELETE /api/templates?groupId=`。各追加フォームの「テンプレート」から適用する。
 - 自動化: `automation_rules` の trigger (`task.created` / `task.status_changed`) と
   actions (優先度・ラベル・担当)。適用は `src/worker/automation.ts`。状態変更は行わない (ループ防止)。

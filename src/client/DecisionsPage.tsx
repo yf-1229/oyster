@@ -33,8 +33,6 @@ import { Empty, PageHeader } from "./PageHeader";
 import { PropertyGrid } from "./PropertyGrid";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
-import { TemplateBar } from "./Templates";
-import type { DecisionTemplatePayload } from "../shared/templates";
 
 type Editing = { mode: "create" } | { mode: "edit"; decision: Decision } | null;
 
@@ -285,25 +283,6 @@ function DecisionDialog({
         <DialogContent>
           <Stack spacing={2}>
             {error && <Alert severity="error">{error}</Alert>}
-            <TemplateBar
-              groupId={groupId}
-              kind="decision"
-              buildPayload={() =>
-                ({
-                  title,
-                  body,
-                  pinned,
-                  labels,
-                }) satisfies DecisionTemplatePayload
-              }
-              onApply={(payload) => {
-                const decision = payload as DecisionTemplatePayload;
-                setTitle(decision.title);
-                setBody(decision.body);
-                setPinned(decision.pinned);
-                setLabels(decision.labels);
-              }}
-            />
             <TextField
               label="タイトル"
               value={title}

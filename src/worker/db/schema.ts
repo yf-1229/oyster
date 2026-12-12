@@ -641,13 +641,13 @@ export const taskDependencies = sqliteTable(
 );
 
 
-/** グループのテンプレート (タスク・決定事項・議事録)。payload は kind ごとの JSON。 */
+/** グループのテンプレート (タスク・議事録)。payload は kind ごとの JSON。 */
 export const templates = sqliteTable(
   "templates",
   {
     id: text("id").primaryKey(),
     groupId: text("group_id").notNull(),
-    kind: text("kind", { enum: ["task", "decision", "minute"] }).notNull(),
+    kind: text("kind", { enum: ["task", "minute"] }).notNull(),
     name: text("name").notNull(),
     payload: text("payload").notNull().default("{}"),
     createdBy: text("created_by")

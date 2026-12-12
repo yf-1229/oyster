@@ -100,9 +100,9 @@ oclabo は「履歴のロールバック」「出欠」「権限の2段階」「
    - 月末は翌月の末日に丸める。`(series_id, due_date)` の一意制約で二重生成を防ぐ。
    - 担当・ラベル・チェックリストを引き継ぎ、`task_recurred` 通知を送る。
 3. **テンプレート**
-   - タスク / 決定事項 / 議事録の payload を `templates` に保存する。
+   - タスク / 議事録の payload を `templates` に保存する。
    - 各追加フォームの上部から適用し、「現在の内容を保存」で作成する。
-   - 適用には既存の作成権限 (`task.create` / `decision.create` / `log.edit`) を使う。
+   - 適用には既存の作成権限 (`task.create` / `log.edit`) を使う。
 4. **自動化ルール**
    - trigger は `task.created` と `task.status_changed`。actions は優先度・ラベル・担当の付与。
    - 状態変更はアクションに含めず、無限ループを避ける。
