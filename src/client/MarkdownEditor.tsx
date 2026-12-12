@@ -654,21 +654,24 @@ export function MarkdownEditor({
           </Typography>
         )}
         <Box sx={{ flexGrow: 1 }} />
-        {maxLength !== undefined && (
-          <Typography variant="caption" color={counter > maxLength ? "error" : "text.secondary"}>
-            {counter.toLocaleString()} / {maxLength.toLocaleString()}
+        {/* 文字数とブロック数は 1 組。折り返しても 2 つが離れすぎないよう間隔を固定する。 */}
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          {maxLength !== undefined && (
+            <Typography variant="caption" color={counter > maxLength ? "error" : "text.secondary"}>
+              {counter.toLocaleString()} / {maxLength.toLocaleString()}
+            </Typography>
+          )}
+          <Typography variant="caption" color="text.secondary">
+            {blocks.length} ブロック
           </Typography>
-        )}
-        <Typography variant="caption" color="text.secondary">
-          {blocks.length} ブロック
-        </Typography>
+        </Stack>
       </Stack>
 
       {/* Word 風リボン: 編集中のブロックと選択範囲に作用する。
           モバイルでは 1 行に収まらないので、書式の選択を詰めて 2 行に折り返す。 */}
       <Stack
         direction="row"
-        spacing={0.5}
+        spacing={{ xs: 0.25, sm: 0.5 }}
         sx={{ mb: 1, alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}
       >
         <TextField
@@ -681,7 +684,7 @@ export function MarkdownEditor({
             if (focusId) changeType(focusId, event.target.value as BlockType);
           }}
           sx={{
-            minWidth: { xs: 96, sm: 118 },
+            minWidth: { xs: 84, sm: 118 },
             "& .MuiOutlinedInput-root": { py: 0.25, bgcolor: "transparent" },
           }}
         >
@@ -811,7 +814,7 @@ export function MarkdownEditor({
             >
               <Stack
                 direction="row"
-                sx={{ width: { xs: 60, sm: 76 }, alignItems: "center", pt: 1, flexShrink: 0 }}
+                sx={{ width: { xs: 52, sm: 76 }, alignItems: "center", pt: 1, flexShrink: 0 }}
               >
                 <IconButton
                   size="small"
@@ -821,7 +824,7 @@ export function MarkdownEditor({
                     opacity: 0,
                     transition: "opacity 100ms",
                     color: "text.secondary",
-                    p: { xs: 0, sm: 0.875 },
+                    p: { xs: 0.5, sm: 0.875 },
                   }}
                   onClick={(event) => setTypeMenu({ id: block.id, anchor: event.currentTarget })}
                 >

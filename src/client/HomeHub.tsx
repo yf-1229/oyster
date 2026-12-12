@@ -293,7 +293,7 @@ function HomeDashboard({
             使い方 — 最新機能ガイド
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            カレンダー、繰り返し、テンプレート、自動化、ダイジェスト、横断検索
+            カレンダー、繰り返し、テンプレート、自動化、横断検索
           </Typography>
         </Box>
         <ChevronRightIcon fontSize="small" sx={{ color: "text.secondary" }} />
