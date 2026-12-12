@@ -77,7 +77,7 @@ import { PageHeader } from "./PageHeader";
 import { boxedInput as sharedBoxedInput, PropertyGrid } from "./PropertyGrid";
 import { useCardOpen } from "./useCardOpen";
 import { useCardDrag, type CardDragPayload } from "./useCardDrag";
-import { glassSurface } from "./theme";
+import { glassSurface, toolbarField } from "./theme";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
 import { TemplateBar } from "./Templates";
@@ -142,13 +142,11 @@ type CardDragApi = {
 export function Board({
   version,
   groupId,
-  groupName,
   currentUserId,
   onOpenFile,
 }: {
   version: number;
   groupId?: string | null;
-  groupName?: string;
   currentUserId?: string | null;
   onOpenFile: (id: string) => void;
 }) {
@@ -563,13 +561,7 @@ export function Board({
 
   return (
     <Box>
-      {groupName ? (
-        <Stack direction="row" sx={{ justifyContent: "flex-end", mb: 1.5 }}>
-          {addAction}
-        </Stack>
-      ) : (
-        <PageHeader title="ボード" description="期限と優先度でタスクを整理します" action={addAction} />
-      )}
+      <PageHeader title="ボード" description="期限と優先度でタスクを整理します" action={addAction} />
 
       {notice && (
         <Alert severity="success" sx={{ mb: 2 }}>
@@ -583,22 +575,34 @@ export function Board({
       )}
 
       <Box sx={{ mb: 2 }}>
-        <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1, alignItems: "center" }}>
+        <Stack
+          direction="row"
+          sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 1 }}
+        >
           <TextField
             size="small"
             placeholder="検索"
             value={filter.text}
             onChange={(event) => setFilter({ ...filter, text: event.target.value })}
-            sx={{ width: 160 }}
+            sx={{ ...toolbarField, width: 160 }}
             slotProps={{ htmlInput: { "aria-label": "タスクを検索" } }}
           />
           <TextField
             select
             size="small"
-            label="担当"
             value={filter.assigneeId}
             onChange={(event) => setFilter({ ...filter, assigneeId: event.target.value })}
-            sx={{ minWidth: 130 }}
+            sx={{ ...toolbarField, minWidth: 140 }}
+            slotProps={{
+              select: {
+                displayEmpty: true,
+                renderValue: (value: unknown) =>
+                  value === ""
+                    ? "担当: 全員"
+                    : (members.find((member) => member.id === value)?.name ?? "担当"),
+                inputProps: { "aria-label": "担当で絞り込む" },
+              },
+            }}
           >
             <MenuItem value="">全員</MenuItem>
             {members.map((member) => (
@@ -610,12 +614,21 @@ export function Board({
           <TextField
             select
             size="small"
-            label="優先度"
             value={filter.priority}
             onChange={(event) =>
               setFilter({ ...filter, priority: event.target.value as Priority | "all" })
             }
-            sx={{ minWidth: 110 }}
+            sx={{ ...toolbarField, minWidth: 130 }}
+            slotProps={{
+              select: {
+                displayEmpty: true,
+                renderValue: (value: unknown) =>
+                  value === "all"
+                    ? "優先度: すべて"
+                    : `優先度: ${PRIORITY_LABELS[value as Priority]}`,
+                inputProps: { "aria-label": "優先度で絞り込む" },
+              },
+            }}
           >
             <MenuItem value="all">すべて</MenuItem>
             {PRIORITIES.map((value) => (
@@ -629,10 +642,11 @@ export function Board({
             placeholder="ラベル"
             value={filter.label}
             onChange={(event) => setFilter({ ...filter, label: event.target.value })}
-            sx={{ width: 120 }}
+            sx={{ ...toolbarField, width: 130 }}
             slotProps={{ htmlInput: { "aria-label": "ラベルで絞り込む" } }}
           />
           <FormControlLabel
+            sx={{ height: 38, m: 0, pl: 0.5 }}
             control={
               <Checkbox
                 size="small"
@@ -643,13 +657,14 @@ export function Board({
             label="期限切れのみ"
           />
           {isFilterActive(filter) && (
-            <Button size="small" onClick={() => setFilter(EMPTY_BOARD_FILTER)}>
+            <Button size="small" sx={{ height: 38 }} onClick={() => setFilter(EMPTY_BOARD_FILTER)}>
               クリア
             </Button>
           )}
           {groupId && (
             <Button
               size="small"
+              sx={{ height: 38 }}
               startIcon={<SaveOutlinedIcon />}
               onClick={() => {
                 setViewName("");

@@ -27,6 +27,7 @@ import { LinkifyText } from "./LinkifyText";
 import { ListSkeleton } from "./Loading";
 import { formatDueWithWeekday } from "../shared/time";
 import { Empty, PageHeader } from "./PageHeader";
+import { toolbarField } from "./theme";
 import { boxedInput, PropertyGrid } from "./PropertyGrid";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
@@ -104,10 +105,12 @@ function MinutesPanel({ version, groupId }: { version: number; groupId: string |
     <Box>
       <Stack direction="row" spacing={1.5} sx={{ mb: 2, alignItems: "center" }}>
         <TextField
-          label="キーワード"
           size="small"
+          placeholder="キーワードで絞り込む"
           value={q}
           onChange={(event) => setQ(event.target.value)}
+          sx={{ ...toolbarField, width: 240 }}
+          slotProps={{ htmlInput: { "aria-label": "議事録をキーワードで絞り込む" } }}
         />
         <Box sx={{ flexGrow: 1 }} />
         {can("log.edit") && (

@@ -38,7 +38,7 @@ import { GoWithMePage } from "./GoWithMePage";
 import { HistoryPage } from "./HistoryPage";
 import { Loading } from "./Loading";
 import { LogsPage } from "./LogsPage";
-import { PageHeader } from "./PageHeader";
+import { PageHeader, SectionScope } from "./PageHeader";
 import { navigate } from "./router";
 import { usePermissions } from "./permissions";
 import { Segmented } from "./Segmented";
@@ -355,9 +355,9 @@ export function GroupView({
               version={version}
             />
           ) : (
-            <>
+            <SectionScope>
               {tab === "board" && (
-                <Board version={version} groupId={groupId} groupName={group?.name} currentUserId={userId} onOpenFile={openFile} />
+                <Board version={version} groupId={groupId} currentUserId={userId} onOpenFile={openFile} />
               )}
               {tab === "calendar" && (
                 <CalendarPage
@@ -427,7 +427,7 @@ export function GroupView({
                   )}
                 </Box>
               )}
-            </>
+            </SectionScope>
           )}
           </Box>
         </Box>

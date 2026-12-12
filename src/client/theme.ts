@@ -116,6 +116,17 @@ export const borderTokens = {
 } as const;
 
 /**
+ * 画面の上に横並びで置く操作要素 (絞り込み・設定の帯)。高さと角丸をそろえる。
+ *
+ * MUI の `label` は入力の上に浮くので、ラベル付きの入力 (58px) とボタン (38px) を
+ * 同じ行に並べると背が揃わない。帯の中では label を使わず、placeholder で示す。
+ */
+export const toolbarField = {
+  "& .MuiOutlinedInput-root": { height: 38, borderRadius: "999px" },
+  "& .MuiInputBase-input": { fontSize: 13.5 },
+} as const;
+
+/**
  * 見出しの下に必ず引く 1 本。
  *
  * 見出しの行に `borderBottom` を付けるのではなく、独立した要素として置く。

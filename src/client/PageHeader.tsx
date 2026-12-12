@@ -1,6 +1,17 @@
 import { Box, Stack, Typography } from "@mui/material";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { glassSurface, headingRule } from "./theme";
+
+/**
+ * 見出しの大きさの階層。グループ画面のように「ページ (グループ) の中にタブがある」
+ * 場所では、タブ側の見出しを h6 に落として二重の h3 を作らない。
+ */
+const HeaderScope = createContext<"page" | "section">("page");
+
+/** この内側の PageHeader を節の見出し (h6) として描く。 */
+export function SectionScope({ children }: { children: ReactNode }) {
+  return <HeaderScope.Provider value="section">{children}</HeaderScope.Provider>;
+}
 
 export function PageHeader({
   title,
@@ -11,28 +22,31 @@ export function PageHeader({
   description?: string;
   action?: ReactNode;
 }) {
+  const scope = useContext(HeaderScope);
   return (
     <Box sx={{ mb: 3 }}>
       <Box
         sx={{
           display: "flex",
           flexDirection: { xs: "column", md: "row" },
-          alignItems: { xs: "stretch", md: "flex-end" },
+          alignItems: scope === "section" ? "center" : { xs: "stretch", md: "flex-end" },
           gap: 1,
         }}
       >
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-          <Box
-            aria-hidden
-            sx={{
-              width: 20,
-              height: 3,
-              mb: 1.5,
-              borderRadius: "999px",
-              bgcolor: "text.primary",
-            }}
-          />
-          <Typography variant="h3">{title}</Typography>
+          {scope === "page" && (
+            <Box
+              aria-hidden
+              sx={{
+                width: 20,
+                height: 3,
+                mb: 1.5,
+                borderRadius: "999px",
+                bgcolor: "text.primary",
+              }}
+            />
+          )}
+          <Typography variant={scope === "section" ? "h6" : "h3"}>{title}</Typography>
           {description && (
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
               {description}
