@@ -30,7 +30,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   FormControlLabel,
   FormGroup,
   IconButton,
@@ -78,6 +77,7 @@ import { PageHeader } from "./PageHeader";
 import { boxedInput as sharedBoxedInput, PropertyGrid } from "./PropertyGrid";
 import { useCardOpen } from "./useCardOpen";
 import { useCardDrag, type CardDragPayload } from "./useCardDrag";
+import { glassSurface, toolbarField } from "./theme";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
 import { TemplateBar } from "./Templates";
@@ -142,13 +142,11 @@ type CardDragApi = {
 export function Board({
   version,
   groupId,
-  groupName,
   currentUserId,
   onOpenFile,
 }: {
   version: number;
   groupId?: string | null;
-  groupName?: string;
   currentUserId?: string | null;
   onOpenFile: (id: string) => void;
 }) {
@@ -563,13 +561,7 @@ export function Board({
 
   return (
     <Box>
-      {groupName ? (
-        <Stack direction="row" sx={{ justifyContent: "flex-end", mb: 1.5 }}>
-          {addAction}
-        </Stack>
-      ) : (
-        <PageHeader title="ボード" description="期限と優先度でタスクを整理します" action={addAction} />
-      )}
+      <PageHeader title="ボード" description="期限と優先度でタスクを整理します" action={addAction} />
 
       {notice && (
         <Alert severity="success" sx={{ mb: 2 }}>
@@ -583,22 +575,34 @@ export function Board({
       )}
 
       <Box sx={{ mb: 2 }}>
-        <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1, alignItems: "center" }}>
+        <Stack
+          direction="row"
+          sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 1 }}
+        >
           <TextField
             size="small"
             placeholder="検索"
             value={filter.text}
             onChange={(event) => setFilter({ ...filter, text: event.target.value })}
-            sx={{ width: 160 }}
+            sx={{ ...toolbarField, width: 160 }}
             slotProps={{ htmlInput: { "aria-label": "タスクを検索" } }}
           />
           <TextField
             select
             size="small"
-            label="担当"
             value={filter.assigneeId}
             onChange={(event) => setFilter({ ...filter, assigneeId: event.target.value })}
-            sx={{ minWidth: 130 }}
+            sx={{ ...toolbarField, minWidth: 140 }}
+            slotProps={{
+              select: {
+                displayEmpty: true,
+                renderValue: (value: unknown) =>
+                  value === ""
+                    ? "担当: 全員"
+                    : (members.find((member) => member.id === value)?.name ?? "担当"),
+                inputProps: { "aria-label": "担当で絞り込む" },
+              },
+            }}
           >
             <MenuItem value="">全員</MenuItem>
             {members.map((member) => (
@@ -610,12 +614,21 @@ export function Board({
           <TextField
             select
             size="small"
-            label="優先度"
             value={filter.priority}
             onChange={(event) =>
               setFilter({ ...filter, priority: event.target.value as Priority | "all" })
             }
-            sx={{ minWidth: 110 }}
+            sx={{ ...toolbarField, minWidth: 130 }}
+            slotProps={{
+              select: {
+                displayEmpty: true,
+                renderValue: (value: unknown) =>
+                  value === "all"
+                    ? "優先度: すべて"
+                    : `優先度: ${PRIORITY_LABELS[value as Priority]}`,
+                inputProps: { "aria-label": "優先度で絞り込む" },
+              },
+            }}
           >
             <MenuItem value="all">すべて</MenuItem>
             {PRIORITIES.map((value) => (
@@ -629,10 +642,11 @@ export function Board({
             placeholder="ラベル"
             value={filter.label}
             onChange={(event) => setFilter({ ...filter, label: event.target.value })}
-            sx={{ width: 120 }}
+            sx={{ ...toolbarField, width: 130 }}
             slotProps={{ htmlInput: { "aria-label": "ラベルで絞り込む" } }}
           />
           <FormControlLabel
+            sx={{ height: 38, m: 0, pl: 0.5 }}
             control={
               <Checkbox
                 size="small"
@@ -643,13 +657,14 @@ export function Board({
             label="期限切れのみ"
           />
           {isFilterActive(filter) && (
-            <Button size="small" onClick={() => setFilter(EMPTY_BOARD_FILTER)}>
+            <Button size="small" sx={{ height: 38 }} onClick={() => setFilter(EMPTY_BOARD_FILTER)}>
               クリア
             </Button>
           )}
           {groupId && (
             <Button
               size="small"
+              sx={{ height: 38 }}
               startIcon={<SaveOutlinedIcon />}
               onClick={() => {
                 setViewName("");
@@ -702,7 +717,7 @@ export function Board({
         <Box
           sx={{
             display: { xs: "block", md: "flex" },
-            gap: 0,
+            gap: 1.5,
             // 列は一番高い列まで伸ばす。落とせる場所を列の下端まで広げるため
             // (flex-start だと、カードが少ない列は下の余白に落とせない)。
             alignItems: "stretch",
@@ -897,17 +912,16 @@ function Column({
         flex: { md: "0 0 320px" },
         width: { xs: "100%", md: "auto" },
         scrollSnapAlign: { md: "start" },
-        bgcolor: over ? "action.hover" : "transparent",
-        borderRight: { md: "1px solid" },
-        borderBottom: { xs: "1px solid" },
-        borderColor: "divider",
-        px: { xs: 0, sm: 1.5 },
-        pt: { sm: 1.5 },
+        ...glassSurface,
+        borderRadius: "24px",
+        bgcolor: over ? "action.selected" : "background.paper",
+        px: { xs: 1.5, sm: 1.75 },
+        pt: { xs: 1.5, sm: 1.75 },
         pb: 1,
+        mb: { xs: 1.5, md: 0 },
         display: "flex",
         flexDirection: "column",
         transition: "background-color 120ms",
-        "&:last-child": { borderRight: 0, borderBottom: 0 },
       }}
     >
       <Stack
@@ -915,12 +929,7 @@ function Column({
         sx={{
           alignItems: "center",
           justifyContent: "space-between",
-          mx: { xs: 0, sm: -1.5 },
-          px: { xs: 0, sm: 1.5 },
-          pb: 1,
           mb: 1.5,
-          borderBottom: "1px solid",
-          borderColor: "divider",
         }}
       >
         <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
@@ -948,7 +957,7 @@ function Column({
         ))}
         {files.length > 0 && (
           <Box sx={{ pt: 0.5 }}>
-            <Divider sx={{ mb: 1 }} />
+            <Box sx={{ height: 8 }} />
             <Typography
               variant="caption"
               color="text.secondary"
@@ -979,16 +988,11 @@ function Column({
           onClick={onAdd}
           sx={{
             mt: 1,
-            mx: { xs: 0, sm: -1.5 },
             justifyContent: "flex-start",
             color: "text.secondary",
             fontSize: 13,
             fontWeight: 500,
-            border: 0,
-            borderTop: "1px solid",
-            borderColor: "divider",
             px: 1.5,
-            "&:hover": { bgcolor: "action.hover", borderColor: "divider" },
           }}
         >
           タスクを追加
@@ -1214,7 +1218,7 @@ function LinkDialog({
               width: 44,
               height: 44,
               border: "1px solid",
-              borderRadius: 1,
+              borderRadius: "999px",
               borderColor: "divider",
               bgcolor: "action.hover",
               display: "grid",
@@ -1230,7 +1234,7 @@ function LinkDialog({
               width: 44,
               height: 44,
               border: "1px solid",
-              borderRadius: 1,
+              borderRadius: "999px",
               borderColor: "divider",
               bgcolor: "action.hover",
               display: "grid",
@@ -1490,7 +1494,7 @@ function TaskCard({
         ...(mine && {
           bgcolor: "action.selected",
           border: "1px solid",
-          borderRadius: 1,
+          borderRadius: "16px",
           borderColor: "primary.main",
           "&:hover": { bgcolor: "action.selected" },
         }),
@@ -2106,6 +2110,7 @@ function TaskDetailDialog({
                     sx={{
                       width: 8,
                       height: 8,
+                      borderRadius: "999px",
                       bgcolor: priorityColor[task.priority],
                       ml: 1,
                     }}
@@ -2134,22 +2139,25 @@ function TaskDetailDialog({
           </Stack>
           {task && (
             <>
-              <Divider />
-              <TaskDependencies
-                task={task}
-                tasks={tasks}
-                onChanged={onChanged}
-                onOpenTask={onOpenTask}
-              />
-              <Divider />
-              <TaskChecklist task={task} version={version} onChanged={onChanged} />
-              <Divider />
-              <CommentThread
-                targetType="task"
-                targetId={task.id}
-                version={version}
-                dense
-              />
+              <Box sx={{ ...glassSurface, borderRadius: "20px", p: 1.5 }}>
+                <TaskDependencies
+                  task={task}
+                  tasks={tasks}
+                  onChanged={onChanged}
+                  onOpenTask={onOpenTask}
+                />
+              </Box>
+              <Box sx={{ ...glassSurface, borderRadius: "20px", p: 1.5 }}>
+                <TaskChecklist task={task} version={version} onChanged={onChanged} />
+              </Box>
+              <Box sx={{ ...glassSurface, borderRadius: "20px", p: 1.5 }}>
+                <CommentThread
+                  targetType="task"
+                  targetId={task.id}
+                  version={version}
+                  dense
+                />
+              </Box>
             </>
           )}
         </Stack>
@@ -2371,7 +2379,7 @@ function TaskDialog({
               sx={plainInput}
             />
 
-            <Divider />
+            <Box sx={{ height: 12 }} />
 
             <PropertyGrid
               cells={[
@@ -2545,7 +2553,7 @@ function TaskDialog({
               <Box
                 sx={{
                   border: "1px solid",
-                  borderRadius: 1,
+                  borderRadius: "16px",
                   borderColor: "divider",
                   maxHeight: 200,
                   overflow: "auto",

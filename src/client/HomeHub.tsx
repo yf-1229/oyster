@@ -3,7 +3,7 @@ import ExtensionOutlinedIcon from "@mui/icons-material/ExtensionOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
-import { Alert, Box, Chip, Skeleton, Stack, Tab, Tabs, Typography } from "@mui/material";
+import { Alert, Box, Chip, Skeleton, Stack, Typography } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
 import {
   PRIORITY_LABELS,
@@ -23,6 +23,9 @@ import { AdminPage } from "./AdminPage";
 import { PersonalSettingsPage } from "./PersonalSettingsPage";
 import { navigate } from "./router";
 import { Segmented } from "./Segmented";
+import { glassSurface } from "./theme";
+import { DraftChip } from "./borders";
+import { PageHeader, SectionHeader } from "./PageHeader";
 import { VerticalNav } from "./VerticalNav";
 
 type TabKey = "home" | "groups" | "settings" | "integrations";
@@ -119,38 +122,30 @@ export function HomeHub({
       </Box>
 
       <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-        <Tabs
-          value={tab}
-          onChange={(_, value: TabKey) => selectTab(value)}
-          variant="scrollable"
-          scrollButtons={false}
-          allowScrollButtonsMobile
+        <Box
           sx={{
             display: { xs: "flex", md: "none" },
             mx: { xs: -2, md: 0 },
+            px: 2,
             mb: 3,
             position: { xs: "sticky", md: "static" },
-            top: { xs: 56, md: 0 },
+            top: { xs: 72, md: 0 },
             zIndex: 10,
-            bgcolor: "background.paper",
-            borderBottom: "1px solid",
-            borderColor: "divider",
-            "& .MuiTab-root": { alignItems: "center", gap: 0.5 },
+            overflowX: "auto",
+            scrollbarWidth: "none",
           }}
         >
-          {tabs.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Tab
-                key={item.key}
-                value={item.key}
-                label={item.label}
-                icon={<Icon sx={{ fontSize: 18 }} />}
-                iconPosition="start"
-              />
-            );
-          })}
-        </Tabs>
+          <Segmented
+            ariaLabel="メインナビゲーション"
+            value={tab}
+            onChange={selectTab}
+            items={tabs.map((item) => ({
+              value: item.key,
+              label: item.label,
+              icon: <item.icon sx={{ fontSize: 18 }} />,
+            }))}
+          />
+        </Box>
 
         {/* タブを切り替えるたびに中身が浮き上がる */}
         <Box key={tab} sx={{ animation: "ocFadeUp 300ms cubic-bezier(0.22, 1, 0.36, 1) both" }}>
@@ -191,32 +186,6 @@ export function HomeHub({
 }
 
 type GroupHomeRow = Group & { memberCount: number };
-
-function SectionHeader({ title, count, action }: { title: string; count?: string; action?: React.ReactNode }) {
-  return (
-    <Stack
-      direction="row"
-      sx={{
-        mx: { xs: -2, md: -4 },
-        px: { xs: 2, md: 4 },
-        pb: 1,
-        alignItems: "baseline",
-        justifyContent: "space-between",
-        borderBottom: "1px solid",
-        borderColor: "divider",
-      }}
-    >
-      <Typography variant="h6">{title}</Typography>
-      <Box sx={{ flexGrow: 1 }} />
-      {action}
-      {count && (
-        <Typography variant="caption" color="text.secondary">
-          {count}
-        </Typography>
-      )}
-    </Stack>
-  );
-}
 
 function HomeDashboard({
   user,
@@ -266,25 +235,23 @@ function HomeDashboard({
 
   return (
     <Box>
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="h3">ホーム</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-          {user.name} さん、{loading ? "タスクを確認しています..." : myTasks.length > 0 ? `今日は ${myTasks.length} 件のタスクがあります` : "担当タスクはありません"}
-        </Typography>
-      </Box>
+      <PageHeader
+        title="ホーム"
+        description={`${user.name} さん、${
+          loading
+            ? "タスクを確認しています..."
+            : myTasks.length > 0
+              ? `今日は ${myTasks.length} 件のタスクがあります`
+              : "担当タスクはありません"
+        }`}
+      />
 
       <Box
         sx={{
-          ml: { xs: -1, md: -3 },
-          mr: { xs: -1, md: -4 },
           mb: 4,
           display: "grid",
           gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" },
-          gap: "1px",
-          bgcolor: "divider",
-          borderTop: "1px solid",
-          borderBottom: "1px solid",
-          borderColor: "divider",
+          gap: 1.5,
         }}
       >
         {stats.map((stat, index) => (
@@ -312,9 +279,10 @@ function HomeDashboard({
           px: 2,
           py: 1.75,
           mb: 4,
-          border: "1px solid",
-          borderColor: "divider",
+          ...glassSurface,
+          borderRadius: "24px",
           bgcolor: "background.paper",
+          overflow: "hidden",
           cursor: "pointer",
           "&:hover": { bgcolor: "action.hover" },
           "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
@@ -357,15 +325,14 @@ function HomeDashboard({
         sx={{
           mt: 2,
           mb: 5,
-          border: "1px solid",
-          borderRadius: 1,
-          borderColor: "divider",
-          bgcolor: "background.paper",
+          display: "flex",
+          flexDirection: "column",
+          gap: 1,
         }}
       >
         {groupsLoading &&
           [0, 1].map((key) => (
-            <Box key={key} sx={{ px: 2, py: 2.25, borderBottom: "1px solid", borderColor: "divider" }}>
+            <Box key={key} sx={{ ...glassSurface, borderRadius: "20px", px: 2, py: 2.25 }}>
               <Skeleton width="38%" height={20} />
               <Skeleton width="18%" height={16} sx={{ mt: 1 }} />
             </Box>
@@ -387,11 +354,11 @@ function HomeDashboard({
                 px: 2,
                 py: 1.5,
                 cursor: "pointer",
-                borderBottom: "1px solid",
-                borderColor: "divider",
+                ...glassSurface,
+                borderRadius: "20px",
+                bgcolor: "background.paper",
                 transition: "background-color 140ms ease",
                 "&:hover": { bgcolor: "action.hover" },
-                "&:last-of-type": { borderBottom: 0 },
                 "&:focus-visible": {
                   outline: "2px solid",
                   outlineColor: "primary.main",
@@ -408,9 +375,9 @@ function HomeDashboard({
                   justifyContent: "center",
                   flexShrink: 0,
                   border: "1px solid",
-                  borderRadius: 1,
+                  borderRadius: "16px",
                   borderColor: "divider",
-                  bgcolor: "background.default",
+                  bgcolor: "background.paper",
                   color: "text.secondary",
                 }}
               >
@@ -422,14 +389,12 @@ function HomeDashboard({
                   {group.memberCount} 人
                 </Typography>
               </Box>
-              {group.memberStatus === "pending" && (
-                <Chip size="small" label="承認待ち" sx={{ height: 22, fontSize: 11 }} />
-              )}
+              {group.memberStatus === "pending" && <DraftChip label="承認待ち" />}
               <ChevronRightIcon sx={{ color: "text.secondary", fontSize: 20 }} />
             </Box>
           ))}
         {!groupsLoading && groups.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 2 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ ...glassSurface, borderRadius: "20px", px: 2, py: 2 }}>
             参加しているグループはありません
           </Typography>
         )}
@@ -441,15 +406,14 @@ function HomeDashboard({
         sx={{
           mt: 2,
           mb: 5,
-          border: "1px solid",
-          borderRadius: 1,
-          borderColor: "divider",
-          bgcolor: "background.paper",
+          display: "flex",
+          flexDirection: "column",
+          gap: 1,
         }}
       >
         {loading &&
           [0, 1, 2].map((key) => (
-            <Box key={key} sx={{ px: 2, py: 2.25, borderBottom: "1px solid", borderColor: "divider" }}>
+            <Box key={key} sx={{ ...glassSurface, borderRadius: "20px", px: 2, py: 2.25 }}>
               <Skeleton width="45%" height={20} />
               <Skeleton width="30%" height={16} sx={{ mt: 1 }} />
             </Box>
@@ -463,12 +427,12 @@ function HomeDashboard({
               sx={{
                 px: 2,
                 py: 1.5,
-                borderBottom: "1px solid",
-                borderColor: "divider",
+                ...glassSurface,
+                borderRadius: "20px",
+                bgcolor: "background.paper",
                 transition: "background-color 140ms ease",
                 animation: `ocFadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(index, 8) * 40}ms both`,
                 "&:hover": { bgcolor: "action.hover" },
-                "&:last-child": { borderBottom: 0 },
               }}
             >
               <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", columnGap: 1, rowGap: 0.75 }}>
@@ -499,7 +463,7 @@ function HomeDashboard({
           );
         })}
         {!loading && myTasks.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 2 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ ...glassSurface, borderRadius: "20px", px: 2, py: 2 }}>
             担当タスクはありません
           </Typography>
         )}
@@ -514,7 +478,9 @@ function StatTile({ label, value, alert, sx }: { label: string; value?: number; 
   return (
     <Box
       sx={{
+        ...glassSurface,
         p: 2.25,
+        borderRadius: "24px",
         bgcolor: "background.paper",
         ...sx,
       }}

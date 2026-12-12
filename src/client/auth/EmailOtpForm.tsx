@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Divider, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
 import { useEffect, useState, type FormEvent } from "react";
 import { authClient } from "../auth-client";
 import { useLocale } from "../i18n";
@@ -215,12 +215,10 @@ export function EmailOtpForm({
       <Typography
         variant="caption"
         color="text.secondary"
-        sx={{ display: "block", mt: 2, lineHeight: 1.6, textAlign: "center" }}
+        sx={{ display: "block", mt: 2, mb: 2.5, lineHeight: 1.6, textAlign: "center" }}
       >
         {sent ? t("auth.captionSent") : isSignup ? t("auth.captionSignup") : t("auth.captionLogin")}
       </Typography>
-
-      <Divider sx={{ my: 2.5 }} />
 
       <GoogleButton
         label={isSignup ? t("auth.googleSignup") : t("auth.google")}

@@ -1,57 +1,28 @@
-import { Box, Button } from "@mui/material";
+import type { ReactNode } from "react";
+import { GlassTabs } from "./liquid-glass/glass-tabs";
 
-/** 角ばったセグメント。外枠はヘアライン、選択側はインク塗り。 */
+/**
+ * セグメント。実体は Liquid Glass の GlassTabs で、選択位置がガラスのレンズとして
+ * 滑って移動する (キーボードの矢印キーと radiogroup の挙動は @ui-sdk/react 側)。
+ */
 export function Segmented<T extends string>({
   value,
   onChange,
   items,
+  ariaLabel = "表示切り替え",
 }: {
   value: T;
   onChange: (value: T) => void;
-  items: { value: T; label: string }[];
+  items: { value: T; label: string; icon?: ReactNode }[];
+  ariaLabel?: string;
 }) {
   return (
-    <Box
-      role="tablist"
-      sx={{
-        display: "inline-flex",
-        gap: 0.5,
-        p: 0.5,
-        border: "1px solid",
-        borderColor: "divider",
-        borderRadius: 1,
-        bgcolor: "background.paper",
-      }}
-    >
-      {items.map((item) => {
-        const selected = item.value === value;
-        return (
-          <Button
-            key={item.value}
-            role="tab"
-            aria-selected={selected}
-            size="small"
-            onClick={() => onChange(item.value)}
-            sx={{
-              minWidth: 0,
-              px: 2,
-              py: 0.25,
-              fontSize: 13,
-              borderRadius: 0.75,
-              fontWeight: selected ? 600 : 400,
-              color: selected ? "primary.contrastText" : "text.secondary",
-              bgcolor: selected ? "primary.main" : "transparent",
-              border: 0,
-              "&:hover": {
-                bgcolor: selected ? "primary.main" : "action.hover",
-                border: 0,
-              },
-            }}
-          >
-            {item.label}
-          </Button>
-        );
-      })}
-    </Box>
+    <GlassTabs
+      aria-label={ariaLabel}
+      value={value}
+      onValueChange={onChange}
+      options={items}
+      size="md"
+    />
   );
 }

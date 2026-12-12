@@ -3,13 +3,15 @@ import CheckCircleOutlinedIcon from "@mui/icons-material/CheckCircleOutlined";
 import CloudDoneOutlinedIcon from "@mui/icons-material/CloudDoneOutlined";
 import CloudOffOutlinedIcon from "@mui/icons-material/CloudOffOutlined";
 import DownloadIcon from "@mui/icons-material/Download";
-import { Alert, Box, Chip, Divider, IconButton, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Chip, IconButton, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AttachmentDetail } from "../shared/domain";
 import { isSpreadsheetFile } from "../shared/files";
-import { TEXT_LIMITS } from "../shared/limits";
+import { TEXT_LIMITS, formatBytes, MAX_FILE_BYTES } from "../shared/limits";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type SessionUser, type TaskStatus } from "../shared/tasks";
 import { api } from "./api";
+import { LimitChip, LineGauge } from "./borders";
+import { borderTokens } from "./theme";
 import { CommentThread } from "./Comments";
 import { describeError } from "./errors";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -191,7 +193,7 @@ export function FileDetailPage({
             sx={{ height: 22, fontSize: 11 }}
           />
         ) : (
-          <Chip size="small" label="閲覧のみ" variant="outlined" sx={{ height: 22, fontSize: 11 }} />
+          <LimitChip label="閲覧のみ" />
         )}
         <Box sx={{ flexGrow: 1 }} />
         {!file.url && (
@@ -205,6 +207,17 @@ export function FileDetailPage({
           </IconButton>
         )}
       </Stack>
+
+      {/* 上限 25MB のうち、このファイルが使っている分を罫線 1 本で示す。 */}
+      {file.size > 0 && (
+        <Box sx={{ mb: 1.5 }}>
+          <LineGauge
+            value={file.size}
+            max={MAX_FILE_BYTES}
+            label={`${formatBytes(file.size)} / ${formatBytes(MAX_FILE_BYTES)}`}
+          />
+        </Box>
+      )}
 
       {error && (
         <Alert severity="error" sx={{ mb: 1.5 }}>
@@ -286,14 +299,21 @@ export function FileDetailPage({
                 />
               ) : (
                 body ? (
-                  <MarkdownView body={body} />
+                  // 編集権限が無い本文は点罫の面に収める (読むだけ)。
+                  <Box sx={{ border: borderTokens.limit, borderRadius: "16px", p: 1.5 }}>
+                    <MarkdownView body={body} />
+                  </Box>
                 ) : (
                   <Typography color="text.secondary">本文はありません</Typography>
                 )
               )}
             </>
           ) : spreadsheet ? (
-            <SpreadsheetPreview attachment={file} />
+            /* 格子 (表) は丸い面の内側に収める。面そのものは SpreadsheetPreview が持つので、
+               ここでは角をクリップするだけにして二重の面を作らない。 */
+            <Box sx={{ borderRadius: "24px", overflow: "hidden" }}>
+              <SpreadsheetPreview attachment={file} />
+            </Box>
           ) : image ? (
             <Box
               component="img"
@@ -302,9 +322,8 @@ export function FileDetailPage({
               sx={{
                 maxWidth: "100%",
                 maxHeight: 480,
-                border: "1px solid",
-                borderRadius: 1,
-                borderColor: "divider",
+                border: borderTokens.line,
+                borderRadius: "16px",
                 display: "block",
               }}
             />
@@ -315,8 +334,9 @@ export function FileDetailPage({
           )}
         </Box>
 
-        <Divider sx={{ mt: 2 }} />
-        <CommentThread targetType="attachment" targetId={file.id} version={version} />
+        <Box sx={{ mt: 2 }}>
+          <CommentThread targetType="attachment" targetId={file.id} version={version} />
+        </Box>
       </Stack>
     </Box>
   );

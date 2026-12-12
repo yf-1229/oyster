@@ -1,7 +1,8 @@
-import { Box, Button, Container, Divider, Stack, Typography } from "@mui/material";
+import { Box, Button, Container, Stack, Typography } from "@mui/material";
 import { PRODUCT_NAME } from "../shared/brand";
 import { useLocale } from "./i18n";
 import { PublicNav } from "./PublicNav";
+import { glassSurface } from "./theme";
 
 /**
  * 公開の無料βページ。ログイン不要。/pricing。
@@ -47,9 +48,9 @@ export function PricingPage() {
               key={fact.id}
               sx={{
                 p: { xs: 2.5, md: 3 },
+                ...glassSurface,
+                borderRadius: "24px",
                 bgcolor: "background.paper",
-                border: "1px solid",
-                borderColor: "divider",
               }}
             >
               <Typography
@@ -59,11 +60,10 @@ export function PricingPage() {
                 {t(`pricing.facts.${fact.id}.label` as const)}
               </Typography>
               <Typography
-                sx={{ mt: 0.5, mb: 1, fontSize: { xs: 22, md: 24 }, fontWeight: 600, letterSpacing: "-0.02em" }}
+                sx={{ mt: 0.5, mb: 2, fontSize: { xs: 22, md: 24 }, fontWeight: 600, letterSpacing: "-0.02em" }}
               >
                 {t(`pricing.facts.${fact.id}.value` as const)}
               </Typography>
-              <Divider sx={{ mb: 1.5 }} />
               <Typography variant="body2" color="text.secondary">
                 {t(`pricing.facts.${fact.id}.body` as const)}
               </Typography>
@@ -75,9 +75,9 @@ export function PricingPage() {
           sx={{
             mt: { xs: 4, md: 6 },
             p: { xs: 2.5, md: 3 },
+            ...glassSurface,
+            borderRadius: "24px",
             bgcolor: "background.paper",
-            border: "1px solid",
-            borderColor: "divider",
           }}
         >
           <Typography variant="h6" sx={{ mb: 1 }}>
@@ -92,9 +92,10 @@ export function PricingPage() {
           sx={{
             mt: { xs: 2, md: 3 },
             p: { xs: 2.5, md: 3 },
-            bgcolor: "background.paper",
-            border: "1px solid",
+            ...glassSurface,
+            borderRadius: "24px",
             borderColor: "text.primary",
+            bgcolor: "background.paper",
           }}
         >
           <Typography variant="h6" sx={{ mb: 0.5 }}>

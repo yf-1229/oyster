@@ -134,6 +134,68 @@
 - ラベル一括提案は `labels = '[]'` のファイルだけを対象にする。手動で付けたラベルは上書きせず、
   ラベリングのために AI へ送らない。
 
+## UI — Liquid Glass
+
+画面の質感は [Liquid Glass UI](https://liquidglass.onemorethink.dev) のコンポーネントで作る。
+npm 配布は無いので `src/client/liquid-glass/` に**丸ごとコピー**してある。上流の更新は
+レジストリ (`https://liquidglass.onemorethink.dev/r/liquid-glass.json`) を取り直して差し替える。
+
+- 見た目の値 (シェーダ定数・スプリング) は上流が正。**エンジンのファイルは編集しない**。
+  変えるのは props と `className` だけ。
+- コピーしたファイルのうち型エラーが出る 16 本の先頭にだけ `// @ts-nocheck` を足してある。
+  理由はこのリポジトリの `noUncheckedIndexedAccess` だけで、上流はその前提で書かれていない。
+  型を外しているので、glass の props を変えたときは画面側の型検査に頼りすぎないこと。
+- 依存: `tailwindcss` と `@tailwindcss/vite` (v4)、`@ui-sdk/core` / `@ui-sdk/react`
+  (0.1.0-beta.13・キーボード / ARIA / pending の挙動の提供元)。
+- Tailwind は `src/client/glass.css` で theme / utilities / **preflight (base レイヤー)** を読む。
+  MUI の emotion はレイヤー外なので常に preflight に勝つ。だから MUI の見た目は変わらず、
+  glass 側の `<button>` は UA 既定の枠線が消える。preflight をレイヤー無しで読むと MUI が壊れる。
+- `dark:` は MUI の `colorSchemeSelector: "class"` に合わせて `html.dark` を見る。
+- `index.html` の `.oc-wallpaper` (壁紙) は必須。単色の上ではガラスは何も屈折できず、
+  ただの白い板になる。色は `glass.css` の `--oc-wallpaper`。
+- ガラスが使えないとき (WebGL2 なし・reduced motion・最初のフレーム前) は各コンポーネントが
+  CSS のフォールバック見た目に落ちる。真っ白な箱にはならない。
+- `theme.ts` の MUI 側の見た目は、そのフォールバックと同じ「白の半透明 + 背景のぼかし + 細い縁」
+  に揃えてある。まだ glass コンポーネントへ置き換えていない画面も、置き換え済みの画面と同じ
+  質感で動く。色は branchead の系列トークンのままで、色を持つのは破壊的操作の赤だけ
+  (`test/design-tokens.test.ts` が許可色を検査している)。
+
+### 形の決まり
+
+- 操作要素 (ボタン・チップ・タブ・入力・バッジ) は `"999px"` の丸。面 (カード・一覧の行・
+  パネル) は `"20px"`〜`"24px"`、ダイアログは `"32px"`。
+- 角丸は **px 文字列**で書く。数値を書くと `theme.shape.borderRadius` (14) の乗算になり、
+  24px のつもりの面が 336px のカプセルになる。
+
+### 罫線
+
+「ガラスは面、罫線は構造」。面のぼかしと影は残し、線は強弱と種類で 3 つの情報を運ぶ。
+濃さの正本は `glass.css` の `--oc-border-strong` / `--oc-border-line` / `--oc-border-faint`
+(light / dark それぞれ)。`theme.ts` の `borderTokens` と `headingRule` を経由して使う。
+
+| 線 | 意味 | 用途 |
+| --- | --- | --- |
+| 太罫 (`strong` 1.5px solid) | 構造の骨格 | カード・表・セクションの外枠 |
+| 細罫 (`line` 1px solid) | 内部の区切り | 表の行、見出しの下 |
+| 淡罫 (`faint` 1px solid) | 気配だけ | 入れ子の面、まだ何も無い場所 |
+| 点罫 (`limit` dashed) | 機能的な限界 = 先に進めない | 閲覧専用の面、権限外の操作 |
+| 破罫 (`draft` dotted) | 仮の状態 | 承認待ち (pending)、下書き |
+
+- 面 (`glassSurface`) の縁は太罫。屈折の上に載るので、1px では輪郭が読めない。
+- ページ見出しとセクションタイトルの下には必ず細罫を 1 本引く (`headingRule`)。
+  技術文書の節扉と同じで、見出しと本文の境目を線に任せる。
+- 表は見出しの下が太罫、行間が細罫 (`MuiTableHead` / `MuiTableCell` / `borderCollapse: collapse`)。
+  格子は丸い面の内側に `overflow: "hidden"` で収め、外側に直角の線を出さない。
+- 一覧の行は 1 行ずつ `glassSurface` の丸い面にして `gap` で離すのを既定にする。
+  罫線で行を切るのは表と、行の高さを揃えたい密度の高い一覧だけ。
+- 区切りは `borderTokens` を `sx` で引く。`<Divider>` は使わない (`MuiDivider` の既定の
+  見た目には頼らない)。
+
+置き換え済み: アプリのヘッダー (浮いているガラスのバー)、`VerticalNav` (GlassTabs の縦置き)、
+`Segmented` (GlassTabs)、ホームの統計タイルと一覧の面、ログイン / 新規登録の枠。
+未置き換えの画面は MUI のまま (テーマでガラスの質感になる)。ボードやカレンダーの
+行・面を個別に glass へ寄せる作業は残っている。
+
 ## マイルストーン
 
 M0〜M8 を実装済み。セキュリティ確認は [`../SECURITY.md`](../SECURITY.md)。

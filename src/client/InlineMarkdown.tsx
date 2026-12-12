@@ -1,6 +1,7 @@
 import { Box, Link as MuiLink, Typography } from "@mui/material";
 import { parseBlocks, type Block } from "../shared/docblocks";
 import { tokenizeInline } from "../shared/inlinemarkdown";
+import { glassSurface } from "./theme";
 /** 1 行のテキストを太字・リンク等を含む React ノードにして返す。 */
 export function InlineMarkdown({ text }: { text: string }) {
   return (
@@ -27,7 +28,7 @@ export function InlineMarkdown({ text }: { text: string }) {
                   fontSize: 13,
                   bgcolor: "action.hover",
                   px: 0.5,
-                  borderRadius: 0.5,
+                  borderRadius: "999px",
                 }}
               >
                 {token.text}
@@ -89,7 +90,8 @@ export function MarkdownView({ body }: { body: string }) {
       {blocks.map((block) => {
         if (block.type === "number") numberIndex += 1;
         else numberIndex = 0;
-        const indent = block.type === "quote" ? 1.25 : 0;
+        const isQuote = block.type === "quote";
+        const isCode = block.type === "code";
         // 元の番号 (`3.` から始まる一覧など) を尊重し、無ければ通し番号にする。
         const bulletText =
           block.type === "bullet"
@@ -112,13 +114,12 @@ export function MarkdownView({ body }: { body: string }) {
               whiteSpace: block.type === "code" ? "pre-wrap" : undefined,
               mt: block.type === "h1" ? 2 : block.type.startsWith("h") ? 1.5 : undefined,
               mb: 1,
-              pl: indent * 2,
-              borderLeft: block.type === "quote" ? "3px solid" : undefined,
-              borderColor: block.type === "quote" ? "divider" : undefined,
-              bgcolor: block.type === "code" ? "action.hover" : undefined,
-              px: block.type === "code" ? 1.5 : undefined,
-              py: block.type === "code" ? 1 : undefined,
-              color: block.type === "quote" ? "text.secondary" : undefined,
+              // 引用は左の縦罫線ではなく、丸い面で包んで示す。
+              ...(isQuote ? { ...glassSurface, borderRadius: "16px", px: 1.5, py: 0.75 } : undefined),
+              ...(isCode
+                ? { bgcolor: "action.hover", borderRadius: "16px", px: 1.5, py: 1 }
+                : undefined),
+              color: isQuote ? "text.secondary" : undefined,
             }}
           >
             {bulletText ? (

@@ -290,7 +290,7 @@ export function PersonalSettingsPage({
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             期限が近いタスク、7日以内のイベント (出欠未回答)、新しい決定事項をまとめてメールします。
           </Typography>
-          <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: "flex-end", flexWrap: "wrap", rowGap: 1 }}>
             <TextField
               select
               size="small"

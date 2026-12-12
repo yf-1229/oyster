@@ -2,6 +2,7 @@ import { Box, Button, Container, Stack, Typography } from "@mui/material";
 import { PRODUCT_NAME } from "../shared/brand";
 import { useLocale } from "./i18n";
 import { navigate } from "./router";
+import { glassSurface } from "./theme";
 
 /** ログアウト状態で表示する上部ナビ。浮いたピルバー。 */
 export function PublicNav({ current }: { current: "overview" | "preview" | "docs" | "pricing" }) {
@@ -24,10 +25,10 @@ export function PublicNav({ current }: { current: "overview" | "preview" | "docs
             height: 52,
             alignItems: "center",
             gap: 1,
+            ...glassSurface,
+            borderRadius: "999px",
             bgcolor: "background.paper",
-            borderBottom: "1px solid",
-            borderColor: "divider",
-            px: 1,
+            px: 1.5,
             overflow: "hidden",
           }}
         >

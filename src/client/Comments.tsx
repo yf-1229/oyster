@@ -14,7 +14,6 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
-  Divider,
   IconButton,
   Menu,
   MenuItem,
@@ -35,6 +34,7 @@ import { useConfirm } from "./confirm";
 import { LinkifyText } from "./LinkifyText";
 import { BouncingDots } from "./Loading";
 import { usePermissions } from "./permissions";
+import { borderTokens, glassSurface } from "./theme";
 
 type ThreadResponse = {
   comments: Comment[];
@@ -220,7 +220,17 @@ export function CommentThread({
           まだコメントはありません。質問や補足を残せます。
         </Typography>
       ) : (
-        <Stack divider={<Divider flexItem />} sx={{ mb: 1.5 }}>
+        <Stack
+          sx={{
+            ...glassSurface,
+            borderRadius: "24px",
+            bgcolor: "background.paper",
+            overflow: "hidden",
+            px: 1.5,
+            py: 0.5,
+            mb: 1.5,
+          }}
+        >
           {comments.map((comment) => {
             const initial = (comment.author?.name ?? "?").slice(0, 1).toUpperCase();
             const edited = comment.updatedAt !== comment.createdAt;
@@ -402,9 +412,12 @@ export function CommentThread({
           </Stack>
         </Box>
       ) : (
-        <Typography variant="caption" color="text.secondary">
-          閲覧のみのためコメントは投稿できません。
-        </Typography>
+        // 権限の外は点罫。線で「ここから先には進めない」と言う。
+        <Box sx={{ border: borderTokens.limit, borderRadius: "16px", px: 1.5, py: 1 }}>
+          <Typography variant="caption" color="text.secondary">
+            閲覧のみのためコメントは投稿できません。
+          </Typography>
+        </Box>
       )}
 
       <Menu

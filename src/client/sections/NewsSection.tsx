@@ -21,8 +21,9 @@ import { TEXT_LIMITS } from "../../shared/limits";
 import { api, cacheGet } from "../api";
 import { ListSkeleton } from "../Loading";
 import { MarkdownEditor } from "../MarkdownEditor";
-import { Empty } from "../PageHeader";
+import { Empty, SectionHeader } from "../PageHeader";
 import { useConfirm } from "../confirm";
+import { glassSurface } from "../theme";
 
 type Editing = { mode: "create" } | { mode: "edit"; item: News } | null;
 
@@ -67,33 +68,22 @@ export function NewsSection({ isOwner }: { isOwner: boolean }) {
 
   return (
     <Box>
-      <Stack
-        direction="row"
-        sx={{
-          alignItems: "center",
-          mx: { xs: -2, md: -4 },
-          px: { xs: 2, md: 4 },
-          mb: 1.5,
-          pb: 1,
-          gap: 1,
-          borderBottom: "1px solid",
-          borderColor: "divider",
-        }}
-      >
-        <Typography variant="h6">お知らせ</Typography>
-        <Box sx={{ flexGrow: 1 }} />
-        {isOwner && (
-          <Button
-            variant="contained"
-            size="small"
-            startIcon={<AddIcon />}
-            onClick={() => setEditing({ mode: "create" })}
-            sx={{ height: 34 }}
-          >
-            お知らせ
-          </Button>
-        )}
-      </Stack>
+      <SectionHeader
+        title="お知らせ"
+        action={
+          isOwner ? (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<AddIcon />}
+              onClick={() => setEditing({ mode: "create" })}
+              sx={{ height: 34 }}
+            >
+              お知らせ
+            </Button>
+          ) : undefined
+        }
+      />
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -101,9 +91,9 @@ export function NewsSection({ isOwner }: { isOwner: boolean }) {
         </Alert>
       )}
 
-      <Stack spacing={0}>
+      <Stack spacing={1.5}>
         {loading && (
-          <Box sx={{ p: 2, borderBottom: "1px solid", borderColor: "divider" }}>
+          <Box sx={{ ...glassSurface, p: 2, borderRadius: "24px" }}>
             <ListSkeleton count={2} height={72} />
           </Box>
         )}
@@ -112,10 +102,9 @@ export function NewsSection({ isOwner }: { isOwner: boolean }) {
             <Card
             key={item.id}
             sx={{
+              ...glassSurface,
               p: 2,
-              border: 0,
-              borderBottom: "1px solid",
-              borderColor: "divider",
+              borderRadius: "24px",
               animation: `ocFadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(index, 8) * 40}ms backwards`,
             }}
           >

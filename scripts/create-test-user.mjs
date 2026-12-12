@@ -4,10 +4,11 @@
  *
  * 作るもの:
  *   user            email_verified=1 / status=active / role=guest
- *   organizations   テスト用グループ (1 ユーザー 1 組織)
- *   organization_roles  Admin (is_admin) と 一般
- *   organization_members 上のユーザーを Admin / active で所属
- *   groups / group_members / group_member_levels  「全体」グループ (manage)
+ *   organizations / organization_members  内部のテナント境界 (active で所属)
+ *   groups / group_members / group_member_levels  「全体」グループを manage で
+ *
+ * 役職 (organization_roles) は段階 (group_member_levels) へ移行済みなので作らない。
+ * 実効権限はグループの段階だけで決まる。
  *
  * `--local` だけを使うので本番 D1 には触らない。何度実行しても同じ状態になる。
  * ログインは通常どおりメール OTP (RESEND_API_KEY 未設定なら dev サーバーのログに
@@ -22,14 +23,6 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  ADMIN_ROLE_NAME,
-  ADMIN_ROLE_PERMISSIONS,
-  GENERAL_ROLE_NAME,
-  GENERAL_ROLE_PERMISSIONS,
-  PERMISSION_KEYS,
-  isOrgPermission,
-} from "../src/shared/permissions.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DATABASE = "oclabo";
@@ -118,18 +111,11 @@ function q(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
 
-/** 既定の権限セット (src/worker/orgs.ts の serializeRolePermissions と同じ)。 */
-function permissionsJson(keys) {
-  return JSON.stringify(PERMISSION_KEYS.filter((key) => keys.includes(key) && !isOrgPermission(key)));
-}
-
 const now = Math.floor(Date.now() / 1000);
 const hash = createHash("sha256").update(`oclabo-test-user:${email}`).digest("hex");
 // 何度実行しても同じ行に当たるよう、ID はメールから決める。
 const userId = `tu${hash.slice(0, 30)}`;
 const orgId = `to_${hash.slice(0, 26)}`;
-const adminRoleId = `tr_${hash.slice(0, 24)}a`;
-const generalRoleId = `tr_${hash.slice(0, 24)}g`;
 const groupId = `tg_${hash.slice(0, 26)}`;
 let inviteCode = "";
 for (let i = 0; i < 10; i += 1) {
@@ -156,30 +142,36 @@ sql(
 // ---------------------------------------------------------------------------
 // 2. 組織 (所属が無いときだけ作る。1 ユーザー 1 組織)
 // ---------------------------------------------------------------------------
-const [membership] = sql(
-  `select org_id, status from organization_members where user_id = ${q(uid)} order by created_at limit 1;`,
-);
+const [existingOrg] = sql(`select id, name from organizations where id = ${q(orgId)}`);
+const [existingGroup] = sql(`select id, invite_code from groups where id = ${q(groupId)}`);
+const createdOrg = !existingOrg;
+const createdGroup = !existingGroup;
 
-let createdOrg = false;
-if (!membership) {
-  const adminPermissions = permissionsJson(ADMIN_ROLE_PERMISSIONS);
-  const generalPermissions = permissionsJson(GENERAL_ROLE_PERMISSIONS);
+// 組織は内部のテナント境界。グループ 1 つにつき 1 組織 (groups.org_id)。
+if (createdOrg) {
   sql(
-    `insert into organizations (id, name, description, invite_code, created_by, created_at, updated_at)
-     values (${q(orgId)}, ${q(orgName)}, ${q("テスト用の組織です。")}, ${q(inviteCode)}, ${q(uid)}, ${now}, ${now});
-     insert into organization_roles (id, org_id, name, permissions, position, is_admin, created_at, updated_at)
-     values
-       (${q(adminRoleId)}, ${q(orgId)}, ${q(ADMIN_ROLE_NAME)}, ${q(adminPermissions)}, 0, 1, ${now}, ${now}),
-       (${q(generalRoleId)}, ${q(orgId)}, ${q(GENERAL_ROLE_NAME)}, ${q(generalPermissions)}, 1, 0, ${now}, ${now});
-     insert into organization_members (org_id, user_id, role_id, status, created_at, updated_at)
-     values (${q(orgId)}, ${q(uid)}, ${q(adminRoleId)}, 'active', ${now}, ${now});
-     insert into groups (id, org_id, name, description, position, is_public, created_at, updated_at)
-     values (${q(groupId)}, ${q(orgId)}, ${q("全体")}, ${q("組織全体のグループです。")}, 0, 1, ${now}, ${now});
-     insert into group_members (group_id, user_id) values (${q(groupId)}, ${q(uid)});
-     insert into group_member_levels (group_id, user_id, level) values (${q(groupId)}, ${q(uid)}, 'manage');`,
+    `insert into organizations (id, name, description, created_by, created_at, updated_at)
+     values (${q(orgId)}, ${q(orgName)}, ${q("テスト用の組織です。")}, ${q(uid)}, ${now}, ${now});`,
   );
-  createdOrg = true;
 }
+if (createdGroup) {
+  sql(
+    `insert into groups (id, org_id, name, description, position, invite_code, created_at, updated_at)
+     values (${q(groupId)}, ${q(orgId)}, ${q("全体")}, ${q("組織全体のグループです。")}, 0, ${q(inviteCode)}, ${now}, ${now});`,
+  );
+}
+// 承認済みの参加と段階。何度流しても manage / active に戻す。
+sql(
+  `insert into organization_members (org_id, user_id, role_id, status, created_at, updated_at)
+   values (${q(orgId)}, ${q(uid)}, null, 'active', ${now}, ${now})
+   on conflict(org_id, user_id) do update set status = 'active', updated_at = ${now};
+   insert into group_members (group_id, user_id, status)
+   values (${q(groupId)}, ${q(uid)}, 'active')
+   on conflict(group_id, user_id) do update set status = 'active';
+   insert into group_member_levels (group_id, user_id, level)
+   values (${q(groupId)}, ${q(uid)}, 'manage')
+   on conflict(group_id, user_id) do update set level = 'manage';`,
+);
 
 // ---------------------------------------------------------------------------
 // 3. 確認と案内
@@ -194,11 +186,12 @@ const [check] = sql(
 const authUrl = devVar("BETTER_AUTH_URL") || "http://localhost:5173";
 
 const [orgRow] = sql(
-  `select o.name as org_name, o.invite_code as invite_code,
-          r.name as role_name, m.status as status
+  `select o.name as org_name, m.status as status,
+          g.name as group_name, g.invite_code as invite_code,
+          (select level from group_member_levels where group_id = g.id and user_id = ${q(uid)}) as level
    from organization_members m
    join organizations o on o.id = m.org_id
-   left join organization_roles r on r.id = m.role_id
+   left join groups g on g.org_id = o.id
    where m.user_id = ${q(uid)} limit 1;`,
 );
 
@@ -210,8 +203,8 @@ console.log(
     `  email : ${email}`,
     `  name  : ${name}`,
     `  user  : ${uid} (role=${existingUser?.role ?? "guest"}, status=active, email_verified=1)`,
-    `  org   : ${orgRow?.org_name ?? orgName}${orgRow?.role_name ? ` / 役職 ${orgRow.role_name}` : ""}` +
-      `${orgRow?.status ? ` (${orgRow.status})` : ""}${createdOrg ? " — 新規作成" : ""}`,
+    `  org   : ${orgRow?.org_name ?? orgName}${orgRow?.status ? ` (${orgRow.status})` : ""}${createdOrg ? " — 新規作成" : ""}`,
+    `  group : ${orgRow?.group_name ?? "全体"} / 段階 ${orgRow?.level ?? "manage"}${createdGroup ? " — 新規作成" : ""}`,
     orgRow?.invite_code ? `  招待コード: ${orgRow.invite_code}` : "",
     "",
     `  確認: 所属 ${check?.memberships ?? 0} 件 / グループ ${check?.groups ?? 0} 件 / 認証済み ${check?.verified ?? 0}`,

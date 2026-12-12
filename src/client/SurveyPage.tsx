@@ -8,7 +8,6 @@ import {
   Box,
   Button,
   Card,
-  Divider,
   IconButton,
   Stack,
   Typography,
@@ -315,7 +314,6 @@ export function SurveyPage({
                     </Stack>
                   </Card>
                 ))}
-                <Divider sx={{ mb: 1 }} />
               </Stack>
             )}
             <SurveyAnalyze

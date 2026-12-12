@@ -38,12 +38,14 @@ import { GoWithMePage } from "./GoWithMePage";
 import { HistoryPage } from "./HistoryPage";
 import { Loading } from "./Loading";
 import { LogsPage } from "./LogsPage";
-import { PageHeader } from "./PageHeader";
+import { PageHeader, SectionScope } from "./PageHeader";
 import { navigate } from "./router";
 import { usePermissions } from "./permissions";
 import { Segmented } from "./Segmented";
 import { SettingsPage } from "./SettingsPage";
 import { SurveyPage } from "./SurveyPage";
+import { borderTokens, glassSurface } from "./theme";
+import { LimitChip } from "./borders";
 import { VerticalNav } from "./VerticalNav";
 import { useConfirm } from "./confirm";
 
@@ -110,7 +112,7 @@ export function GroupView({
   const [fileId, setFileId] = useState<string | null>(null);
   const [fileDirty, setFileDirty] = useState(false);
 
-  const { can, canManageGroup } = usePermissions();
+  const { can, canManageGroup, level } = usePermissions();
   const confirmDialog = useConfirm();
   const showSettings = canManageGroup || can("export.run");
 
@@ -271,7 +273,12 @@ export function GroupView({
       >
         ホームに戻る
       </Button>
-      <PageHeader title={group?.name ?? "グループ"} description={group?.description ?? undefined} />
+      <PageHeader
+        title={group?.name ?? "グループ"}
+        description={group?.description ?? undefined}
+        // 閲覧のみの段階では、この面の先で編集できないことを点罫で示す。
+        action={level === "view" ? <LimitChip label="閲覧のみ" /> : undefined}
+      />
 
       {/* Admin でないメンバーは自分で抜けられる (Admin はメンバー設定から除外する) */}
       {group?.isMember && !canManageGroup && (
@@ -311,14 +318,15 @@ export function GroupView({
             allowScrollButtonsMobile
             sx={{
               display: { xs: "flex", md: "none" },
-              mx: { xs: -2, md: 0 },
               mb: 3,
               position: { xs: "sticky", md: "static" },
               top: { xs: 56, md: 0 },
               zIndex: 10,
+              ...glassSurface,
+              borderRadius: "999px",
               bgcolor: "background.paper",
-              borderBottom: "1px solid",
-              borderColor: "divider",
+              p: 0.5,
+              "& .MuiTabs-flexContainer": { gap: 0.5 },
               "& .MuiTab-root": { alignItems: "center", gap: 0.5 },
             }}
           >
@@ -347,9 +355,9 @@ export function GroupView({
               version={version}
             />
           ) : (
-            <>
+            <SectionScope>
               {tab === "board" && (
-                <Board version={version} groupId={groupId} groupName={group?.name} currentUserId={userId} onOpenFile={openFile} />
+                <Board version={version} groupId={groupId} currentUserId={userId} onOpenFile={openFile} />
               )}
               {tab === "calendar" && (
                 <CalendarPage
@@ -419,7 +427,7 @@ export function GroupView({
                   )}
                 </Box>
               )}
-            </>
+            </SectionScope>
           )}
           </Box>
         </Box>
@@ -534,7 +542,7 @@ function GroupMembersPanel({
         <Stack
           direction={{ xs: "column", sm: "row" }}
           spacing={1}
-          sx={{ alignItems: { sm: "center" }, mb: 2, p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1 }}
+          sx={{ alignItems: { sm: "center" }, mb: 2, p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: "20px" }}
         >
           <Box sx={{ flexGrow: 1, minWidth: 0 }}>
             <Typography sx={{ fontSize: 14, fontWeight: 600 }}>招待コード</Typography>
@@ -556,7 +564,7 @@ function GroupMembersPanel({
 
       <Typography
         variant="subtitle2"
-        sx={{ mb: 1, pb: 0.5, color: "text.secondary", fontWeight: 600, borderBottom: "1px solid", borderColor: "divider" }}
+        sx={{ mb: 1, color: "text.secondary", fontWeight: 600 }}
       >
         承認待ち ({pending.length})
       </Typography>
@@ -564,7 +572,7 @@ function GroupMembersPanel({
         {pending.map((member) => (
           <Box
             key={member.userId}
-            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1 }}
+            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: borderTokens.draft, borderRadius: "20px" }}
           >
             <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: "action.hover", color: "primary.main" }}>
               {member.name.slice(0, 1).toUpperCase()}
@@ -604,7 +612,7 @@ function GroupMembersPanel({
 
       <Typography
         variant="subtitle2"
-        sx={{ mb: 1, pb: 0.5, color: "text.secondary", fontWeight: 600, borderBottom: "1px solid", borderColor: "divider" }}
+        sx={{ mb: 1, color: "text.secondary", fontWeight: 600 }}
       >
         メンバー ({active.length})
       </Typography>
@@ -612,7 +620,7 @@ function GroupMembersPanel({
         {active.map((member) => (
           <Box
             key={member.userId}
-            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1 }}
+            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: borderTokens.line, borderRadius: "20px" }}
           >
             <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: "action.hover", color: "primary.main" }}>
               {member.name.slice(0, 1).toUpperCase()}
