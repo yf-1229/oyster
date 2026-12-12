@@ -332,6 +332,13 @@ export const theme = createTheme({
           WebkitBackdropFilter: FROST_HEAVY,
           boxShadow: "0 40px 90px rgba(11, 16, 20, 0.22), 0 2px 10px rgba(11, 16, 20, 0.08)",
           animation: "ocGlassIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both",
+          // モバイルは縁を 8px だけ残して画面いっぱいに使う。32px ずつ余白を取ると
+          // 入力欄が 260px 程度まで狭まり、リボンやブロックの編集が入らない。
+          "@media (max-width:599.95px)": {
+            margin: 8,
+            borderRadius: "24px",
+            maxHeight: "calc(100dvh - 16px)",
+          },
         },
       },
     },
@@ -432,6 +439,13 @@ export const theme = createTheme({
           backgroundColor: alpha("#ffffff", 0.4),
           backdropFilter: "blur(12px) saturate(160%)",
           WebkitBackdropFilter: "blur(12px) saturate(160%)",
+          // 複数行の入力は 1 行の入力ではなく「面」なので、カプセルにしない。
+          // 999px のままだと本文欄の左右が丸く削れて、入力できる幅も狭く見える。
+          "&.MuiInputBase-multiline": {
+            borderRadius: "16px",
+            padding: "10px 14px",
+            alignItems: "flex-start",
+          },
           "& .MuiOutlinedInput-notchedOutline": {
             border: "1px solid",
             borderColor: "var(--mui-palette-divider)",

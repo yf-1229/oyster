@@ -605,7 +605,11 @@ export function MarkdownEditor({
         p: 1,
       }}
     >
-      <Stack direction="row" spacing={0.5} sx={{ mb: 1, alignItems: "center" }}>
+      <Stack
+        direction="row"
+        spacing={0.5}
+        sx={{ mb: 1, alignItems: "center", flexWrap: "wrap", rowGap: 0.5 }}
+      >
         <Tooltip title="元に戻す">
           <span>
             <IconButton size="small" aria-label="元に戻す" disabled={!canUndo} onClick={undo}>
@@ -660,7 +664,8 @@ export function MarkdownEditor({
         </Typography>
       </Stack>
 
-      {/* Word 風リボン: 編集中のブロックと選択範囲に作用する */}
+      {/* Word 風リボン: 編集中のブロックと選択範囲に作用する。
+          モバイルでは 1 行に収まらないので、書式の選択を詰めて 2 行に折り返す。 */}
       <Stack
         direction="row"
         spacing={0.5}
@@ -675,7 +680,10 @@ export function MarkdownEditor({
           onChange={(event) => {
             if (focusId) changeType(focusId, event.target.value as BlockType);
           }}
-          sx={{ minWidth: 118, "& .MuiOutlinedInput-root": { py: 0.25, bgcolor: "transparent" } }}
+          sx={{
+            minWidth: { xs: 96, sm: 118 },
+            "& .MuiOutlinedInput-root": { py: 0.25, bgcolor: "transparent" },
+          }}
         >
           {BLOCK_TYPES.map((item) => (
             <MenuItem key={item.type} value={item.type}>
@@ -758,7 +766,13 @@ export function MarkdownEditor({
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
         slotProps={{ paper: { sx: { p: 1.5, border: "1px solid", borderRadius: "16px", borderColor: "divider" } } }}
       >
-        <Stack direction="row" spacing={1} component="form" onSubmit={(event) => { event.preventDefault(); applyLink(); }}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1}
+          component="form"
+          onSubmit={(event) => { event.preventDefault(); applyLink(); }}
+          sx={{ alignItems: { xs: "stretch", sm: "center" } }}
+        >
           <TextField
             size="small"
             autoFocus
@@ -766,7 +780,7 @@ export function MarkdownEditor({
             placeholder="https://..."
             value={linkUrl}
             onChange={(event) => setLinkUrl(event.target.value)}
-            sx={{ width: 300 }}
+            sx={{ width: { xs: "100%", sm: 300 } }}
           />
           <MuiButton type="submit" variant="contained" size="small" disabled={!linkUrl.trim()}>
             リンクを挿入
@@ -786,18 +800,29 @@ export function MarkdownEditor({
                 alignItems: "flex-start",
                 gap: 0.5,
                 "&:hover .block-tools": { opacity: 1 },
+                // タッチ端末には hover が無いので、ブロックの操作を常に出す。出さないと
+                // 種類の変更と「下に追加」に触れない。
+                "@media (hover: none)": { ".block-tools": { opacity: 1 } },
                 "&:hover": { bgcolor: "action.hover" },
                 outline: blockPeers.length ? "2px solid" : "none",
                 outlineOffset: -2,
                 outlineColor: blockPeers.length ? peerColor(blockPeers[0]!.userId) : undefined,
               }}
             >
-              <Stack direction="row" sx={{ width: 76, alignItems: "center", pt: 1, flexShrink: 0 }}>
+              <Stack
+                direction="row"
+                sx={{ width: { xs: 60, sm: 76 }, alignItems: "center", pt: 1, flexShrink: 0 }}
+              >
                 <IconButton
                   size="small"
                   aria-label="ブロックの種類"
                   className="block-tools"
-                  sx={{ opacity: 0, transition: "opacity 100ms", color: "text.secondary" }}
+                  sx={{
+                    opacity: 0,
+                    transition: "opacity 100ms",
+                    color: "text.secondary",
+                    p: { xs: 0, sm: 0.875 },
+                  }}
                   onClick={(event) => setTypeMenu({ id: block.id, anchor: event.currentTarget })}
                 >
                   <Icon sx={{ fontSize: 16 }} />

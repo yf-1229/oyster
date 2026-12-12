@@ -28,8 +28,13 @@ export function PageHeader({
       <Box
         sx={{
           display: "flex",
-          flexDirection: { xs: "column", md: "row" },
-          alignItems: scope === "section" ? "center" : { xs: "stretch", md: "flex-end" },
+          // 節の見出しは、モバイルでも「説明は左・操作は右」の 1 行に収める。
+          // ページ見出しは題が大きいので、モバイルでは縦に積む。
+          flexDirection: scope === "section" ? "row" : { xs: "column", md: "row" },
+          alignItems:
+            scope === "section"
+              ? { xs: "flex-start", md: "center" }
+              : { xs: "stretch", md: "flex-end" },
           gap: 1,
         }}
       >
@@ -60,7 +65,7 @@ export function PageHeader({
               flexWrap: "wrap",
               rowGap: 1,
               alignItems: "center",
-              justifyContent: { xs: "flex-start", md: "flex-end" },
+              justifyContent: "flex-end",
             }}
           >
             {action}
