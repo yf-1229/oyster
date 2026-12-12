@@ -1,3 +1,4 @@
+import AddIcon from "@mui/icons-material/Add";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
@@ -25,8 +26,10 @@ import {
 import { PRIORITY_LABELS, TASK_STATUS_LABELS } from "../shared/tasks";
 import { weekdayJst } from "../shared/time";
 import { api } from "./api";
+import { EventDialog } from "./EventsPage";
 import { Loading } from "./Loading";
 import { Empty } from "./PageHeader";
+import { usePermissions } from "./permissions";
 import { glassSurface } from "./theme";
 import { Segmented } from "./Segmented";
 
@@ -44,12 +47,16 @@ export function CalendarPage({
   version,
   onOpenTask,
   onOpenEvent,
+  onChanged,
 }: {
   groupId: string;
   version: number;
   onOpenTask: (id: string) => void;
   onOpenEvent: () => void;
+  onChanged?: () => void;
 }) {
+  const { can } = usePermissions();
+  const [creating, setCreating] = useState<string | null>(null);
   const [cursor, setCursor] = useState(() => currentMonth());
   const [view, setView] = useState<ViewMode>("month");
   const [data, setData] = useState<AgendaResponse | null>(null);
@@ -285,16 +292,64 @@ export function CalendarPage({
           </Box>
 
           <Box sx={{ mt: 3 }}>
-            <Typography sx={{ fontSize: 15, fontWeight: 700, mb: 1 }}>
-              {selectedDate.replaceAll("-", "/")} ({weekdayJst(selectedDate)}) の予定
-            </Typography>
+            <DayHeading
+              date={selectedDate}
+              suffix=" の予定"
+              onAdd={can("event.create") ? () => setCreating(selectedDate) : undefined}
+            />
             <DayList items={byDate.get(selectedDate) ?? []} onOpen={open} />
           </Box>
         </>
       ) : (
-        <Timeline byDate={byDate} from={gridFrom} to={gridTo} onOpen={open} />
+        <Timeline
+          byDate={byDate}
+          from={gridFrom}
+          to={gridTo}
+          onOpen={open}
+          onAdd={can("event.create") ? (date) => setCreating(date) : undefined}
+        />
       )}
+      <EventDialog
+        editing={creating ? { mode: "create" } : null}
+        groupId={groupId}
+        defaultStartsAt={creating ? `${creating}T10:00` : undefined}
+        onClose={() => setCreating(null)}
+        onSaved={async () => {
+          setCreating(null);
+          await load();
+          onChanged?.();
+        }}
+      />
     </Box>
+  );
+}
+
+/** 日 (または月内の選択日) の見出し。予定を足せる場所では右に追加ボタンを置く。 */
+function DayHeading({
+  date,
+  suffix,
+  onAdd,
+}: {
+  date: string;
+  suffix?: string;
+  onAdd?: () => void;
+}) {
+  return (
+    <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
+      <Typography sx={{ fontSize: 15, fontWeight: 700, flexGrow: 1, minWidth: 0 }}>
+        {date.replaceAll("-", "/")} ({weekdayJst(date)}){suffix}
+      </Typography>
+      {onAdd && (
+        <Button
+          size="small"
+          startIcon={<AddIcon sx={{ fontSize: 16 }} />}
+          onClick={onAdd}
+          sx={{ flexShrink: 0 }}
+        >
+          予定を追加
+        </Button>
+      )}
+    </Stack>
   );
 }
 
@@ -314,11 +369,13 @@ function Timeline({
   from,
   to,
   onOpen,
+  onAdd,
 }: {
   byDate: Map<string, Item[]>;
   from: string;
   to: string;
   onOpen: (item: Item) => void;
+  onAdd?: (date: string) => void;
 }) {
   const dates = [...byDate.keys()].filter((date) => date >= from && date <= to).sort();
   if (dates.length === 0) return <Empty>この期間の予定はありません</Empty>;
@@ -326,9 +383,7 @@ function Timeline({
     <Stack spacing={2.5}>
       {dates.map((date) => (
         <Box key={date}>
-          <Typography sx={{ fontSize: 14, fontWeight: 700, mb: 0.75 }}>
-            {date.replaceAll("-", "/")} ({weekdayJst(date)})
-          </Typography>
+          <DayHeading date={date} onAdd={onAdd ? () => onAdd(date) : undefined} />
           <DayList items={byDate.get(date) ?? []} onOpen={onOpen} />
         </Box>
       ))}

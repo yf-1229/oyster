@@ -309,12 +309,14 @@ export function GroupView({
         </Box>
 
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-          {/* モバイル: 横スクロールのタブ。スクロール中も切替できるようヘッダーの下に固定する。 */}
+          {/* モバイル: 横スクロールのタブ。スクロール中も切替できるようヘッダーの下に固定する。
+              横に隠れたタブがあることは、端の矢印 (scrollButtons) で示す。矢印を出さないと
+              画面外に続きがあること自体に気づけない。 */}
           <Tabs
             value={tab}
             onChange={(_, value: TabKey) => switchTab(value)}
             variant="scrollable"
-            scrollButtons={false}
+            scrollButtons="auto"
             allowScrollButtonsMobile
             sx={{
               display: { xs: "flex", md: "none" },
@@ -328,6 +330,12 @@ export function GroupView({
               p: 0.5,
               "& .MuiTabs-flexContainer": { gap: 0.5 },
               "& .MuiTab-root": { alignItems: "center", gap: 0.5 },
+              "& .MuiTabs-scrollButtons": {
+                width: 28,
+                color: "text.secondary",
+                "&.Mui-disabled": { opacity: 0.24 },
+                "& svg": { fontSize: 20 },
+              },
             }}
           >
             {tabs.map((key) => {
@@ -365,6 +373,7 @@ export function GroupView({
                   version={version}
                   onOpenTask={openTaskFromCalendar}
                   onOpenEvent={() => void switchTab("events")}
+                  onChanged={onChanged}
                 />
               )}
               {tab === "decisions" && <DecisionsPage version={version} groupId={groupId} />}
