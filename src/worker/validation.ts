@@ -174,7 +174,10 @@ export const minuteInput = z
       .max(100)
       .nullish()
       .transform((v) => v ?? null),
-    url: httpUrl,
+    // 議事録はアプリ内で書けるので、外部リンクは任意。
+    url: httpUrl
+      .nullish()
+      .transform((v) => v ?? null),
     bodyMarkdown: z.string().max(TEXT_LIMITS.minuteBody).default(""),
     groupId: z.string().trim().min(1).max(100),
   })

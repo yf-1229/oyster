@@ -2,6 +2,7 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import RestoreOutlinedIcon from "@mui/icons-material/RestoreOutlined";
 import {
   Alert,
   Box,
@@ -22,6 +23,7 @@ import type { Event as CalendarEvent, Minute } from "../shared/domain";
 import { TEXT_LIMITS } from "../shared/limits";
 import { api, cacheGet } from "./api";
 import { CommentsDialog } from "./Comments";
+import { describeError } from "./errors";
 import { DateTimeField } from "./DateTimeField";
 import { LinkifyText } from "./LinkifyText";
 import { ListSkeleton } from "./Loading";
@@ -36,19 +38,36 @@ import type { MinuteTemplatePayload } from "../shared/templates";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export function LogsPage({ version, groupId }: { version: number; groupId?: string | null }) {
+export function LogsPage({
+  version,
+  groupId,
+  onOpenHistory,
+}: {
+  version: number;
+  groupId?: string | null;
+  /** この項目の履歴を開く (グループの manage だけに渡される)。 */
+  onOpenHistory?: (entityType: string, entityId: string) => void;
+}) {
   return (
     <Box>
       <PageHeader
         title="議事録"
-        description="Notion の議事録リンクを登録して、概要と一緒に共有します"
+        description="会議の記録を残します。概要はこの場で書けて、Notion のリンクは任意です"
       />
-      <MinutesPanel version={version} groupId={groupId ?? null} />
+      <MinutesPanel version={version} groupId={groupId ?? null} onOpenHistory={onOpenHistory} />
     </Box>
   );
 }
 
-function MinutesPanel({ version, groupId }: { version: number; groupId: string | null }) {
+function MinutesPanel({
+  version,
+  groupId,
+  onOpenHistory,
+}: {
+  version: number;
+  groupId: string | null;
+  onOpenHistory?: (entityType: string, entityId: string) => void;
+}) {
   const [minutes, setMinutes] = useState<Minute[]>([]);
   const confirmDialog = useConfirm();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
@@ -163,6 +182,16 @@ function MinutesPanel({ version, groupId }: { version: number; groupId: string |
                   </Button>
                 )}
               </Box>
+              {onOpenHistory && (
+                <Button
+                  size="small"
+                  aria-label={`${minute.title} の履歴`}
+                  onClick={() => onOpenHistory("minute", minute.id)}
+                  sx={{ color: "text.secondary", minWidth: 0 }}
+                >
+                  <RestoreOutlinedIcon fontSize="small" />
+                </Button>
+              )}
               <Button
                 size="small"
                 aria-label="コメント"
@@ -251,14 +280,14 @@ function MinuteDialog({
           title,
           heldAt,
           eventId: eventId || null,
-          url,
+          url: url.trim() || null,
           bodyMarkdown: summary,
           groupId,
         }),
       });
       await onSaved();
-    } catch {
-      setError("保存できませんでした。Notion のリンクを確認してください。");
+    } catch (err) {
+      setError(describeError(err, "保存できませんでした。通信を確認してください。"));
     } finally {
       setBusy(false);
     }
@@ -328,12 +357,12 @@ function MinuteDialog({
               ]}
             />
             <TextField
-              label="Notion リンク"
+              label="Notion リンク (任意)"
               value={url}
               onChange={(event) => setUrl(event.target.value)}
               type="url"
-              required
               fullWidth
+              helperText="外部にまとめがある場合だけ。空でも保存できます"
             />
             <TextField
               label="概要"
@@ -351,7 +380,7 @@ function MinuteDialog({
           <Button onClick={onClose} sx={{ color: "text.secondary" }}>
             キャンセル
           </Button>
-          <Button type="submit" variant="contained" disabled={busy || !title.trim() || !url.trim()}>
+          <Button type="submit" variant="contained" disabled={busy || !title.trim()}>
             保存
           </Button>
         </DialogActions>

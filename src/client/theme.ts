@@ -215,7 +215,10 @@ export const theme = createTheme({
         // サイドバーの非選択項目は text-neutral-500 (#737373) で、ガラス面の上では
         // 4.24:1 しかない。本文相当 (13-14px) なので 4.5:1 を満たすまで濃くする。
         // hover の色は glass 側の指定を残したいので、hover 中は触らない。
-        ".oc-nav [role='radio']:not([aria-checked='true']):not(:hover)": { color: "#525252" },
+        ".oc-nav [role='radio']:not([aria-checked='true']):not(:hover)": { color: alpha(ink, 0.72) },
+        ".dark .oc-nav [role='radio']:not([aria-checked='true']):not(:hover)": {
+          color: alpha("#ffffff", 0.86),
+        },
         "@keyframes ocFadeUp": {
           from: { opacity: 0, transform: "translateY(4px)" },
           to: { opacity: 1, transform: "translateY(0)" },

@@ -7,6 +7,7 @@ import {
   decisions,
   events,
   groups,
+  minutes,
   surveyAnalyses,
   surveys,
   taskChecklistItems,
@@ -73,6 +74,8 @@ export async function auditGroupIds(
     db2.select({ id: events.id, groupId: events.groupId }).from(events).where(inArray(events.id, keys)));
   await direct("attachment", (db2, keys) =>
     db2.select({ id: attachments.id, groupId: attachments.groupId }).from(attachments).where(inArray(attachments.id, keys)));
+  await direct("minute", (db2, keys) =>
+    db2.select({ id: minutes.id, groupId: minutes.groupId }).from(minutes).where(inArray(minutes.id, keys)));
   await direct("survey", (db2, keys) =>
     db2.select({ id: surveys.id, groupId: surveys.groupId }).from(surveys).where(inArray(surveys.id, keys)));
   await direct("comment", (db2, keys) =>

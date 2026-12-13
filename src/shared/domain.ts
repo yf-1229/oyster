@@ -19,6 +19,7 @@ export const AUDIT_ENTITY_TYPES = [
   "attachment",
   "survey",
   "surveyAnalysis",
+  "minute",
   "user",
   "organization",
   "organizationMember",

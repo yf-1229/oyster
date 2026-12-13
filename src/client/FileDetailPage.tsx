@@ -35,12 +35,15 @@ export function FileDetailPage({
   onBack,
   onChanged,
   onDirtyChange,
+  onSaveReady,
   version = 0,
 }: {
   fileId: string;
   onBack: () => void;
   onChanged: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  /** 未保存の変更を今すぐ保存する関数を親に渡す (画面を離れる前の確認で使う)。 */
+  onSaveReady?: (save: () => Promise<void>) => void;
   version?: number;
 }) {
   const [file, setFile] = useState<AttachmentDetail | null>(null);
@@ -101,6 +104,31 @@ export function FileDetailPage({
   }, [dirty, onDirtyChange]);
 
   // オートセーブ: 変更を 700ms デバウンスして保存する。
+  //
+  // 画面を離れたときにデバウンスを捨てると、直近の入力がそのまま消える。
+  // 予約した保存内容を ref に残し、離脱時 (unmount) と親からの要求で
+  // 残りを必ず書き出す。
+  const pending = useRef<null | { id: string; payload: Record<string, unknown>; snapshot: typeof saved.current }>(null);
+
+  const flush = useCallback(async () => {
+    const job = pending.current;
+    if (!job) return;
+    pending.current = null;
+    setSaveState("saving");
+    try {
+      await api(`/files/${job.id}`, { method: "PATCH", body: JSON.stringify(job.payload) });
+      saved.current = job.snapshot;
+      setSaveError(null);
+      setSaveState("saved");
+      onChanged();
+    } catch (err) {
+      pending.current = job;
+      setSaveError(describeError(err, "保存できませんでした"));
+      setSaveState("error");
+      throw err;
+    }
+  }, [onChanged]);
+
   useEffect(() => {
     if (!file || !canEdit) return;
     if (
@@ -115,24 +143,28 @@ export function FileDetailPage({
       status,
       body: editable && !collabActive ? body : saved.current.body,
     };
+    const payload: Record<string, unknown> = { filename, status };
+    if (editable && !collabActive) payload.bodyMarkdown = body;
+    pending.current = { id: file.id, payload, snapshot };
     setSaveState("saving");
     const timer = setTimeout(() => {
-      const payload: Record<string, unknown> = { filename, status };
-      if (editable && !collabActive) payload.bodyMarkdown = body;
-      void api(`/files/${file.id}`, { method: "PATCH", body: JSON.stringify(payload) })
-        .then(() => {
-          saved.current = snapshot;
-          setSaveError(null);
-          setSaveState("saved");
-          onChanged();
-        })
-        .catch((err) => {
-          setSaveError(describeError(err, "保存できませんでした"));
-          setSaveState("error");
-        });
+      void flush().catch(() => undefined);
     }, 700);
     return () => clearTimeout(timer);
-  }, [file, filename, status, body, editable, canEdit, collabActive, bodyDirty, onChanged]);
+  }, [file, filename, status, body, editable, canEdit, collabActive, bodyDirty, flush]);
+
+  // 親 (グループ画面) が「保存して移動」を出せるように、flush を渡す。
+  useEffect(() => {
+    onSaveReady?.(flush);
+  }, [flush, onSaveReady]);
+
+  // 画面から外れるときは、予約した保存を捨てずに書き出す。
+  useEffect(
+    () => () => {
+      void flush().catch(() => undefined);
+    },
+    [flush],
+  );
 
   if (!file) {
     return (

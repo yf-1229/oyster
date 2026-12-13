@@ -16,6 +16,7 @@ import { requireUser } from "../middleware";
 import { can } from "../permissions";
 import { broadcast } from "../realtime";
 import type { App } from "../types";
+import { recordAudit } from "../audit";
 import { minuteInput, minutePatch } from "../validation";
 
 export const logRoutes = new Hono<App>();
@@ -86,6 +87,16 @@ logRoutes.get("/minutes", async (c) => {
   });
 });
 
+/** 監査ログの before 用。議事録の現在値をそのまま取る。 */
+async function currentMinute(db: ReturnType<typeof getDb>, id: string) {
+  const [row] = await db
+    .select()
+    .from(minutes)
+    .where(and(eq(minutes.id, id), isNull(minutes.deletedAt)))
+    .limit(1);
+  return row ?? null;
+}
+
 logRoutes.post("/minutes", async (c) => {
   const parsed = minuteInput.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) {
@@ -110,6 +121,7 @@ logRoutes.post("/minutes", async (c) => {
       updatedAt: now,
     })
     .returning();
+  await recordAudit(db, c.get("user").id, "create", "minute", created!.id, null, created);
   await broadcast(c.env, { entity: "minute", id: created!.id, action: "create" });
   return c.json({ minute: created }, 201);
 });
@@ -135,12 +147,14 @@ logRoutes.patch("/minutes/:id", async (c) => {
   if (!(await eventExists(db, parsed.data.eventId ?? null, existing.groupId))) {
     return c.json({ error: "invalid_event" }, 400);
   }
+  const before = await currentMinute(db, id);
   const [updated] = await db
     .update(minutes)
     .set({ ...parsed.data, updatedAt: new Date() })
     .where(and(eq(minutes.id, id), isNull(minutes.deletedAt)))
     .returning();
   if (!updated) return c.json({ error: "not_found" }, 404);
+  await recordAudit(db, c.get("user").id, "update", "minute", id, before, updated);
   await broadcast(c.env, { entity: "minute", id, action: "update" });
   const visible = await visibleUserIdSet(db, c.get("user"));
   return c.json({ minute: { ...updated, createdBy: scrubUserId(updated.createdBy, visible) } });
@@ -160,12 +174,14 @@ logRoutes.delete("/minutes/:id", async (c) => {
   if (!(await can(db, c.get("user"), existing.groupId, "log.delete"))) {
     return c.json({ error: "forbidden" }, 403);
   }
+  const before = await currentMinute(db, id);
   const [deleted] = await db
     .update(minutes)
     .set({ deletedAt: new Date(), updatedAt: new Date() })
     .where(and(eq(minutes.id, id), isNull(minutes.deletedAt)))
     .returning({ id: minutes.id });
   if (!deleted) return c.json({ error: "not_found" }, 404);
+  await recordAudit(db, c.get("user").id, "delete", "minute", id, before, null);
   await broadcast(c.env, { entity: "minute", id, action: "delete" });
   return c.body(null, 204);
 });

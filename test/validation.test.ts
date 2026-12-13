@@ -318,6 +318,16 @@ describe("file and minute group is required", () => {
     expect(
       minuteInput.safeParse({ title: "x", heldAt: "2026-11-08", url: "https://notion.so/x", bodyMarkdown: "b" }).success,
     ).toBe(false);
+    // 議事録はアプリ内で書けるので、外部リンクは任意 (壊れた URL だけ拒否する)。
+    expect(
+      minuteInput.safeParse({ title: "x", heldAt: "2026-11-08", groupId: "g1" }).success,
+    ).toBe(true);
+    expect(
+      minuteInput.safeParse({ title: "x", heldAt: "2026-11-08", url: null, groupId: "g1" }).success,
+    ).toBe(true);
+    expect(
+      minuteInput.safeParse({ title: "x", heldAt: "2026-11-08", url: "notion.so/x", groupId: "g1" }).success,
+    ).toBe(false);
     expect(goWithMeSearchInput.safeParse({ query: "x" }).success).toBe(false);
     expect(goWithMeReindexInput.safeParse({}).success).toBe(false);
     expect(goWithMeLabelInput.safeParse({}).success).toBe(false);

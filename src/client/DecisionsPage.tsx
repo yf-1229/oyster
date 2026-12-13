@@ -3,6 +3,7 @@ import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import PushPinIcon from "@mui/icons-material/PushPin";
+import RestoreOutlinedIcon from "@mui/icons-material/RestoreOutlined";
 import {
   Alert,
   Box,
@@ -24,6 +25,7 @@ import type { Decision } from "../shared/domain";
 import { TEXT_LIMITS } from "../shared/limits";
 import { api, cacheGet } from "./api";
 import { CommentsDialog } from "./Comments";
+import { describeError } from "./errors";
 import { DateTimeField } from "./DateTimeField";
 import { formatDueWithWeekday } from "../shared/time";
 import { LinkifyText } from "./LinkifyText";
@@ -38,7 +40,16 @@ type Editing = { mode: "create" } | { mode: "edit"; decision: Decision } | null;
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export function DecisionsPage({ version, groupId }: { version: number; groupId?: string | null }) {
+export function DecisionsPage({
+  version,
+  groupId,
+  onOpenHistory,
+}: {
+  version: number;
+  groupId?: string | null;
+  /** この項目の履歴を開く (グループの manage だけに渡される)。 */
+  onOpenHistory?: (entityType: string, entityId: string) => void;
+}) {
   const [decisions, setDecisions] = useState<Decision[]>([]);
   const confirmDialog = useConfirm();
   const [error, setError] = useState<string | null>(null);
@@ -63,8 +74,8 @@ export function DecisionsPage({ version, groupId }: { version: number; groupId?:
       const data = await api<{ decisions: Decision[] }>(`/decisions${query}`);
       setDecisions(data.decisions);
       setError(null);
-    } catch {
-      setError("決定事項を取得できませんでした");
+    } catch (err) {
+      setError(describeError(err, "決定事項を取得できませんでした"));
     } finally {
       setLoading(false);
     }
@@ -154,6 +165,16 @@ export function DecisionsPage({ version, groupId }: { version: number; groupId?:
                   </Box>
                 )}
               </Box>
+              {onOpenHistory && (
+                <IconButton
+                  size="small"
+                  aria-label={`${decision.title} の履歴`}
+                  onClick={() => onOpenHistory("decision", decision.id)}
+                  sx={{ color: "text.secondary" }}
+                >
+                  <RestoreOutlinedIcon fontSize="small" />
+                </IconButton>
+              )}
               <IconButton
                 size="small"
                 aria-label="コメント"
