@@ -35,8 +35,9 @@ import { Empty, PageHeader } from "./PageHeader";
 import { PropertyGrid } from "./PropertyGrid";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
+import { controlHeight } from "./theme";
 
-type Editing = { mode: "create" } | { mode: "edit"; event: CalendarEvent } | null;
+export type EventEditing = { mode: "create" } | { mode: "edit"; event: CalendarEvent } | null;
 
 const formatDateTime = (value: string) => formatDueWithWeekday(value);
 
@@ -55,7 +56,7 @@ export function EventsPage({
   const [members, setMembers] = useState<MemberSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState<Editing>(null);
+  const [editing, setEditing] = useState<EventEditing>(null);
   const { can } = usePermissions();
   const query = groupId ? `?groupId=${encodeURIComponent(groupId)}` : "";
 
@@ -226,7 +227,7 @@ export function EventsPage({
               variant="contained"
               startIcon={<AddIcon />}
               onClick={() => setEditing({ mode: "create" })}
-              sx={{ height: 38 }}
+              sx={{ height: controlHeight }}
             >
               イベント
             </Button>
@@ -246,7 +247,7 @@ export function EventsPage({
         {!loading && events.length === 0 && <Empty>イベントはまだありません</Empty>}
 
         {!loading && past.length > 0 && (
-          <Box sx={{ pt: 2, borderTop: "1px solid", borderColor: "divider", opacity: 0.75 }}>
+          <Box sx={{ pt: 2, opacity: 0.75 }}>
             <Typography sx={{ fontSize: 15, fontWeight: 600, color: "text.secondary" }}>
               過去のイベント
             </Typography>
@@ -270,14 +271,17 @@ export function EventsPage({
   );
 }
 
-function EventDialog({
+export function EventDialog({
   editing,
   groupId,
+  defaultStartsAt,
   onClose,
   onSaved,
 }: {
-  editing: Editing;
+  editing: EventEditing;
   groupId: string | null;
+  /** 新規作成時に開始日時として入れておく値 (JST の YYYY-MM-DDTHH:mm)。 */
+  defaultStartsAt?: string;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -294,13 +298,13 @@ function EventDialog({
   useEffect(() => {
     if (!editing) return;
     setTitle(current?.title ?? "");
-    setStartsAt(current?.startsAt.slice(0, 16) ?? "");
+    setStartsAt(current?.startsAt.slice(0, 16) ?? defaultStartsAt ?? "");
     setEndsAt(current?.endsAt?.slice(0, 16) ?? "");
     setLocation(current?.location ?? "");
     setDescription(current?.description ?? "");
     setLabels(current?.labels ?? []);
     setError(null);
-  }, [editing, current]);
+  }, [editing, current, defaultStartsAt]);
 
   /** 終了の日付を開始と同じ日に設定したとき、時刻が未指定 (23:59) なら開始の時刻を引き継ぐ。 */
   function changeEndsAt(next: string) {

@@ -7,7 +7,7 @@ import {
   decisions,
   events,
   groups,
-  savedViews,
+  minutes,
   surveyAnalyses,
   surveys,
   taskChecklistItems,
@@ -74,6 +74,8 @@ export async function auditGroupIds(
     db2.select({ id: events.id, groupId: events.groupId }).from(events).where(inArray(events.id, keys)));
   await direct("attachment", (db2, keys) =>
     db2.select({ id: attachments.id, groupId: attachments.groupId }).from(attachments).where(inArray(attachments.id, keys)));
+  await direct("minute", (db2, keys) =>
+    db2.select({ id: minutes.id, groupId: minutes.groupId }).from(minutes).where(inArray(minutes.id, keys)));
   await direct("survey", (db2, keys) =>
     db2.select({ id: surveys.id, groupId: surveys.groupId }).from(surveys).where(inArray(surveys.id, keys)));
   await direct("comment", (db2, keys) =>
@@ -82,8 +84,6 @@ export async function auditGroupIds(
     db2.select({ id: templates.id, groupId: templates.groupId }).from(templates).where(inArray(templates.id, keys)));
   await direct("automation", (db2, keys) =>
     db2.select({ id: automationRules.id, groupId: automationRules.groupId }).from(automationRules).where(inArray(automationRules.id, keys)));
-  await direct("savedView", (db2, keys) =>
-    db2.select({ id: savedViews.id, groupId: savedViews.groupId }).from(savedViews).where(inArray(savedViews.id, keys)));
   // groupId そのもの、または `groupId:userId`。
   await collect("groupMember", async (db2, keys) => {
     const unique = [...new Set(keys)];

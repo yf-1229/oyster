@@ -3,12 +3,12 @@ import {
   Box,
   Button,
   Container,
-  Divider,
   Stack,
   Typography,
 } from "@mui/material";
 import { PRODUCT_NAME } from "../shared/brand";
 import { docsSections } from "../shared/docs";
+import { BorderLegend } from "./borders";
 import { useLocale } from "./i18n";
 import { PublicNav } from "./PublicNav";
 import { navigate } from "./router";
@@ -39,9 +39,7 @@ export function DocsPage({ authenticated }: { authenticated: boolean }) {
           {t("docs.intro", { product: PRODUCT_NAME })}
         </Typography>
 
-        <Divider sx={{ my: 3 }} />
-
-        <Box sx={{ display: { xs: "block", md: "flex" }, gap: 5, alignItems: "flex-start" }}>
+        <Box sx={{ display: { xs: "block", md: "flex" }, gap: 5, alignItems: "flex-start", mt: 3 }}>
           <Box
             component="nav"
             aria-label={t("docs.toc")}
@@ -125,6 +123,11 @@ export function DocsPage({ authenticated }: { authenticated: boolean }) {
                 </Box>
               ))}
             </Stack>
+
+            {/* 罫線が意味を運ぶので、線種の読み方をここに 1 つだけ置く。 */}
+            <Box sx={{ mt: { xs: 4, md: 5 } }}>
+              <BorderLegend />
+            </Box>
           </Box>
         </Box>
       </Container>

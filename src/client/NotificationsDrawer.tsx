@@ -6,7 +6,6 @@ import {
   Button,
   ButtonBase,
   Chip,
-  Divider,
   Drawer,
   IconButton,
   Stack,
@@ -26,6 +25,7 @@ import {
   type PushUiState,
 } from "./push";
 import { navigate } from "./router";
+import { glassSurface } from "./theme";
 
 const typeLabels: Record<string, string> = {
   task_assigned: "担当に設定されました",
@@ -153,10 +153,23 @@ export function NotificationsDrawer({
     );
   }
 
+  // 中身が無いときは面を作らない。空状態の Empty が自分の面を持つため、
+  // 二重のガラス面にならないようにする。
+  const listSurface =
+    loading || items.length > 0
+      ? {
+          ...glassSurface,
+          borderRadius: "24px",
+          bgcolor: "background.paper",
+          overflow: "hidden",
+          p: 0.5,
+        }
+      : undefined;
+
   return (
     <Drawer anchor="right" open={open} onClose={onClose}>
       <Box sx={{ width: { xs: "100vw", sm: 380 }, p: 2 }}>
-        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}>
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 2 }}>
           <Typography sx={{ fontSize: 17, fontWeight: 700 }}>通知</Typography>
           <Stack direction="row" spacing={0.5}>
             <Button size="small" startIcon={<DoneAllIcon />} onClick={() => void markAll()}>
@@ -167,7 +180,6 @@ export function NotificationsDrawer({
             </IconButton>
           </Stack>
         </Stack>
-        <Divider />
         {pushAvailable && (
           <Stack
             direction="row"
@@ -210,7 +222,7 @@ export function NotificationsDrawer({
             {error}
           </Typography>
         )}
-        <Stack spacing={0} sx={{ py: 0 }}>
+        <Stack spacing={0.5} sx={listSurface}>
           {loading && (
             <Box sx={{ p: 1.25 }}>
               <ListSkeleton count={4} height={56} />
@@ -237,9 +249,7 @@ export function NotificationsDrawer({
                   width: "100%",
                   textAlign: "left",
                   p: 1.25,
-                  borderBottom: "1px solid",
-                  borderColor: "divider",
-                  borderRadius: 0,
+                  borderRadius: "16px",
                   bgcolor: item.readAt ? "transparent" : "action.hover",
                   "&:hover": { bgcolor: "action.hover" },
                 }}
@@ -273,8 +283,8 @@ export function NotificationsDrawer({
               </ButtonBase>
             );
           })}
-          {!loading && items.length === 0 && <Empty>通知はありません</Empty>}
         </Stack>
+        {!loading && items.length === 0 && <Empty>通知はありません</Empty>}
       </Box>
     </Drawer>
   );

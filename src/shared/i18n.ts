@@ -25,6 +25,7 @@ export const MESSAGES = {
   "nav.pricing": { ja: "無料β", en: "Free beta" },
   "nav.login": { ja: "ログイン", en: "Log in" },
   "nav.signup": { ja: "新規登録", en: "Sign up" },
+  "nav.menu": { ja: "メニュー", en: "Menu" },
   "nav.search": { ja: "検索 (⌘K)", en: "Search (⌘K)" },
   "nav.searchAria": { ja: "検索", en: "Search" },
   "nav.docsAria": { ja: "使い方", en: "Guide" },
@@ -104,8 +105,8 @@ export const MESSAGES = {
   },
   "home.latestTitle": { ja: "最新機能の使い方", en: "How to use the latest features" },
   "home.latestBody": {
-    ja: "カレンダー、繰り返し、テンプレート、自動化、保存ビュー、ダイジェスト、横断検索を画面ごとに解説しています。",
-    en: "Screen-by-screen guides for the calendar, recurrence, templates, automation, saved views, digest, and cross-group search.",
+    ja: "カレンダー、繰り返し、テンプレート、自動化、ダイジェスト、横断検索を画面ごとに解説しています。",
+    en: "Screen-by-screen guides for the calendar, recurrence, templates, automation, digest, and cross-group search.",
   },
   "home.startAuthed": { ja: "まずはログインして使い始めましょう。", en: "Log in to get started." },
   "home.startAnon": { ja: "まずはアカウントを作成して使い始めましょう。", en: "Create an account to get started." },
@@ -138,12 +139,12 @@ export const MESSAGES = {
     en: "Add comments, reactions, and step checklists to tasks and decisions. Search across groups with ⌘K.",
   },
   "home.sections.templates.title": {
-    ja: "テンプレート・自動化・保存ビュー",
-    en: "Templates, automation, and saved views",
+    ja: "テンプレートと自動化",
+    en: "Templates and automation",
   },
   "home.sections.templates.body": {
-    ja: "よく使う入力内容をテンプレート化し、タスク作成や状態変更に合わせて優先度・ラベル・担当を自動設定。絞り込み条件は保存ビューとして残せます。",
-    en: "Turn frequently used input into templates, automatically set priority, labels, and assignees on task creation or status changes, and save filter conditions as saved views.",
+    ja: "よく使う入力内容をテンプレート化し、タスク作成や状態変更に合わせて優先度・ラベル・担当を自動設定できます。",
+    en: "Turn frequently used input into templates, and automatically set priority, labels, and assignees on task creation or status changes.",
   },
   "home.sections.digest.title": { ja: "メールダイジェスト", en: "Email digest" },
   "home.sections.digest.body": {
@@ -258,10 +259,26 @@ export const MESSAGES = {
 
   "docs.title": { ja: "使い方", en: "Guide" },
   "docs.intro": {
-    ja: "{product} の最新機能をまとめました。カレンダー、繰り返しタスク、テンプレート、自動化、 保存ビュー、メールダイジェスト、横断検索まで、画面ごとの使い方を説明します。",
-    en: "A guide to {product}'s latest features, with screen-by-screen instructions for the calendar, recurring tasks, templates, automation, saved views, email digest, and cross-group search.",
+    ja: "{product} の最新機能をまとめました。カレンダー、繰り返しタスク、テンプレート、自動化、 メールダイジェスト、横断検索まで、画面ごとの使い方を説明します。",
+    en: "A guide to {product}'s latest features, with screen-by-screen instructions for the calendar, recurring tasks, templates, automation, email digest, and cross-group search.",
   },
   "docs.toc": { ja: "目次", en: "Contents" },
+
+  "border.title": { ja: "線の意味", en: "What the lines mean" },
+  "border.strong": {
+    ja: "太罫 — カードや表の骨格",
+    en: "Heavy rule — the skeleton of a card or table",
+  },
+  "border.line": { ja: "細罫 — 行と行のあいだ", en: "Hairline — between rows" },
+  "border.faint": { ja: "淡罫 — 入れ子の面", en: "Faint rule — a nested surface" },
+  "border.limit": {
+    ja: "点罫 — ここから先は変えられません",
+    en: "Dashed — read only beyond this point",
+  },
+  "border.draft": {
+    ja: "破罫 — 承認待ち、下書き",
+    en: "Dotted — pending approval, draft",
+  },
 
   "docs.board.title": { ja: "ボードとタスク", en: "Board and tasks" },
   "docs.board.summary": {
@@ -401,8 +418,8 @@ export const MESSAGES = {
 
   "docs.templates.title": { ja: "テンプレート", en: "Templates" },
   "docs.templates.summary": {
-    ja: "タスク・決定事項・議事録の入力内容をグループのテンプレートとして保存し、次の入力で再利用できます。",
-    en: "Save input for tasks, decisions, and meeting notes as group templates and reuse them the next time.",
+    ja: "タスク・議事録の入力内容をグループのテンプレートとして保存し、次の入力で再利用できます。",
+    en: "Save input for tasks and meeting notes as group templates and reuse them the next time.",
   },
   "docs.templates.p1": {
     ja: "追加フォーム上部の「テンプレート」から選ぶと内容が流し込まれます。",
@@ -449,28 +466,6 @@ export const MESSAGES = {
     en: "Enable, disable, and reorder rules under Automation in the Settings tab.",
   },
   "docs.automation.link": { ja: "グループ設定", en: "Group settings" },
-
-  "docs.views.title": { ja: "保存ビュー", en: "Saved views" },
-  "docs.views.summary": {
-    ja: "ボードの絞り込み条件に名前を付けて保存できます。個人用とグループ共有を選べます。",
-    en: "Name and save board filter conditions. Choose personal or shared with the group.",
-  },
-  "docs.views.p1": {
-    ja: "絞り込みを設定すると「ビュー保存」が使えます。",
-    en: "Set filters to enable Save view.",
-  },
-  "docs.views.p2": {
-    ja: "「グループに共有」をオンにすると、同じグループのメンバー全員のボードに表示されます。",
-    en: "Turn on Share with group to show the view on every member's board in the same group.",
-  },
-  "docs.views.p3": {
-    ja: "保存したビューはチップで一覧表示され、クリックで条件を復元します。共有ビューはアイコン付きです。",
-    en: "Saved views appear as chips; click one to restore its filters. Shared views have an icon.",
-  },
-  "docs.views.p4": {
-    ja: "チップの × で削除できます。共有ビューを削除できるのは作成者とグループ管理者だけです。",
-    en: "Delete a view with the × on its chip. Only the creator and group admins can delete shared views.",
-  },
 
   "docs.digest.title": { ja: "メールダイジェスト", en: "Email digest" },
   "docs.digest.summary": {
@@ -576,8 +571,8 @@ export const MESSAGES = {
     en: "Creates, updates, deletes, and rollbacks are recorded.",
   },
   "docs.history.p2": {
-    ja: "コメント・チェックリスト・テンプレート・自動化・保存ビューも記録対象です。",
-    en: "Comments, checklists, templates, automation, and saved views are also recorded.",
+    ja: "コメント・チェックリスト・テンプレート・自動化も記録対象です。",
+    en: "Comments, checklists, templates, and automation are also recorded.",
   },
 
   "docs.notifications.title": { ja: "通知と Web Push", en: "Notifications and Web Push" },

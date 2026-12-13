@@ -16,6 +16,7 @@ import { useLocale } from "./i18n";
 import { LabelChips } from "./Labels";
 import { PublicNav } from "./PublicNav";
 import { Sunameri } from "./Sunameri";
+import { glassSurface } from "./theme";
 import { useCardOpen } from "./useCardOpen";
 
 const priorityColor: Record<string, string> = {
@@ -138,8 +139,8 @@ function PageBody({ authenticated }: { authenticated: boolean }) {
           sx={{
             mt: { xs: 6, md: 8 },
             p: { xs: 2.5, md: 3 },
-            border: "1px solid",
-            borderColor: "divider",
+            ...glassSurface,
+            borderRadius: "24px",
             bgcolor: "background.paper",
           }}
         >
@@ -242,7 +243,7 @@ function Hero({ authenticated }: { authenticated: boolean }) {
 function Footer({ authenticated }: { authenticated: boolean }) {
   const { t } = useLocale();
   return (
-    <Stack sx={{ mt: 10, pt: 4, borderTop: "1px solid", borderColor: "divider" }} spacing={1.5}>
+    <Stack sx={{ mt: 10, pt: 4 }} spacing={1.5}>
       <Typography variant="body1">
         {t(authenticated ? "home.startAuthed" : "home.startAnon")}
       </Typography>
@@ -302,29 +303,24 @@ function BoardDemo() {
   }
 
   return (
-    <Box sx={{ display: "flex", gap: 0, alignItems: "flex-start", overflowX: "auto", pb: 2 }}>
+    <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start", overflowX: "auto", pb: 2 }}>
       {TASK_STATUSES.map((status) => (
         <Box
           key={status}
           sx={{
             flex: { xs: "0 0 85%", sm: "0 0 300px" },
-            borderRight: "1px solid",
-            borderColor: "divider",
+            ...glassSurface,
+            borderRadius: "24px",
+            bgcolor: "background.paper",
             px: 1.5,
             py: 1.5,
-            "&:last-child": { borderRight: 0 },
           }}
         >
           <Stack
             direction="row"
             sx={{
               justifyContent: "space-between",
-              mx: -1.5,
-              px: 1.5,
-              pb: 1,
               mb: 1.5,
-              borderBottom: "1px solid",
-              borderColor: "divider",
             }}
           >
             <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
@@ -369,7 +365,7 @@ function DemoTaskCard({
       <Typography sx={{ fontSize: 14, lineHeight: 1.45 }}>{task.title}</Typography>
       <Stack direction="row" sx={{ mt: 1, alignItems: "center", columnGap: 1.5, flexWrap: "wrap" }}>
         <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.6 }}>
-          <Box sx={{ width: 8, height: 8, bgcolor: priorityColor[task.priority] }} />
+          <Box sx={{ width: 8, height: 8, borderRadius: "999px", bgcolor: priorityColor[task.priority] }} />
           <Typography variant="caption" color="text.secondary">
             {t(`task.priority.${task.priority}` as const)}
           </Typography>
@@ -476,7 +472,7 @@ function LogsDemo() {
   return (
     <Card sx={{ p: 2, maxWidth: 560 }}>
       {MINUTE_SAMPLE.map((minute) => (
-        <Box key={minute.url} sx={{ py: 0.75, borderBottom: "1px solid", borderColor: "divider", "&:last-child": { borderBottom: 0 } }}>
+        <Box key={minute.url} sx={{ py: 0.75 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "baseline" }}>
             <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{minute.title}</Typography>
             <Typography variant="caption" color="text.secondary">
@@ -566,7 +562,7 @@ function GwmDemo() {
       <InputBase
         defaultValue="デプロイ構成について"
         startAdornment={<SearchIcon fontSize="small" sx={{ mr: 1, color: "text.secondary" }} />}
-        sx={{ border: "1px solid", borderRadius: 1, borderColor: "divider", px: 1, py: 0.5, mb: 1 }}
+        sx={{ border: "1px solid", borderRadius: "999px", borderColor: "divider", px: 1.5, py: 0.5, mb: 1 }}
       />
       <Card sx={{ p: 1.5, mb: 1 }}>
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>
@@ -668,7 +664,7 @@ function NotificationsDemo() {
         </Button>
       </Stack>
       {items.map((item, i) => (
-        <Box key={`${item}-${i}`} sx={{ py: 0.75, borderTop: "1px solid", borderColor: "divider" }}>
+        <Box key={`${item}-${i}`} sx={{ py: 0.75 }}>
           <Typography variant="body2">{item}</Typography>
         </Box>
       ))}

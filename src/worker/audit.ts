@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "./db/client";
 import {
+  minutes,
   attachments,
   attendance,
   auditLogs,
@@ -50,6 +51,8 @@ async function removeLogic(db: Db, entityType: AuditEntityType, id: string) {
     await db.update(events).set({ deletedAt: now, updatedAt: now }).where(eq(events.id, id));
   } else if (entityType === "attachment") {
     await db.update(attachments).set({ deletedAt: now }).where(eq(attachments.id, id));
+  } else if (entityType === "minute") {
+    await db.update(minutes).set({ deletedAt: now, updatedAt: now }).where(eq(minutes.id, id));
   } else if (entityType === "survey") {
     await db.update(surveys).set({ deletedAt: now }).where(eq(surveys.id, id));
   } else if (entityType === "organization") {
@@ -168,6 +171,19 @@ async function restore(db: Db, entityType: AuditEntityType, row: Row) {
         deletedAt: null,
       })
       .where(eq(attachments.id, id));
+  } else if (entityType === "minute") {
+    await db
+      .update(minutes)
+      .set({
+        title: String(row.title),
+        heldAt: String(row.heldAt),
+        eventId: (row.eventId as string | null) ?? null,
+        bodyMarkdown: String(row.bodyMarkdown ?? ""),
+        url: (row.url as string | null) ?? null,
+        updatedAt: now,
+        deletedAt: null,
+      })
+      .where(eq(minutes.id, id));
   } else if (entityType === "survey") {
     await db
       .update(surveys)
@@ -297,6 +313,11 @@ export async function currentRow(db: Db, entityType: AuditEntityType, id: string
       .from(taskAssignees)
       .where(eq(taskAssignees.taskId, id));
     return { ...task, assigneeIds: rows.map((row) => row.userId) };
+  }
+  if (entityType === "minute") {
+    return (
+      await db.select().from(minutes).where(and(eq(minutes.id, id), isNull(minutes.deletedAt))).limit(1)
+    )[0];
   }
   if (entityType === "decision") {
     return (

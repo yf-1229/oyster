@@ -641,13 +641,13 @@ export const taskDependencies = sqliteTable(
 );
 
 
-/** グループのテンプレート (タスク・決定事項・議事録)。payload は kind ごとの JSON。 */
+/** グループのテンプレート (タスク・議事録)。payload は kind ごとの JSON。 */
 export const templates = sqliteTable(
   "templates",
   {
     id: text("id").primaryKey(),
     groupId: text("group_id").notNull(),
-    kind: text("kind", { enum: ["task", "decision", "minute"] }).notNull(),
+    kind: text("kind", { enum: ["task", "minute"] }).notNull(),
     name: text("name").notNull(),
     payload: text("payload").notNull().default("{}"),
     createdBy: text("created_by")
@@ -683,35 +683,6 @@ export const automationRules = sqliteTable(
     deletedAt: integer("deleted_at", { mode: "timestamp" }),
   },
   (table) => [index("automation_rules_group_idx").on(table.groupId, table.enabled)],
-);
-
-/** ボードの保存ビュー。shared = 1 はグループ共有、0 は個人用。 */
-export const savedViews = sqliteTable(
-  "saved_views",
-  {
-    id: text("id").primaryKey(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    groupId: text("group_id").notNull(),
-    name: text("name").notNull(),
-    config: text("config").notNull().default("{}"),
-    shared: integer("shared", { mode: "boolean" }).notNull().default(false),
-    createdBy: text("created_by")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
-  },
-  (table) => [
-    uniqueIndex("saved_views_personal_unique")
-      .on(table.userId, table.groupId, table.name)
-      .where(sql`${table.shared} = 0`),
-    uniqueIndex("saved_views_shared_unique")
-      .on(table.groupId, table.name)
-      .where(sql`${table.shared} = 1`),
-    index("saved_views_group_idx").on(table.groupId),
-  ],
 );
 
 /**

@@ -15,7 +15,6 @@ import {
   Chip,
   Dialog,
   DialogContent,
-  Divider,
   InputAdornment,
   Skeleton,
   Stack,
@@ -192,7 +191,7 @@ export function CommandPalette({
       }}
     >
       <DialogContent sx={{ p: 0 }}>
-        <Box sx={{ p: 1.5, borderBottom: "1px solid", borderColor: "divider" }}>
+        <Box sx={{ p: 1.5, pb: 1 }}>
           <TextField
             autoFocus
             fullWidth
@@ -245,8 +244,10 @@ export function CommandPalette({
                       if (event.key === "Enter") openUrl(link.url);
                     }}
                     sx={{
-                      px: 2,
+                      mx: 1,
+                      px: 1,
                       py: 1,
+                      borderRadius: "16px",
                       display: "flex",
                       alignItems: "center",
                       gap: 1.5,
@@ -266,8 +267,7 @@ export function CommandPalette({
                   </Box>
                 );
               })}
-              <Divider sx={{ my: 1 }} />
-              <Typography variant="caption" color="text.secondary" sx={{ px: 2 }}>
+              <Typography variant="caption" color="text.secondary" sx={{ px: 2, mt: 1.5, display: "block" }}>
                 入力すると全グループのタスク・決定事項・議事録・ファイル・アンケート・お知らせ・コメントを検索します。
               </Typography>
             </Box>
@@ -306,8 +306,10 @@ export function CommandPalette({
                         onMouseEnter={() => setActive(index)}
                         onClick={() => openUrl(item.url)}
                         sx={{
-                          px: 2,
+                          mx: 1,
+                          px: 1,
                           py: 0.9,
+                          borderRadius: "16px",
                           display: "flex",
                           alignItems: "flex-start",
                           gap: 1.5,
@@ -357,10 +359,16 @@ export function CommandPalette({
           )}
         </Box>
 
-        <Divider />
         <Stack
           direction="row"
-          sx={{ px: 2, py: 0.75, alignItems: "center", gap: 2, color: "text.secondary" }}
+          sx={{
+            mt: 1,
+            px: 2,
+            py: 0.75,
+            alignItems: "center",
+            gap: 2,
+            color: "text.secondary",
+          }}
         >
           <Typography variant="caption">↑↓ 移動</Typography>
           <Typography variant="caption">Enter 開く</Typography>

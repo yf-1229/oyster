@@ -4,6 +4,7 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import PushPinIcon from "@mui/icons-material/PushPin";
 import { Alert, Box, Button, Card, Chip, Container, Stack, Typography } from "@mui/material";
 import { PublicNav } from "./PublicNav";
+import { glassSurface } from "./theme";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "../shared/tasks";
 
 type Sample = { title: string; priority: "高" | "中" | "低"; due?: string; assignee: string; labels: string[] };
@@ -32,8 +33,6 @@ export function PreviewPage({ onLogout }: { onLogout?: () => void } = {}) {
           top: 0,
           zIndex: 10,
           bgcolor: "background.paper",
-          borderBottom: "1px solid",
-          borderColor: "divider",
         }}
       >
         <Container maxWidth="lg">
@@ -59,34 +58,28 @@ export function PreviewPage({ onLogout }: { onLogout?: () => void } = {}) {
         <Typography variant="h3" sx={{ mb: 0.5 }}>
           ボード
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2, pb: 1.5, borderBottom: "1px solid", borderColor: "divider" }}>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
           期限と優先度、ラベルでタスクを整理します
         </Typography>
 
-        <Box sx={{ display: "flex", gap: 0, alignItems: "flex-start", overflowX: "auto", pb: 2 }}>
+        <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start", overflowX: "auto", pb: 2 }}>
           {TASK_STATUSES.map((status) => (
             <Box
               key={status}
               sx={{
                 flex: { xs: "0 0 85%", sm: "0 0 320px" },
-                bgcolor: "transparent",
-                borderRight: "1px solid",
-                borderColor: "divider",
+                ...glassSurface,
+                borderRadius: "24px",
+                bgcolor: "background.paper",
                 px: 1.5,
                 py: 1.5,
-                "&:last-child": { borderRight: 0 },
               }}
             >
               <Stack
                 direction="row"
                 sx={{
                   justifyContent: "space-between",
-                  mx: -1.5,
-                  px: 1.5,
-                  pb: 1,
                   mb: 1.5,
-                  borderBottom: "1px solid",
-                  borderColor: "divider",
                 }}
               >
                 <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
@@ -109,6 +102,7 @@ export function PreviewPage({ onLogout }: { onLogout?: () => void } = {}) {
                           sx={{
                             width: 8,
                             height: 8,
+                            borderRadius: "999px",
                             bgcolor: priorityColor[task.priority],
                           }}
                         />

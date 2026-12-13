@@ -340,7 +340,9 @@ async function notifyGroupManagers(
         groupName: group.name,
         userId: requester.id,
         title: requester.name,
-        url: `/groups/${group.id}?tab=settings`,
+        // 承認画面 (設定 > メンバー) へ直接着地させる。設定タブの既定はエクスポート面なので、
+        // `?tab=settings` だけだと承認するまでに 1 クリック余計にかかる。
+        url: `/groups/${group.id}?tab=settings&view=members`,
       });
     }
   } catch {

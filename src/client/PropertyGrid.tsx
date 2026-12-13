@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { Box, Typography } from "@mui/material";
+import { borderTokens, glassSurface } from "./theme";
 
-/** 角型の入力。PropertyGrid のセル内で使うことを想定。 */
+/** PropertyGrid のセル内で使う入力。セルに合わせて高さだけ詰める。 */
 export const boxedInput = {
   "& .MuiInputLabel-root": { display: "none" },
   "& .MuiOutlinedInput-root": {
-    borderRadius: 0,
+    borderRadius: "999px",
     minHeight: 34,
     "& .MuiOutlinedInput-notchedOutline": { borderColor: "divider" },
   },
@@ -18,41 +19,46 @@ export type PropertyCell = {
   span?: number;
 };
 
-/** 属性 (期限・優先度など) を一つの罫線グリッドに並べる。全タブで同じ見た目にするための共有コンポーネント。 */
+/**
+ * 属性 (期限・優先度など) を並べる共有コンポーネント。
+ *
+ * 格子は細罫で引く。セルは右と下にだけ線を持つので、そのままだと外周の 1 行・1 列が
+ * 面の太罫と二重になる。内側のグリッドを -1px ずらして overflow で切ると、線は
+ * 「セルの間」だけに残り、外側に直角の線は出ない。
+ */
 export function PropertyGrid({ columns = 2, cells }: { columns?: number; cells: PropertyCell[] }) {
   return (
-    <Box
-      sx={{
-        borderTop: "1px solid",
-        borderLeft: "1px solid",
-        borderColor: "divider",
-        display: "grid",
-        gridTemplateColumns: `repeat(${columns}, 1fr)`,
-      }}
-    >
-      {cells.map((cell, index) => (
-        <Box
-          key={index}
-          sx={{
-            borderRight: "1px solid",
-            borderBottom: "1px solid",
-            borderColor: "divider",
-            p: 1.25,
-            gridColumn: `span ${cell.span ?? 1}`,
-          }}
-        >
-          {cell.caption && (
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ fontWeight: 600, display: "block", mb: 0.75 }}
-            >
-              {cell.caption}
-            </Typography>
-          )}
-          {cell.content}
-        </Box>
-      ))}
+    <Box sx={{ ...glassSurface, borderRadius: "20px", overflow: "hidden" }}>
+      <Box
+        sx={{
+          m: "-1px",
+          display: "grid",
+          gridTemplateColumns: `repeat(${columns}, 1fr)`,
+        }}
+      >
+        {cells.map((cell, index) => (
+          <Box
+            key={index}
+            sx={{
+              borderRight: borderTokens.line,
+              borderBottom: borderTokens.line,
+              p: 1.25,
+              gridColumn: `span ${cell.span ?? 1}`,
+            }}
+          >
+            {cell.caption && (
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ fontWeight: 600, display: "block", mb: 0.75 }}
+              >
+                {cell.caption}
+              </Typography>
+            )}
+            {cell.content}
+          </Box>
+        ))}
+      </Box>
     </Box>
   );
 }

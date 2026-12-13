@@ -55,8 +55,8 @@ export function SettingsPage({
   return (
     <Box>
       <PageHeader
-        title="設定"
-        description={showExport ? "外部連携とデータのエクスポート" : "外部連携"}
+        title="エクスポート"
+        description={showExport ? "タスク・決定事項・イベント・議事録を Markdown で書き出します" : "Markdown で書き出せます"}
       />
 
       {error && (

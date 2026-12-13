@@ -3,6 +3,7 @@ import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import PushPinIcon from "@mui/icons-material/PushPin";
+import RestoreOutlinedIcon from "@mui/icons-material/RestoreOutlined";
 import {
   Alert,
   Box,
@@ -16,6 +17,7 @@ import {
   IconButton,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -24,6 +26,8 @@ import type { Decision } from "../shared/domain";
 import { TEXT_LIMITS } from "../shared/limits";
 import { api, cacheGet } from "./api";
 import { CommentsDialog } from "./Comments";
+import { describeError } from "./errors";
+import { useDirtyClose } from "./useDirtyClose";
 import { DateTimeField } from "./DateTimeField";
 import { formatDueWithWeekday } from "../shared/time";
 import { LinkifyText } from "./LinkifyText";
@@ -33,18 +37,27 @@ import { Empty, PageHeader } from "./PageHeader";
 import { PropertyGrid } from "./PropertyGrid";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
-import { TemplateBar } from "./Templates";
-import type { DecisionTemplatePayload } from "../shared/templates";
+import { controlHeight } from "./theme";
 
 type Editing = { mode: "create" } | { mode: "edit"; decision: Decision } | null;
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export function DecisionsPage({ version, groupId }: { version: number; groupId?: string | null }) {
+export function DecisionsPage({
+  version,
+  groupId,
+  onOpenHistory,
+}: {
+  version: number;
+  groupId?: string | null;
+  /** この項目の履歴を開く (グループの manage だけに渡される)。 */
+  onOpenHistory?: (entityType: string, entityId: string) => void;
+}) {
   const [decisions, setDecisions] = useState<Decision[]>([]);
   const confirmDialog = useConfirm();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
   const [commentTarget, setCommentTarget] = useState<{
     type: CommentTargetType;
@@ -65,8 +78,8 @@ export function DecisionsPage({ version, groupId }: { version: number; groupId?:
       const data = await api<{ decisions: Decision[] }>(`/decisions${query}`);
       setDecisions(data.decisions);
       setError(null);
-    } catch {
-      setError("決定事項を取得できませんでした");
+    } catch (err) {
+      setError(describeError(err, "決定事項を取得できませんでした"));
     } finally {
       setLoading(false);
     }
@@ -77,17 +90,34 @@ export function DecisionsPage({ version, groupId }: { version: number; groupId?:
   }, [load, version]);
 
   async function togglePin(decision: Decision) {
-    await api(`/decisions/${decision.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ pinned: !decision.pinned }),
-    });
-    await load();
+    try {
+      await api(`/decisions/${decision.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ pinned: !decision.pinned }),
+      });
+      await load();
+    } catch (err) {
+      setError(describeError(err, "ピン留めを変更できませんでした"));
+    }
   }
 
   async function remove(decision: Decision) {
-    if (!(await confirmDialog({ title: "この決定事項を削除しますか", confirmLabel: "削除", danger: true }))) return;
-    await api(`/decisions/${decision.id}`, { method: "DELETE" });
-    await load();
+    const accepted = await confirmDialog({
+      title: `「${decision.title}」を削除しますか`,
+      message: "削除しても、履歴から戻せます (管理メンバー)。",
+      confirmLabel: "削除",
+      danger: true,
+    });
+    if (!accepted) return;
+    setRemoving(decision.id);
+    try {
+      await api(`/decisions/${decision.id}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(describeError(err, "削除できませんでした"));
+    } finally {
+      setRemoving(null);
+    }
   }
 
   return (
@@ -101,7 +131,7 @@ export function DecisionsPage({ version, groupId }: { version: number; groupId?:
               variant="contained"
               startIcon={<AddIcon />}
               onClick={() => setEditing({ mode: "create" })}
-              sx={{ height: 38 }}
+              sx={{ height: controlHeight }}
             >
               決定事項
             </Button>
@@ -145,7 +175,7 @@ export function DecisionsPage({ version, groupId }: { version: number; groupId?:
                 {decision.body && (
                   <Typography
                     variant="body2"
-                    sx={{ mt: 1, whiteSpace: "pre-wrap", lineHeight: 1.7 }}
+                    sx={{ mt: 1, whiteSpace: "pre-wrap", lineHeight: 1.7, maxWidth: 760 }}
                   >
                     <LinkifyText text={decision.body} />
                   </Typography>
@@ -156,6 +186,18 @@ export function DecisionsPage({ version, groupId }: { version: number; groupId?:
                   </Box>
                 )}
               </Box>
+              {onOpenHistory && (
+                <IconButton
+                  size="small"
+                  aria-label={`${decision.title} の履歴`}
+                  onClick={() => onOpenHistory("decision", decision.id)}
+                  sx={{ color: "text.secondary" }}
+                >
+                  <Tooltip title="履歴">
+                    <RestoreOutlinedIcon fontSize="small" />
+                  </Tooltip>
+                </IconButton>
+              )}
               <IconButton
                 size="small"
                 aria-label="コメント"
@@ -188,7 +230,8 @@ export function DecisionsPage({ version, groupId }: { version: number; groupId?:
               {can("decision.delete") && (
                 <IconButton
                   size="small"
-                  aria-label="削除"
+                  aria-label={`${decision.title} を削除`}
+                  disabled={removing === decision.id}
                   onClick={() => void remove(decision)}
                   sx={{ color: "text.secondary" }}
                 >
@@ -239,6 +282,13 @@ function DecisionDialog({
   const [labels, setLabels] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // 書きかけがあるまま背景タップ・Esc で消えないように、閉じる前に確認する。
+  const dirty =
+    title.trim() !== (current?.title ?? "") ||
+    body !== (current?.body ?? "") ||
+    pinned !== (current?.pinned ?? false) ||
+    labels.join(",") !== (current?.labels ?? []).join(",");
+  const handleClose = useDirtyClose(dirty, onClose);
 
   useEffect(() => {
     if (!editing) return;
@@ -277,7 +327,7 @@ function DecisionDialog({
   }
 
   return (
-    <Dialog open={!!editing} onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open={!!editing} onClose={handleClose} fullWidth maxWidth="sm">
       <DialogTitle sx={{ fontWeight: 600 }}>
         {current ? "決定事項を編集" : "決定事項を追加"}
       </DialogTitle>
@@ -285,25 +335,6 @@ function DecisionDialog({
         <DialogContent>
           <Stack spacing={2}>
             {error && <Alert severity="error">{error}</Alert>}
-            <TemplateBar
-              groupId={groupId}
-              kind="decision"
-              buildPayload={() =>
-                ({
-                  title,
-                  body,
-                  pinned,
-                  labels,
-                }) satisfies DecisionTemplatePayload
-              }
-              onApply={(payload) => {
-                const decision = payload as DecisionTemplatePayload;
-                setTitle(decision.title);
-                setBody(decision.body);
-                setPinned(decision.pinned);
-                setLabels(decision.labels);
-              }}
-            />
             <TextField
               label="タイトル"
               value={title}
@@ -360,7 +391,7 @@ function DecisionDialog({
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={onClose} sx={{ color: "text.secondary" }}>
+          <Button onClick={() => void handleClose()} sx={{ color: "text.secondary" }}>
             キャンセル
           </Button>
           <Button type="submit" variant="contained" disabled={busy || !title.trim()}>

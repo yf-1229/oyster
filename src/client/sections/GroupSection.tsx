@@ -6,7 +6,6 @@ import {
   Box,
   Button,
   Card,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -19,8 +18,9 @@ import {
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { Group } from "../../shared/domain";
 import { api, ApiError, cacheGet } from "../api";
-import { Empty } from "../PageHeader";
+import { Empty, SectionHeader } from "../PageHeader";
 import { navigate } from "../router";
+import { DraftChip } from "../borders";
 
 type GroupRow = Group & { memberCount: number };
 
@@ -57,40 +57,31 @@ export function GroupSection() {
 
   return (
     <Box>
-      <Stack
-        direction="row"
-        sx={{
-          alignItems: "center",
-          mx: { xs: -2, md: -4 },
-          px: { xs: 2, md: 4 },
-          mb: 1.5,
-          pb: 1,
-          gap: 1,
-          borderBottom: "1px solid",
-          borderColor: "divider",
-        }}
-      >
-        <Typography variant="h6">グループ</Typography>
-        <Box sx={{ flexGrow: 1 }} />
-        <Button
-          variant="outlined"
-          size="small"
-          startIcon={<LoginIcon />}
-          onClick={() => setJoining(true)}
-          sx={{ height: 34 }}
-        >
-          招待コードで参加
-        </Button>
-        <Button
-          variant="contained"
-          size="small"
-          startIcon={<AddIcon />}
-          onClick={() => setCreating(true)}
-          sx={{ height: 34 }}
-        >
-          グループを作成
-        </Button>
-      </Stack>
+      <SectionHeader
+        title="グループ"
+        action={
+          <>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<LoginIcon />}
+              onClick={() => setJoining(true)}
+              sx={{ height: 34 }}
+            >
+              招待コードで参加
+            </Button>
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<AddIcon />}
+              onClick={() => setCreating(true)}
+              sx={{ height: 34 }}
+            >
+              グループを作成
+            </Button>
+          </>
+        }
+      />
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -101,7 +92,7 @@ export function GroupSection() {
       <Stack spacing={1}>
         {loading &&
           [0, 1, 2].map((key) => (
-            <Skeleton key={key} variant="rounded" height={84} sx={{ borderRadius: 1 }} />
+            <Skeleton key={key} variant="rounded" height={84} sx={{ borderRadius: "24px" }} />
           ))}
         {!loading &&
           groups.map((group, index) => (
@@ -121,9 +112,7 @@ export function GroupSection() {
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
               <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                 <Typography sx={{ fontSize: 16, fontWeight: 600 }}>{group.name}</Typography>
-                {group.memberStatus === "pending" && (
-                  <Chip size="small" label="承認待ち" sx={{ height: 20, fontSize: 11 }} />
-                )}
+                {group.memberStatus === "pending" && <DraftChip label="承認待ち" />}
               </Stack>
               {group.description && (
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>

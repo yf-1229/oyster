@@ -8,7 +8,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   Stack,
   TextField,
   Typography,
@@ -131,8 +130,7 @@ export function TallyPlugin({ version = 0 }: { version?: number }) {
         onSaved={() => void load()}
       />
       {tally.configured && freeAnswers.length > 0 && (
-        <Box sx={{ mt: 1.5, maxHeight: 220, overflowY: "auto" }}>
-          <Divider sx={{ mb: 1.5 }} />
+        <Box sx={{ mt: 2, maxHeight: 220, overflowY: "auto" }}>
           {freeAnswers.map((entry, index) => (
             <Box key={index} sx={{ mt: index === 0 ? 0 : 1 }}>
               {entry.question && (

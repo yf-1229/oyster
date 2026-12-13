@@ -174,7 +174,10 @@ export const minuteInput = z
       .max(100)
       .nullish()
       .transform((v) => v ?? null),
-    url: httpUrl,
+    // 議事録はアプリ内で書けるので、外部リンクは任意。
+    url: httpUrl
+      .nullish()
+      .transform((v) => v ?? null),
     bodyMarkdown: z.string().max(TEXT_LIMITS.minuteBody).default(""),
     groupId: z.string().trim().min(1).max(100),
   })
@@ -417,15 +420,6 @@ export const taskTemplatePayload = z
   })
   .strict();
 
-export const decisionTemplatePayload = z
-  .object({
-    title,
-    body: z.string().max(TEXT_LIMITS.decisionBody).default(""),
-    pinned: z.boolean().default(false),
-    labels: labels.default([]),
-  })
-  .strict();
-
 export const minuteTemplatePayload = z
   .object({
     title,
@@ -436,7 +430,6 @@ export const minuteTemplatePayload = z
 
 export const templatePayloadSchemas = {
   task: taskTemplatePayload,
-  decision: decisionTemplatePayload,
   minute: minuteTemplatePayload,
 } as const;
 
@@ -446,12 +439,6 @@ export const templateInput = z.discriminatedUnion("kind", [
     groupId: z.string().trim().min(1).max(100),
     name: templateName,
     payload: taskTemplatePayload,
-  }).strict(),
-  z.object({
-    kind: z.literal("decision"),
-    groupId: z.string().trim().min(1).max(100),
-    name: templateName,
-    payload: decisionTemplatePayload,
   }).strict(),
   z.object({
     kind: z.literal("minute"),
@@ -531,32 +518,3 @@ export const automationOrderInput = z
   })
   .strict();
 
-// --- 保存ビュー ---
-
-export const boardFilterInput = z
-  .object({
-    text: z.string().max(200).default(""),
-    assigneeId: z.string().max(100).default(""),
-    priority: z.union([z.enum(PRIORITIES), z.literal("all")]).default("all"),
-    label: z.string().max(TEXT_LIMITS.label).default(""),
-    overdueOnly: z.boolean().default(false),
-  })
-  .strict();
-
-export const savedViewInput = z
-  .object({
-    groupId: z.string().trim().min(1).max(100),
-    name: z.string().trim().min(1).max(60),
-    config: boardFilterInput,
-    shared: z.boolean().default(false),
-  })
-  .strict();
-
-export const savedViewPatchInput = z
-  .object({
-    name: z.string().trim().min(1).max(60).optional(),
-    config: boardFilterInput.optional(),
-    shared: z.boolean().optional(),
-  })
-  .strict()
-  .refine((value) => Object.keys(value).length > 0, { message: "no fields to update" });

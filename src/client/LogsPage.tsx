@@ -2,6 +2,7 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import RestoreOutlinedIcon from "@mui/icons-material/RestoreOutlined";
 import {
   Alert,
   Box,
@@ -14,6 +15,7 @@ import {
   MenuItem,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -22,11 +24,14 @@ import type { Event as CalendarEvent, Minute } from "../shared/domain";
 import { TEXT_LIMITS } from "../shared/limits";
 import { api, cacheGet } from "./api";
 import { CommentsDialog } from "./Comments";
+import { describeError } from "./errors";
+import { useDirtyClose } from "./useDirtyClose";
 import { DateTimeField } from "./DateTimeField";
 import { LinkifyText } from "./LinkifyText";
 import { ListSkeleton } from "./Loading";
 import { formatDueWithWeekday } from "../shared/time";
 import { Empty, PageHeader } from "./PageHeader";
+import { controlHeight, toolbarField } from "./theme";
 import { boxedInput, PropertyGrid } from "./PropertyGrid";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
@@ -35,25 +40,43 @@ import type { MinuteTemplatePayload } from "../shared/templates";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export function LogsPage({ version, groupId }: { version: number; groupId?: string | null }) {
+export function LogsPage({
+  version,
+  groupId,
+  onOpenHistory,
+}: {
+  version: number;
+  groupId?: string | null;
+  /** この項目の履歴を開く (グループの manage だけに渡される)。 */
+  onOpenHistory?: (entityType: string, entityId: string) => void;
+}) {
   return (
     <Box>
       <PageHeader
         title="議事録"
-        description="Notion の議事録リンクを登録して、概要と一緒に共有します"
+        description="会議の記録を残します。概要はこの場で書けて、Notion のリンクは任意です"
       />
-      <MinutesPanel version={version} groupId={groupId ?? null} />
+      <MinutesPanel version={version} groupId={groupId ?? null} onOpenHistory={onOpenHistory} />
     </Box>
   );
 }
 
-function MinutesPanel({ version, groupId }: { version: number; groupId: string | null }) {
+function MinutesPanel({
+  version,
+  groupId,
+  onOpenHistory,
+}: {
+  version: number;
+  groupId: string | null;
+  onOpenHistory?: (entityType: string, entityId: string) => void;
+}) {
   const [minutes, setMinutes] = useState<Minute[]>([]);
   const confirmDialog = useConfirm();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [q, setQ] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [commentTarget, setCommentTarget] = useState<{
     type: CommentTargetType;
@@ -93,9 +116,22 @@ function MinutesPanel({ version, groupId }: { version: number; groupId: string |
   }, [load, version]);
 
   async function remove(minute: Minute) {
-    if (!(await confirmDialog({ title: "この議事録を削除しますか", confirmLabel: "削除", danger: true }))) return;
-    await api(`/logs/minutes/${minute.id}`, { method: "DELETE" });
-    await load();
+    const accepted = await confirmDialog({
+      title: `「${minute.title}」を削除しますか`,
+      message: "削除しても、履歴から戻せます (管理メンバー)。",
+      confirmLabel: "削除",
+      danger: true,
+    });
+    if (!accepted) return;
+    setRemoving(minute.id);
+    try {
+      await api(`/logs/minutes/${minute.id}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(describeError(err, "削除できませんでした"));
+    } finally {
+      setRemoving(null);
+    }
   }
 
   const eventNames = Object.fromEntries(events.map((event) => [event.id, event.title]));
@@ -104,10 +140,12 @@ function MinutesPanel({ version, groupId }: { version: number; groupId: string |
     <Box>
       <Stack direction="row" spacing={1.5} sx={{ mb: 2, alignItems: "center" }}>
         <TextField
-          label="キーワード"
           size="small"
+          placeholder="キーワードで絞り込む"
           value={q}
           onChange={(event) => setQ(event.target.value)}
+          sx={{ ...toolbarField, width: 240 }}
+          slotProps={{ htmlInput: { "aria-label": "議事録をキーワードで絞り込む" } }}
         />
         <Box sx={{ flexGrow: 1 }} />
         {can("log.edit") && (
@@ -115,7 +153,7 @@ function MinutesPanel({ version, groupId }: { version: number; groupId: string |
             variant="contained"
             startIcon={<AddIcon />}
             onClick={() => setOpen(true)}
-            sx={{ height: 38 }}
+            sx={{ height: controlHeight }}
           >
             議事録
           </Button>
@@ -142,7 +180,7 @@ function MinutesPanel({ version, groupId }: { version: number; groupId: string |
                 </Typography>
                 <Typography
                   variant="body2"
-                  sx={{ mt: 1, whiteSpace: "pre-wrap", lineHeight: 1.7 }}
+                  sx={{ mt: 1, whiteSpace: "pre-wrap", lineHeight: 1.7, maxWidth: 760 }}
                 >
                   <LinkifyText text={minute.bodyMarkdown} />
                 </Typography>
@@ -160,6 +198,18 @@ function MinutesPanel({ version, groupId }: { version: number; groupId: string |
                   </Button>
                 )}
               </Box>
+              {onOpenHistory && (
+                <Button
+                  size="small"
+                  aria-label={`${minute.title} の履歴`}
+                  onClick={() => onOpenHistory("minute", minute.id)}
+                  sx={{ color: "text.secondary", minWidth: 0 }}
+                >
+                  <Tooltip title="履歴">
+                    <RestoreOutlinedIcon fontSize="small" />
+                  </Tooltip>
+                </Button>
+              )}
               <Button
                 size="small"
                 aria-label="コメント"
@@ -173,6 +223,8 @@ function MinutesPanel({ version, groupId }: { version: number; groupId: string |
               {can("log.delete") && (
                 <Button
                   size="small"
+                  aria-label={`${minute.title} を削除`}
+                  disabled={removing === minute.id}
                   onClick={() => void remove(minute)}
                   sx={{ color: "text.secondary", minWidth: 0 }}
                 >
@@ -225,6 +277,9 @@ function MinuteDialog({
   const [summary, setSummary] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // 何か書いてあれば、閉じる前に確認する (背景タップ・Esc で書きかけが消えない)。
+  const dirty = Boolean(title.trim() || summary.trim() || url.trim());
+  const handleClose = useDirtyClose(dirty, onClose);
 
   useEffect(() => {
     if (open) {
@@ -248,21 +303,21 @@ function MinuteDialog({
           title,
           heldAt,
           eventId: eventId || null,
-          url,
+          url: url.trim() || null,
           bodyMarkdown: summary,
           groupId,
         }),
       });
       await onSaved();
-    } catch {
-      setError("保存できませんでした。Notion のリンクを確認してください。");
+    } catch (err) {
+      setError(describeError(err, "保存できませんでした。通信を確認してください。"));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
       <DialogTitle sx={{ fontWeight: 600 }}>議事録を追加</DialogTitle>
       <Box component="form" onSubmit={submit}>
         <DialogContent>
@@ -325,12 +380,12 @@ function MinuteDialog({
               ]}
             />
             <TextField
-              label="Notion リンク"
+              label="Notion リンク (任意)"
               value={url}
               onChange={(event) => setUrl(event.target.value)}
               type="url"
-              required
               fullWidth
+              helperText="外部にまとめがある場合だけ。空でも保存できます"
             />
             <TextField
               label="概要"
@@ -345,10 +400,10 @@ function MinuteDialog({
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={onClose} sx={{ color: "text.secondary" }}>
+          <Button onClick={() => void handleClose()} sx={{ color: "text.secondary" }}>
             キャンセル
           </Button>
-          <Button type="submit" variant="contained" disabled={busy || !title.trim() || !url.trim()}>
+          <Button type="submit" variant="contained" disabled={busy || !title.trim()}>
             保存
           </Button>
         </DialogActions>

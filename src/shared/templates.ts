@@ -1,12 +1,11 @@
 import type { PermissionKey } from "./permissions";
 import type { AssigneeSelector, Priority, TaskStatus } from "./tasks";
 
-export const TEMPLATE_KINDS = ["task", "decision", "minute"] as const;
+export const TEMPLATE_KINDS = ["task", "minute"] as const;
 export type TemplateKind = (typeof TEMPLATE_KINDS)[number];
 
 export const TEMPLATE_KIND_LABELS: Record<TemplateKind, string> = {
   task: "タスク",
-  decision: "決定事項",
   minute: "議事録",
 };
 
@@ -22,23 +21,13 @@ export type TaskTemplatePayload = {
   dueTime: string | null;
 };
 
-export type DecisionTemplatePayload = {
-  title: string;
-  body: string;
-  pinned: boolean;
-  labels: string[];
-};
-
 export type MinuteTemplatePayload = {
   title: string;
   bodyMarkdown: string;
   url: string | null;
 };
 
-export type TemplatePayload =
-  | TaskTemplatePayload
-  | DecisionTemplatePayload
-  | MinuteTemplatePayload;
+export type TemplatePayload = TaskTemplatePayload | MinuteTemplatePayload;
 
 export type Template = {
   id: string;
@@ -56,8 +45,6 @@ export function templatePermission(kind: TemplateKind): PermissionKey {
   switch (kind) {
     case "task":
       return "task.create";
-    case "decision":
-      return "decision.create";
     case "minute":
       return "log.edit";
   }
@@ -70,10 +57,6 @@ export function describeTemplate(kind: TemplateKind, payload: TemplatePayload): 
     return [task.priority, task.dueTime ? `${task.dueTime} 期限` : null, task.labels.join(", ")]
       .filter(Boolean)
       .join(" / ");
-  }
-  if (kind === "decision") {
-    const decision = payload as DecisionTemplatePayload;
-    return decision.body.replace(/\s+/g, " ").slice(0, 60);
   }
   const minute = payload as MinuteTemplatePayload;
   return minute.bodyMarkdown.replace(/\s+/g, " ").slice(0, 60);

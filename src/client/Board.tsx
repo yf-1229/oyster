@@ -8,14 +8,16 @@ import CloseIcon from "@mui/icons-material/Close";
 import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import LabelOutlinedIcon from "@mui/icons-material/LabelOutlined";
 import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import PersonOutlinedIcon from "@mui/icons-material/PersonOutlined";
 import RepeatIcon from "@mui/icons-material/Repeat";
+import RestoreOutlinedIcon from "@mui/icons-material/RestoreOutlined";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import TaskAltIcon from "@mui/icons-material/TaskAlt";
@@ -30,7 +32,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   FormControlLabel,
   FormGroup,
   IconButton,
@@ -65,7 +66,14 @@ import {
   type TaskDependencyRef,
   type TaskStatus,
 } from "../shared/tasks";
-import { EMPTY_BOARD_FILTER, filterTasks, isFilterActive, type BoardFilter, type SavedView } from "../shared/views";
+import {
+  EMPTY_BOARD_FILTER,
+  filterTasks,
+  isFilterActive,
+  readFilterParams,
+  writeFilterParams,
+  type BoardFilter,
+} from "../shared/views";
 import { formatDueWithWeekday, isOverdue, nowJst, toDateTimeInput } from "../shared/time";
 import { api, ApiError, cacheGet } from "./api";
 import { DateTimeField } from "./DateTimeField";
@@ -77,7 +85,9 @@ import { LinkFavicon } from "./LinkFavicon";
 import { PageHeader } from "./PageHeader";
 import { boxedInput as sharedBoxedInput, PropertyGrid } from "./PropertyGrid";
 import { useCardOpen } from "./useCardOpen";
+import { useDirtyClose } from "./useDirtyClose";
 import { useCardDrag, type CardDragPayload } from "./useCardDrag";
+import { controlHeight, glassSurface, toolbarField } from "./theme";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
 import { TemplateBar } from "./Templates";
@@ -142,15 +152,16 @@ type CardDragApi = {
 export function Board({
   version,
   groupId,
-  groupName,
   currentUserId,
   onOpenFile,
+  onOpenHistory,
 }: {
   version: number;
   groupId?: string | null;
-  groupName?: string;
   currentUserId?: string | null;
   onOpenFile: (id: string) => void;
+  /** このタスクの履歴を開く (グループの manage だけに渡される)。 */
+  onOpenHistory?: (entityType: string, entityId: string) => void;
 }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const confirmDialog = useConfirm();
@@ -166,13 +177,14 @@ export function Board({
   const [surveys, setSurveys] = useState<Survey[]>([]);
   const [surveyLoading, setSurveyLoading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [search, setSearch] = useState(() => window.location.search);
-  const [filter, setFilter] = useState<BoardFilter>(EMPTY_BOARD_FILTER);
+  // 絞り込みは URL に載せる (共有・再読込・戻るで同じ面に戻る)。
+  const [filter, setFilter] = useState<BoardFilter>(() =>
+    readFilterParams(new URLSearchParams(window.location.search)),
+  );
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
-  const [views, setViews] = useState<SavedView[]>([]);
-  const [saveViewOpen, setSaveViewOpen] = useState(false);
-  const [viewName, setViewName] = useState("");
-  const [viewShared, setViewShared] = useState(false);
   const { can, canManageGroup } = usePermissions();
 
   const query = groupId ? `?groupId=${encodeURIComponent(groupId)}` : "";
@@ -219,62 +231,26 @@ export function Board({
     });
   }, [tasks]);
 
-  // 保存ビューは自分の個人ビュー + グループの共有ビュー。グループが無いボード (ホーム) では使わない。
-  useEffect(() => {
-    if (!groupId) {
-      setViews([]);
-      return;
-    }
-    let cancelled = false;
-    api<{ views: SavedView[] }>(`/views?groupId=${encodeURIComponent(groupId)}`)
-      .then((data) => {
-        if (!cancelled) setViews(data.views);
-      })
-      .catch(() => {
-        if (!cancelled) setViews([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [groupId, version]);
-
-  async function saveCurrentView() {
-    if (!groupId || !viewName.trim()) return;
-    try {
-      await api("/views", {
-        method: "POST",
-        body: JSON.stringify({
-          groupId,
-          name: viewName.trim(),
-          config: filter,
-          shared: viewShared,
-        }),
-      });
-      setSaveViewOpen(false);
-      setViewName("");
-      setViewShared(false);
-      const data = await api<{ views: SavedView[] }>(`/views?groupId=${encodeURIComponent(groupId)}`);
-      setViews(data.views);
-    } catch {
-      setError("ビューを保存できませんでした");
-    }
-  }
-
-  async function deleteView(view: SavedView) {
-    try {
-      await api(`/views/${view.id}`, { method: "DELETE" });
-      setViews((current) => current.filter((item) => item.id !== view.id));
-    } catch {
-      setError("ビューを削除できませんでした");
-    }
-  }
-
   // 通知から /groups/:id?task=:taskId で来たとき、そのタスクの詳細を開く。
+  // 同時に、戻る/進むで届いた絞り込みも読み直す。
   useEffect(() => {
-    const onPop = () => setSearch(window.location.search);
+    const onPop = () => {
+      setSearch(window.location.search);
+      setFilter(readFilterParams(new URLSearchParams(window.location.search)));
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+  // 絞り込みを URL に写す。タブや開いているファイルのクエリはそのまま残す。
+  useEffect(() => {
+    const params = writeFilterParams(filter, new URLSearchParams(window.location.search));
+    const search = params.toString();
+    const next = `${window.location.pathname}${search ? `?${search}` : ""}`;
+    if (next !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(null, "", next);
+    }
+  }, [filter]);
 
   useEffect(() => {
     const taskId = new URLSearchParams(search).get("task");
@@ -360,9 +336,25 @@ export function Board({
   }
 
   async function removeFile(id: string) {
-    if (!(await confirmDialog({ title: "このファイルを削除しますか", confirmLabel: "削除", danger: true }))) return;
-    await api(`/files/${id}`, { method: "DELETE" });
-    await load();
+    if (removingId) return;
+    const accepted = await confirmDialog({
+      title: "このファイルを削除しますか",
+      message: "削除しても、履歴から戻せます (管理メンバー)。",
+      confirmLabel: "削除",
+      danger: true,
+    });
+    if (!accepted) return;
+    setError(null);
+    setNotice(null);
+    setRemovingId(id);
+    try {
+      await api(`/files/${id}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(describeError(err, "ファイルを削除できませんでした"));
+    } finally {
+      setRemovingId(null);
+    }
   }
 
   async function createDocument() {
@@ -381,9 +373,25 @@ export function Board({
   }
 
   async function remove(id: string) {
-    if (!(await confirmDialog({ title: "このタスクを削除しますか", confirmLabel: "削除", danger: true }))) return;
-    await api(`/tasks/${id}`, { method: "DELETE" });
-    await load();
+    if (removingId) return;
+    const accepted = await confirmDialog({
+      title: "このタスクを削除しますか",
+      message: "削除しても、履歴から戻せます (管理メンバー)。",
+      confirmLabel: "削除",
+      danger: true,
+    });
+    if (!accepted) return;
+    setError(null);
+    setNotice(null);
+    setRemovingId(id);
+    try {
+      await api(`/tasks/${id}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(describeError(err, "タスクを削除できませんでした"));
+    } finally {
+      setRemovingId(null);
+    }
   }
 
   async function uploadFile(file: File) {
@@ -487,7 +495,7 @@ export function Board({
           variant="contained"
           startIcon={<AddIcon />}
           onClick={(event) => setAddMenu(event.currentTarget)}
-          sx={{ height: 38, px: 2 }}
+          sx={{ height: controlHeight, px: 2 }}
         >
           追加
         </Button>
@@ -563,13 +571,7 @@ export function Board({
 
   return (
     <Box>
-      {groupName ? (
-        <Stack direction="row" sx={{ justifyContent: "flex-end", mb: 1.5 }}>
-          {addAction}
-        </Stack>
-      ) : (
-        <PageHeader title="ボード" description="期限と優先度でタスクを整理します" action={addAction} />
-      )}
+      <PageHeader title="ボード" description="期限と優先度でタスクを整理します" action={addAction} />
 
       {notice && (
         <Alert severity="success" sx={{ mb: 2 }}>
@@ -583,117 +585,118 @@ export function Board({
       )}
 
       <Box sx={{ mb: 2 }}>
-        <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1, alignItems: "center" }}>
+        <Stack
+          direction="row"
+          sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 1 }}
+        >
           <TextField
             size="small"
             placeholder="検索"
             value={filter.text}
             onChange={(event) => setFilter({ ...filter, text: event.target.value })}
-            sx={{ width: 160 }}
+            sx={{ ...toolbarField, width: 160 }}
             slotProps={{ htmlInput: { "aria-label": "タスクを検索" } }}
           />
-          <TextField
-            select
+          {/* 390px では絞り込み 6 個が 3 行を占める。検索だけ常設し、残りは開閉する。 */}
+          <Button
             size="small"
-            label="担当"
-            value={filter.assigneeId}
-            onChange={(event) => setFilter({ ...filter, assigneeId: event.target.value })}
-            sx={{ minWidth: 130 }}
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            endIcon={filtersOpen ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+            sx={{ display: { md: "none" }, height: controlHeight, color: "text.secondary" }}
           >
-            <MenuItem value="">全員</MenuItem>
-            {members.map((member) => (
-              <MenuItem key={member.id} value={member.id}>
-                {member.name}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            select
-            size="small"
-            label="優先度"
-            value={filter.priority}
-            onChange={(event) =>
-              setFilter({ ...filter, priority: event.target.value as Priority | "all" })
-            }
-            sx={{ minWidth: 110 }}
+            絞り込み{isFilterActive(filter) ? "（適用中）" : ""}
+          </Button>
+          <Box
+            sx={{
+              display: { xs: filtersOpen ? "flex" : "none", md: "flex" },
+              flexWrap: "wrap",
+              alignItems: "center",
+              columnGap: 1,
+              rowGap: 1,
+              width: { xs: "100%", md: "auto" },
+            }}
           >
-            <MenuItem value="all">すべて</MenuItem>
-            {PRIORITIES.map((value) => (
-              <MenuItem key={value} value={value}>
-                {PRIORITY_LABELS[value]}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            size="small"
-            placeholder="ラベル"
-            value={filter.label}
-            onChange={(event) => setFilter({ ...filter, label: event.target.value })}
-            sx={{ width: 120 }}
-            slotProps={{ htmlInput: { "aria-label": "ラベルで絞り込む" } }}
-          />
-          <FormControlLabel
-            control={
-              <Checkbox
-                size="small"
-                checked={filter.overdueOnly}
-                onChange={(event) => setFilter({ ...filter, overdueOnly: event.target.checked })}
-              />
-            }
-            label="期限切れのみ"
-          />
-          {isFilterActive(filter) && (
-            <Button size="small" onClick={() => setFilter(EMPTY_BOARD_FILTER)}>
-              クリア
-            </Button>
-          )}
-          {groupId && (
-            <Button
+            <TextField
+              select
               size="small"
-              startIcon={<SaveOutlinedIcon />}
-              onClick={() => {
-                setViewName("");
-                setViewShared(false);
-                setSaveViewOpen(true);
+              value={filter.assigneeId}
+              onChange={(event) => setFilter({ ...filter, assigneeId: event.target.value })}
+              sx={{ ...toolbarField, minWidth: 140 }}
+              slotProps={{
+                select: {
+                  displayEmpty: true,
+                  renderValue: (value: unknown) =>
+                    value === ""
+                      ? "担当: 全員"
+                      : (members.find((member) => member.id === value)?.name ?? "担当"),
+                  inputProps: { "aria-label": "担当で絞り込む" },
+                },
               }}
-              disabled={!isFilterActive(filter)}
             >
-              ビュー保存
-            </Button>
-          )}
-        </Stack>
-        {groupId && (
-          <Stack
-            direction="row"
-            spacing={0.75}
-            sx={{ mt: 1, flexWrap: "wrap", rowGap: 0.75, alignItems: "center" }}
-          >
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-              保存ビュー
-            </Typography>
-            {views.map((view) => (
-              <Chip
-                key={view.id}
+              <MenuItem value="">全員</MenuItem>
+              {members.map((member) => (
+                <MenuItem key={member.id} value={member.id}>
+                  {member.name}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              size="small"
+              value={filter.priority}
+              onChange={(event) =>
+                setFilter({ ...filter, priority: event.target.value as Priority | "all" })
+              }
+              sx={{ ...toolbarField, minWidth: 130 }}
+              slotProps={{
+                select: {
+                  displayEmpty: true,
+                  renderValue: (value: unknown) =>
+                    value === "all"
+                      ? "優先度: すべて"
+                      : `優先度: ${PRIORITY_LABELS[value as Priority]}`,
+                  inputProps: { "aria-label": "優先度で絞り込む" },
+                },
+              }}
+            >
+              <MenuItem value="all">すべて</MenuItem>
+              {PRIORITIES.map((value) => (
+                <MenuItem key={value} value={value}>
+                  {PRIORITY_LABELS[value]}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              size="small"
+              placeholder="ラベル"
+              value={filter.label}
+              onChange={(event) => setFilter({ ...filter, label: event.target.value })}
+              sx={{ ...toolbarField, width: 130 }}
+              slotProps={{ htmlInput: { "aria-label": "ラベルで絞り込む" } }}
+            />
+            <FormControlLabel
+              sx={{ height: controlHeight, m: 0, pl: 0.5 }}
+              control={
+                <Checkbox
+                  size="small"
+                  checked={filter.overdueOnly}
+                  onChange={(event) => setFilter({ ...filter, overdueOnly: event.target.checked })}
+                />
+              }
+              label="期限切れのみ"
+            />
+            {isFilterActive(filter) && (
+              <Button
                 size="small"
-                icon={view.shared ? <PeopleAltOutlinedIcon /> : undefined}
-                color={view.shared ? "primary" : "default"}
-                variant={view.shared ? "outlined" : "filled"}
-                label={view.name}
-                onClick={() => setFilter(view.config)}
-                onDelete={
-                  view.shared && view.createdBy !== currentUserId && !canManageGroup
-                    ? undefined
-                    : () => void deleteView(view)
-                }
-              />
-            ))}
-            {views.length === 0 && (
-              <Typography variant="caption" color="text.secondary">
-                絞り込んで保存できます
-              </Typography>
+                sx={{ height: controlHeight }}
+                onClick={() => setFilter(EMPTY_BOARD_FILTER)}
+              >
+                クリア
+              </Button>
             )}
-          </Stack>
-        )}
+          </Box>
+        </Stack>
       </Box>
 
       {loading ? (
@@ -702,7 +705,7 @@ export function Board({
         <Box
           sx={{
             display: { xs: "block", md: "flex" },
-            gap: 0,
+            gap: 1.5,
             // 列は一番高い列まで伸ばす。落とせる場所を列の下端まで広げるため
             // (flex-start だと、カードが少ない列は下の余白に落とせない)。
             alignItems: "stretch",
@@ -755,54 +758,20 @@ export function Board({
           if (target) setDialog({ mode: "view", task: target });
         }}
         onChanged={load}
+        onOpenHistory={onOpenHistory}
       />
 
       <TaskDialog
         state={dialog}
         members={members}
         groupId={groupId ?? null}
+        currentUserId={currentUserId ?? null}
         onClose={() => setDialog(null)}
         onSaved={async () => {
           setDialog(null);
           await load();
         }}
       />
-
-      <Dialog open={saveViewOpen} onClose={() => setSaveViewOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle sx={{ fontWeight: 600 }}>ビューを保存</DialogTitle>
-        <DialogContent>
-          <TextField
-            autoFocus
-            fullWidth
-            label="ビュー名"
-            value={viewName}
-            onChange={(event) => setViewName(event.target.value)}
-            sx={{ mt: 1 }}
-          />
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={viewShared}
-                onChange={(event) => setViewShared(event.target.checked)}
-              />
-            }
-            label="グループに共有"
-            sx={{ mt: 1 }}
-          />
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setSaveViewOpen(false)} sx={{ color: "text.secondary" }}>
-            キャンセル
-          </Button>
-          <Button
-            variant="contained"
-            disabled={!viewName.trim()}
-            onClick={() => void saveCurrentView()}
-          >
-            保存
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       <LinkDialog
         state={linkDialog}
@@ -897,17 +866,16 @@ function Column({
         flex: { md: "0 0 320px" },
         width: { xs: "100%", md: "auto" },
         scrollSnapAlign: { md: "start" },
-        bgcolor: over ? "action.hover" : "transparent",
-        borderRight: { md: "1px solid" },
-        borderBottom: { xs: "1px solid" },
-        borderColor: "divider",
-        px: { xs: 0, sm: 1.5 },
-        pt: { sm: 1.5 },
+        ...glassSurface,
+        borderRadius: "24px",
+        bgcolor: over ? "action.selected" : "background.paper",
+        px: { xs: 1.5, sm: 1.75 },
+        pt: { xs: 1.5, sm: 1.75 },
         pb: 1,
+        mb: { xs: 1.5, md: 0 },
         display: "flex",
         flexDirection: "column",
         transition: "background-color 120ms",
-        "&:last-child": { borderRight: 0, borderBottom: 0 },
       }}
     >
       <Stack
@@ -915,12 +883,7 @@ function Column({
         sx={{
           alignItems: "center",
           justifyContent: "space-between",
-          mx: { xs: 0, sm: -1.5 },
-          px: { xs: 0, sm: 1.5 },
-          pb: 1,
           mb: 1.5,
-          borderBottom: "1px solid",
-          borderColor: "divider",
         }}
       >
         <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
@@ -948,7 +911,7 @@ function Column({
         ))}
         {files.length > 0 && (
           <Box sx={{ pt: 0.5 }}>
-            <Divider sx={{ mb: 1 }} />
+            <Box sx={{ height: 8 }} />
             <Typography
               variant="caption"
               color="text.secondary"
@@ -979,16 +942,11 @@ function Column({
           onClick={onAdd}
           sx={{
             mt: 1,
-            mx: { xs: 0, sm: -1.5 },
             justifyContent: "flex-start",
             color: "text.secondary",
             fontSize: 13,
             fontWeight: 500,
-            border: 0,
-            borderTop: "1px solid",
-            borderColor: "divider",
             px: 1.5,
-            "&:hover": { bgcolor: "action.hover", borderColor: "divider" },
           }}
         >
           タスクを追加
@@ -1214,7 +1172,7 @@ function LinkDialog({
               width: 44,
               height: 44,
               border: "1px solid",
-              borderRadius: 1,
+              borderRadius: "999px",
               borderColor: "divider",
               bgcolor: "action.hover",
               display: "grid",
@@ -1230,7 +1188,7 @@ function LinkDialog({
               width: 44,
               height: 44,
               border: "1px solid",
-              borderRadius: 1,
+              borderRadius: "999px",
               borderColor: "divider",
               bgcolor: "action.hover",
               display: "grid",
@@ -1490,7 +1448,7 @@ function TaskCard({
         ...(mine && {
           bgcolor: "action.selected",
           border: "1px solid",
-          borderRadius: 1,
+          borderRadius: "16px",
           borderColor: "primary.main",
           "&:hover": { bgcolor: "action.selected" },
         }),
@@ -2050,6 +2008,7 @@ function TaskDetailDialog({
   onEdit,
   onOpenTask,
   onChanged,
+  onOpenHistory,
 }: {
   task: Task | null;
   assignee: string;
@@ -2059,6 +2018,7 @@ function TaskDetailDialog({
   onEdit: (task: Task) => void;
   onOpenTask: (id: string) => void;
   onChanged: () => Promise<void>;
+  onOpenHistory?: (entityType: string, entityId: string) => void;
 }) {
   const { can } = usePermissions();
   return (
@@ -2106,6 +2066,7 @@ function TaskDetailDialog({
                     sx={{
                       width: 8,
                       height: 8,
+                      borderRadius: "999px",
                       bgcolor: priorityColor[task.priority],
                       ml: 1,
                     }}
@@ -2134,27 +2095,40 @@ function TaskDetailDialog({
           </Stack>
           {task && (
             <>
-              <Divider />
-              <TaskDependencies
-                task={task}
-                tasks={tasks}
-                onChanged={onChanged}
-                onOpenTask={onOpenTask}
-              />
-              <Divider />
-              <TaskChecklist task={task} version={version} onChanged={onChanged} />
-              <Divider />
-              <CommentThread
-                targetType="task"
-                targetId={task.id}
-                version={version}
-                dense
-              />
+              <Box sx={{ ...glassSurface, borderRadius: "20px", p: 1.5 }}>
+                <TaskDependencies
+                  task={task}
+                  tasks={tasks}
+                  onChanged={onChanged}
+                  onOpenTask={onOpenTask}
+                />
+              </Box>
+              <Box sx={{ ...glassSurface, borderRadius: "20px", p: 1.5 }}>
+                <TaskChecklist task={task} version={version} onChanged={onChanged} />
+              </Box>
+              <Box sx={{ ...glassSurface, borderRadius: "20px", p: 1.5 }}>
+                <CommentThread
+                  targetType="task"
+                  targetId={task.id}
+                  version={version}
+                  dense
+                />
+              </Box>
             </>
           )}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2.5 }}>
+        {task && onOpenHistory && (
+          <Button
+            size="small"
+            startIcon={<RestoreOutlinedIcon fontSize="small" />}
+            onClick={() => onOpenHistory("task", task.id)}
+            sx={{ color: "text.secondary", mr: "auto" }}
+          >
+            この項目の履歴
+          </Button>
+        )}
         <Button onClick={onClose} sx={{ color: "text.secondary" }}>
           閉じる
         </Button>
@@ -2177,12 +2151,14 @@ function TaskDialog({
   state,
   members,
   groupId,
+  currentUserId,
   onClose,
   onSaved,
 }: {
   state: DialogState;
   members: MemberSummary[];
   groupId: string | null;
+  currentUserId: string | null;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -2202,6 +2178,19 @@ function TaskDialog({
   const [recurrenceUntil, setRecurrenceUntil] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 追加の場で毎回使うのは 題・期限・担当 の 3 つ。残りは 1 段に畳む。
+  const [more, setMore] = useState(false);
+
+  // 畳んだ設定の現在値を 1 行で出す。開かなくても「何が入っているか」が分かる。
+  const moreSummary =
+    [
+      priority !== "medium" ? `優先度: ${PRIORITY_LABELS[priority]}` : "",
+      status !== "todo" ? `状態: ${TASK_STATUS_LABELS[status]}` : "",
+      recurrence !== "none" ? `繰り返し: ${RECURRENCE_LABELS[recurrence]}` : "",
+      labels.length > 0 ? `ラベル ${labels.length}` : "",
+    ]
+      .filter(Boolean)
+      .join("・") || "優先度・状態・繰り返し・ラベル";
 
   useEffect(() => {
     if (!state || state.mode === "view") return;
@@ -2211,8 +2200,15 @@ function TaskDialog({
     setPriority(task?.priority ?? "medium");
     setStatus(task?.status ?? (state.mode === "create" ? state.status : "todo"));
     setDueDate(task?.dueDate ?? "");
-    setAssigneeIds(task?.assigneeIds ?? []);
+    // 追加時は担当を自分にしておく (10 人のチームでは大半が自分のタスク)。
+    setAssigneeIds(task?.assigneeIds ?? (task ? [] : currentUserId ? [currentUserId] : []));
     setAssigneeSelectors(task?.assigneeSelectors ?? []);
+    setMore(
+      Boolean(
+        task &&
+          (task.recurrence !== "none" || task.priority !== "medium" || task.labels.length > 0),
+      ),
+    );
     setLabels(task?.labels ?? []);
     setRecurrence(task?.recurrence ?? "none");
     setRecurrenceUntil(task?.recurrenceUntil ?? "");
@@ -2297,10 +2293,27 @@ function TaskDialog({
     }
   }
 
+  // 書きかけがあるまま背景タップ・Esc で消えないように、閉じる前に確認する。
+  const baseStatus = state?.mode === "create" ? state.status : "todo";
+  const sameSet = (a: string[], b: string[]) => [...a].sort().join(",") === [...b].sort().join(",");
+  const dirty =
+    title.trim() !== (editing?.title ?? "") ||
+    description.trim() !== (editing?.description ?? "") ||
+    priority !== (editing?.priority ?? "medium") ||
+    status !== (editing?.status ?? baseStatus) ||
+    dueDate !== (editing?.dueDate ?? "") ||
+    assigneeIds.slice().sort().join(",") !==
+      (editing ? editing.assigneeIds.slice().sort().join(",") : currentUserId ? currentUserId : "") ||
+    !sameSet(assigneeSelectors, editing?.assigneeSelectors ?? []) ||
+    !sameSet(labels, editing?.labels ?? []) ||
+    recurrence !== (editing?.recurrence ?? "none") ||
+    recurrenceUntil !== (editing?.recurrenceUntil ?? "");
+  const handleClose = useDirtyClose(dirty, onClose);
+
   return (
     <Dialog
       open={!!state && state.mode !== "view"}
-      onClose={onClose}
+      onClose={handleClose}
       fullWidth
       maxWidth="sm"
     >
@@ -2312,7 +2325,7 @@ function TaskDialog({
           <IconButton
             size="small"
             aria-label="閉じる"
-            onClick={onClose}
+            onClick={() => void handleClose()}
             sx={{ color: "text.secondary" }}
           >
             <CloseIcon fontSize="small" />
@@ -2322,6 +2335,29 @@ function TaskDialog({
         <DialogContent sx={{ px: 2.5, pt: 1 }}>
           <Stack spacing={1.5}>
             {error && <Alert severity="error">{error}</Alert>}
+            <TextField
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="タスク名"
+              required
+              autoFocus
+              fullWidth
+              multiline
+              slotProps={{ htmlInput: { "aria-label": "タイトル" } }}
+              sx={{ ...plainInput, "& textarea, & input": { fontSize: 20, fontWeight: 700 } }}
+            />
+            <TextField
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="詳細を追加…"
+              multiline
+              minRows={3}
+              fullWidth
+              slotProps={{ htmlInput: { "aria-label": "詳細" } }}
+              sx={plainInput}
+            />
+
+            {/* 雛形から始めたい人だけが使う。入力の前に置くと最初の一歩が重い。 */}
             <TemplateBar
               groupId={groupId}
               kind="task"
@@ -2349,29 +2385,8 @@ function TaskDialog({
                 if (task.dueTime) setDueDate(`${nowJst().slice(0, 10)}T${task.dueTime}`);
               }}
             />
-            <TextField
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="タスク名"
-              required
-              autoFocus
-              fullWidth
-              multiline
-              slotProps={{ htmlInput: { "aria-label": "タイトル" } }}
-              sx={{ ...plainInput, "& textarea, & input": { fontSize: 20, fontWeight: 700 } }}
-            />
-            <TextField
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder="詳細を追加…"
-              multiline
-              minRows={3}
-              fullWidth
-              slotProps={{ htmlInput: { "aria-label": "詳細" } }}
-              sx={plainInput}
-            />
 
-            <Divider />
+            <Box sx={{ height: 12 }} />
 
             <PropertyGrid
               cells={[
@@ -2387,6 +2402,26 @@ function TaskDialog({
                     />
                   ),
                 },
+              ]}
+            />
+
+            <Box>
+              <Button
+                size="small"
+                onClick={() => setMore((value) => !value)}
+                aria-expanded={more}
+                aria-controls="task-more"
+                startIcon={<MoreHorizIcon sx={{ fontSize: 18 }} />}
+                sx={{ minWidth: 0, px: 1, color: "text.secondary" }}
+              >
+                {more ? "追加の設定を閉じる" : `追加の設定 (${moreSummary})`}
+              </Button>
+            </Box>
+
+            {more && (
+            <Box id="task-more">
+            <PropertyGrid
+              cells={[
                 {
                   span: 2,
                   content: (
@@ -2496,6 +2531,8 @@ function TaskDialog({
                 完了にすると、期限を基準に次のタスクを自動で作成します (期限の設定が必要です)。
               </Typography>
             )}
+            </Box>
+            )}
 
             <Box>
               <Stack
@@ -2545,7 +2582,7 @@ function TaskDialog({
               <Box
                 sx={{
                   border: "1px solid",
-                  borderRadius: 1,
+                  borderRadius: "16px",
                   borderColor: "divider",
                   maxHeight: 200,
                   overflow: "auto",
@@ -2596,6 +2633,7 @@ function TaskDialog({
               )}
             </Box>
 
+            {more && (
             <Box>
               <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", mb: 1 }}>
                 <LabelOutlinedIcon sx={{ fontSize: 16, color: "text.secondary" }} />
@@ -2609,11 +2647,12 @@ function TaskDialog({
                 suggestText={() => `${title} ${description}`}
               />
             </Box>
+            )}
           </Stack>
         </DialogContent>
 
         <DialogActions sx={{ px: 2.5, pb: 2.5 }}>
-          <Button onClick={onClose} sx={{ color: "text.secondary" }}>
+          <Button onClick={() => void handleClose()} sx={{ color: "text.secondary" }}>
             キャンセル
           </Button>
           <Button

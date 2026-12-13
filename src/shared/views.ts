@@ -17,29 +17,6 @@ export const EMPTY_BOARD_FILTER: BoardFilter = {
   overdueOnly: false,
 };
 
-export type SavedView = {
-  id: string;
-  groupId: string;
-  name: string;
-  config: BoardFilter;
-  shared: boolean;
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
-};
-
-/**
- * ビューの変更・削除を許可するか。
- * 個人ビューは作成者のみ。共有ビューは作成者かグループ管理者。
- */
-export function canManageSavedView(
-  view: { shared: boolean; createdBy: string },
-  userId: string,
-  groupManager: boolean,
-): boolean {
-  return view.shared ? view.createdBy === userId || groupManager : view.createdBy === userId;
-}
-
 export function isFilterActive(filter: BoardFilter): boolean {
   return (
     filter.text.trim().length > 0 ||
@@ -72,4 +49,33 @@ export function filterTasks(tasks: Task[], filter: BoardFilter, now = nowJst()):
     }
     return true;
   });
+}
+
+/**
+ * ボードの絞り込みを URL のクエリへ写す。空の条件は載せず、既存のキーは消す。
+ * 絞り込んだ状態を共有・再読込できるようにするために使う。
+ */
+export function writeFilterParams(filter: BoardFilter, params: URLSearchParams): URLSearchParams {
+  const set = (key: string, value: string) => {
+    if (value) params.set(key, value);
+    else params.delete(key);
+  };
+  set("q", filter.text.trim());
+  set("assignee", filter.assigneeId);
+  set("priority", filter.priority === "all" ? "" : filter.priority);
+  set("label", filter.label.trim());
+  set("overdue", filter.overdueOnly ? "1" : "");
+  return params;
+}
+
+/** URL のクエリから絞り込みを読む。知らない値は既定に落とす。 */
+export function readFilterParams(params: URLSearchParams): BoardFilter {
+  const priority = params.get("priority");
+  return {
+    text: params.get("q") ?? "",
+    assigneeId: params.get("assignee") ?? "",
+    priority: priority === "high" || priority === "medium" || priority === "low" ? priority : "all",
+    label: params.get("label") ?? "",
+    overdueOnly: params.get("overdue") === "1",
+  };
 }

@@ -50,7 +50,6 @@ import { surveyRoutes } from "./routes/surveys";
 import { tallyRoutes } from "./routes/tally";
 import { taskRoutes } from "./routes/tasks";
 import { templateRoutes } from "./routes/templates";
-import { viewRoutes } from "./routes/views";
 import type { App, Bindings } from "./types";
 import { runDigests } from "./digest";
 import {
@@ -253,7 +252,6 @@ app.route("/api/tasks", taskRoutes);
 app.route("/api/agenda", agendaRoutes);
 app.route("/api/templates", templateRoutes);
 app.route("/api/automations", automationRoutes);
-app.route("/api/views", viewRoutes);
 app.route("/api/digest", digestRoutes);
 
 // 外部 LLM 操作 API。OpenAPI スキーマは認証なしで配布する (LLM_EXT_ENABLED が無効なら封鎖)。

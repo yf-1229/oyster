@@ -37,7 +37,7 @@
 - 組織設定の Markdown エクスポートはグループ設定側にのみ表示 (ホームの組織設定では非表示)。
 - グループの中身は左の縦タブで ボード / カレンダー / 決定事項 / 出欠 / 議事録 / 要素 (ファイル・アンケート) /
   go-with-me。権限があれば 設定 (グループ設定、manage は メンバーと履歴) が加わる。
-  モバイルでは上部の横スクロールタブになる。
+  モバイルでは上部の横スクロールタブになり、端の矢印で隠れたタブの存在を示す。
 - ボードのタスク・ファイル・決定事項・イベントにはラベルを付けられ、`/api/labels/suggest` で自動候補を出せる
   (`LLM_API_URL` 未設定時はキーワードのフォールバック)。
 - 文書 (Markdown) は Notion 風のブロックエディタで編集し、入力はオートセーブされる。
@@ -69,7 +69,7 @@
   結果は `?tab=` / `?file=` / `?task=` / `?survey=` のディープリンクで各画面へ移動する。
 - コメントとチェックリストの変更も `audit_logs` に記録する (履歴からのロールバック対象外)。
 
-## カレンダー・繰り返し・テンプレート・自動化・保存ビュー・ダイジェスト
+## カレンダー・繰り返し・テンプレート・自動化・ダイジェスト
 
 - 機能ガイドは `/docs` (ログイン前後どちらからも開ける)。内容の正は `src/shared/docs.ts`。
 - カレンダー: グループタブの「カレンダー」で月グリッド / タイムラインを切り替える。
@@ -77,19 +77,16 @@
 - 繰り返しタスク: `tasks.recurrence` (`none` / `daily` / `weekly` / `monthly`) と
   `recurrence_until`。完了にすると次回を自動作成し、`tasks_recurrence_unique`
   (`recurrence_series_id`, `due_date`) で二重生成を防ぐ。担当とチェックリスト (未完了) を引き継ぐ。
-- テンプレート: `templates` にタスク / 決定事項 / 議事録の payload を保存する。
+- テンプレート: `templates` にタスク / 議事録の payload を保存する。
   `GET/POST/PATCH/DELETE /api/templates?groupId=`。各追加フォームの「テンプレート」から適用する。
 - 自動化: `automation_rules` の trigger (`task.created` / `task.status_changed`) と
   actions (優先度・ラベル・担当)。適用は `src/worker/automation.ts`。状態変更は行わない (ループ防止)。
   設定タブの「自動化」で管理する (グループ管理者のみ)。
-- 保存ビュー: `saved_views` は絞り込み条件。`shared = 1` はグループ共有、`0` は個人用。
-  `GET/POST/PATCH/DELETE /api/views?groupId=`。`GET` は自分の個人ビュー + グループの共有ビューを返す。
-  共有ビューの変更・削除は作成者かグループ管理者のみ。
 - メールダイジェスト: `user.digest_frequency` / `digest_hour` / `digest_weekday` / `digest_last_sent_at`。
   毎時 (`0 * * * *`) の Cron Trigger で `runDigests` を実行し、各ユーザーの設定した時刻・曜日 (JST) に送る。
   `POST /api/digest/test` で自分宛にテスト送信できる。
   `RESEND_API_KEY` 未設定時は `digest_dev` ログに内容を出す。
-- テンプレート・自動化・保存ビューの変更も `audit_logs` に記録する (ロールバック対象外)。
+- テンプレート・自動化の変更も `audit_logs` に記録する (ロールバック対象外)。
 
 ## 権限
 
@@ -134,6 +131,87 @@
 - ラベル一括提案は `labels = '[]'` のファイルだけを対象にする。手動で付けたラベルは上書きせず、
   ラベリングのために AI へ送らない。
 
+## UI — Liquid Glass
+
+画面の質感は [Liquid Glass UI](https://liquidglass.onemorethink.dev) のコンポーネントで作る。
+npm 配布は無いので `src/client/liquid-glass/` に**丸ごとコピー**してある。上流の更新は
+レジストリ (`https://liquidglass.onemorethink.dev/r/liquid-glass.json`) を取り直して差し替える。
+
+- 見た目の値 (シェーダ定数・スプリング) は上流が正。**エンジンのファイルは編集しない**。
+  変えるのは props と `className` だけ。
+- コピーしたファイルのうち型エラーが出る 16 本の先頭にだけ `// @ts-nocheck` を足してある。
+  理由はこのリポジトリの `noUncheckedIndexedAccess` だけで、上流はその前提で書かれていない。
+  型を外しているので、glass の props を変えたときは画面側の型検査に頼りすぎないこと。
+- 依存: `tailwindcss` と `@tailwindcss/vite` (v4)、`@ui-sdk/core` / `@ui-sdk/react`
+  (0.1.0-beta.13・キーボード / ARIA / pending の挙動の提供元)。
+- Tailwind は `src/client/glass.css` で theme / utilities / **preflight (base レイヤー)** を読む。
+  MUI の emotion はレイヤー外なので常に preflight に勝つ。だから MUI の見た目は変わらず、
+  glass 側の `<button>` は UA 既定の枠線が消える。preflight をレイヤー無しで読むと MUI が壊れる。
+- `dark:` は MUI の `colorSchemeSelector: "class"` に合わせて `html.dark` を見る。
+- `index.html` の `.oc-wallpaper` (壁紙) は必須。単色の上ではガラスは何も屈折できず、
+  ただの白い板になる。色は `glass.css` の `--oc-wallpaper`。
+- ガラスが使えないとき (WebGL2 なし・reduced motion・最初のフレーム前) は各コンポーネントが
+  CSS のフォールバック見た目に落ちる。真っ白な箱にはならない。
+- `theme.ts` の MUI 側の見た目は、そのフォールバックと同じ「白の半透明 + 背景のぼかし + 細い縁」
+  に揃えてある。まだ glass コンポーネントへ置き換えていない画面も、置き換え済みの画面と同じ
+  質感で動く。色は branchead の系列トークンのままで、色を持つのは破壊的操作の赤だけ
+  (`test/design-tokens.test.ts` が許可色を検査している)。
+
+### 形の決まり
+
+- 操作要素 (ボタン・チップ・タブ・入力・バッジ) は `"999px"` の丸。面 (カード・一覧の行・
+  パネル) は `"20px"`〜`"24px"`、ダイアログは `"32px"`。複数行の入力 (本文・メモ) は操作要素では
+  なく面なので `"16px"` にする (`MuiOutlinedInput` の `&.MuiInputBase-multiline`)。999px のままだと
+  左右が削れて入力できる幅も狭く見える。
+- 角丸は **px 文字列**で書く。数値を書くと `theme.shape.borderRadius` (14) の乗算になり、
+  24px のつもりの面が 336px のカプセルになる。
+- モバイルのダイアログは縁を 8px だけ残して画面いっぱいに使う (幅 390px で左右 32px を空けると
+  本文欄が 260px まで狭まり、エディタのリボンやブロックが入らない)。
+- 指で押す要素は 44px 以上にする (WCAG 2.5.5)。`theme.ts` の `pointer: coarse` が
+  Button / Tab / IconButton / Checkbox を 44px へ広げ、セグメント (GlassTabs) は
+  `glass.css` の `.oc-quiet-labels [role="radio"]` が担う。`sx` の `height` はテーマの
+  coarse ルールに勝つので、高さを決め打ちする場所は `theme.ts` の `controlHeight`
+  (`{ xs: 44, md: 38 }`) を通す。
+
+### 入力の保護
+
+- ダイアログは書きかけがあるまま背景タップ・Esc で閉じない。`useDirtyClose(dirty, onClose)`
+  が「入力を破棄しますか」を挟み、何も書いていなければそのまま閉じる
+  (議事録・決定事項・タスク。キャンセルと閉じるボタンも同じ経路を通す)。
+- 削除・ピン留めなどの mutation は `try/catch` で `describeError` を通し、失敗を同じ面の
+  Alert に出す。確認文には対象名と「削除しても、履歴から戻せます (管理メンバー)」を添える。
+- コピー・承認・再発行の結果は、押した場所の隣 (帯の中・ボタンの下) に出す。ページ最上部の
+  Alert は読み込み失敗の場所なので、混ぜない。
+
+### 罫線
+
+「ガラスは面、罫線は構造」。面のぼかしと影は残し、線は強弱と種類で 3 つの情報を運ぶ。
+濃さの正本は `glass.css` の `--oc-border-strong` / `--oc-border-line` / `--oc-border-faint`
+(light / dark それぞれ)。`theme.ts` の `borderTokens` と `headingRule` を経由して使う。
+
+| 線 | 意味 | 用途 |
+| --- | --- | --- |
+| 太罫 (`strong` 1.5px solid) | 構造の骨格 | カード・表・セクションの外枠 |
+| 細罫 (`line` 1px solid) | 内部の区切り | 表の行、見出しの下 |
+| 淡罫 (`faint` 1px solid) | 気配だけ | 入れ子の面、まだ何も無い場所 |
+| 点罫 (`limit` dashed) | 機能的な限界 = 先に進めない | 閲覧専用の面、権限外の操作 |
+| 破罫 (`draft` dotted) | 仮の状態 | 承認待ち (pending)、下書き |
+
+- 面 (`glassSurface`) の縁は太罫。屈折の上に載るので、1px では輪郭が読めない。
+- ページ見出しとセクションタイトルの下には必ず細罫を 1 本引く (`headingRule`)。
+  技術文書の節扉と同じで、見出しと本文の境目を線に任せる。
+- 表は見出しの下が太罫、行間が細罫 (`MuiTableHead` / `MuiTableCell` / `borderCollapse: collapse`)。
+  格子は丸い面の内側に `overflow: "hidden"` で収め、外側に直角の線を出さない。
+- 一覧の行は 1 行ずつ `glassSurface` の丸い面にして `gap` で離すのを既定にする。
+  罫線で行を切るのは表と、行の高さを揃えたい密度の高い一覧だけ。
+- 区切りは `borderTokens` を `sx` で引く。`<Divider>` は使わない (`MuiDivider` の既定の
+  見た目には頼らない)。
+
+置き換え済み: アプリのヘッダー (浮いているガラスのバー)、`VerticalNav` (GlassTabs の縦置き)、
+`Segmented` (GlassTabs)、ホームの統計タイルと一覧の面、ログイン / 新規登録の枠。
+未置き換えの画面は MUI のまま (テーマでガラスの質感になる)。ボードやカレンダーの
+行・面を個別に glass へ寄せる作業は残っている。
+
 ## マイルストーン
 
 M0〜M8 を実装済み。セキュリティ確認は [`../SECURITY.md`](../SECURITY.md)。
@@ -149,7 +227,7 @@ M0〜M8 を実装済み。セキュリティ確認は [`../SECURITY.md`](../SECU
   グループ必須化と `g1` への移行)
 - M7: コメント (@メンション・絵文字リアクション)、タスクのチェックリスト、横断検索と
   `⌘K` コマンドパレット。競合調査は [`competitor-analysis.md`](./competitor-analysis.md)。
-- M8: カレンダー / タイムライン、繰り返しタスク、テンプレート、自動化ルール、保存ビュー、
+- M8: カレンダー / タイムライン、繰り返しタスク、テンプレート、自動化ルール、
   メールダイジェスト、アプリ内の機能ガイド (`/docs`) とログイン前後のリンク。
 
 リアルタイム同期は `GET /api/ws` → TeamRoom Durable Object。書き込みは D1 が正で、

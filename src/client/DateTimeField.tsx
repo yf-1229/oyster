@@ -35,6 +35,16 @@ function ClearAdornment({ label, onClear }: { label: string; onClear: () => void
 }
 
 /**
+ * クイック候補の見た目。Chip の既定 (22px) は指では押しづらいので、
+ * 1 行の高さ (38px) に近い 36px まで広げ、タッチ端末では 40px にする。
+ */
+const quickChip = {
+  height: 36,
+  "& .MuiChip-label": { px: 1.5, fontSize: 13 },
+  "@media (pointer: coarse)": { height: 40 },
+} as const;
+
+/**
  * 日付と時刻を並べた一つの入力。両方 boxed で、日付・時刻それぞれに個別のクリア (×) が付く。
  * value は "" か JST の "YYYY-MM-DDTHH:mm"。時刻を空にすると 23:59 (日付のみ) 扱い。
  * 日付が未設定の間に入力した時刻は保持され、日付が決まった時点で反映される。
@@ -143,7 +153,7 @@ export function DateTimeField({
         )}
       </Stack>
       {quick && (
-        <Stack direction="row" spacing={0.75} sx={{ flexWrap: "wrap", rowGap: 0.75, mt: 0.75 }}>
+        <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1, mt: 1 }}>
           {QUICK_OPTIONS.map(([kind, text]) => (
             <Chip
               key={kind}
@@ -151,7 +161,7 @@ export function DateTimeField({
               variant="outlined"
               label={text}
               onClick={() => applyQuick(kind)}
-              sx={{ borderColor: "divider" }}
+              sx={{ ...quickChip, borderColor: "divider" }}
             />
           ))}
           {clearable && (
@@ -164,6 +174,7 @@ export function DateTimeField({
                 onChange("");
               }}
               sx={{
+                ...quickChip,
                 borderColor: "error.main",
                 color: "error.main",
                 "&:hover": { bgcolor: "action.hover" },

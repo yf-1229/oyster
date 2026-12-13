@@ -19,6 +19,7 @@ export const AUDIT_ENTITY_TYPES = [
   "attachment",
   "survey",
   "surveyAnalysis",
+  "minute",
   "user",
   "organization",
   "organizationMember",
@@ -42,7 +43,6 @@ export const AUDIT_LOG_ENTITY_TYPES = [
   "dependency",
   "template",
   "automation",
-  "savedView",
 ] as const;
 export type AuditLogEntityType = (typeof AUDIT_LOG_ENTITY_TYPES)[number];
 

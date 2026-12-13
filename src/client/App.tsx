@@ -8,7 +8,6 @@ import {
   Box,
   Button,
   Container,
-  Divider,
   IconButton,
   ListItemIcon,
   ListItemText,
@@ -42,6 +41,7 @@ import { PricingPage } from "./PricingPage";
 import { navigate, parseRoute, usePathname } from "./router";
 import { StatusPage } from "./StatusPage";
 import { Sunameri } from "./Sunameri";
+import { glassSurface } from "./theme";
 import { useRealtime } from "./useRealtime";
 
 type State =
@@ -282,20 +282,21 @@ function AppShell({
           position: "sticky",
           top: 0,
           zIndex: 20,
-          // ヘッダーは全幅のフラットバー。ヘアライン下辺で本文と区切る。
-          bgcolor: "background.paper",
-          borderBottom: "1px solid",
-          borderColor: "divider",
+          px: { xs: 1, md: 2 },
+          pt: { xs: 1, md: 1.5 },
         }}
       >
         <LoadingBar />
-        <Container
-          maxWidth={false}
+        {/* 浮いているガラスのバー。壁紙を透かして屈折させる。 */}
+        <Box
           sx={{
-            px: { xs: 1, md: 2 },
+            ...glassSurface,
+            borderRadius: "999px",
+            bgcolor: "background.paper",
+            px: { xs: 1, md: 1.5 },
           }}
         >
-          <Stack direction="row" sx={{ height: 52, alignItems: "center", gap: 1 }}>
+          <Stack direction="row" sx={{ height: 56, alignItems: "center", gap: 1 }}>
             <Typography
               component="button"
               type="button"
@@ -305,6 +306,7 @@ function AppShell({
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
+                minHeight: 44,
                 px: 1.5,
                 fontSize: 18,
                 fontWeight: 600,
@@ -361,8 +363,9 @@ function AppShell({
                 gap: 1,
                 px: 1.5,
                 py: 0.5,
+                minHeight: 44,
                 cursor: "pointer",
-                borderRadius: 1,
+                borderRadius: "999px",
                 transition: "background-color 120ms ease",
                 "&:hover": { bgcolor: "action.hover" },
                 "&:focus-visible": {
@@ -408,7 +411,7 @@ function AppShell({
                   <ListItemText>{t("nav.displayMode", { mode: t(modeKeys[value]) })}</ListItemText>
                 </MenuItem>
               ))}
-              <Divider sx={{ my: 0.5 }} />
+              <Box sx={{ height: 6 }} />
               <MenuItem
                 onClick={() => {
                   setAccountMenu(null);
@@ -433,7 +436,7 @@ function AppShell({
               </MenuItem>
             </Menu>
           </Stack>
-        </Container>
+        </Box>
       </Box>
 
       <Container

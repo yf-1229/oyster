@@ -3,13 +3,15 @@ import CheckCircleOutlinedIcon from "@mui/icons-material/CheckCircleOutlined";
 import CloudDoneOutlinedIcon from "@mui/icons-material/CloudDoneOutlined";
 import CloudOffOutlinedIcon from "@mui/icons-material/CloudOffOutlined";
 import DownloadIcon from "@mui/icons-material/Download";
-import { Alert, Box, Chip, Divider, IconButton, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Chip, IconButton, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AttachmentDetail } from "../shared/domain";
 import { isSpreadsheetFile } from "../shared/files";
-import { TEXT_LIMITS } from "../shared/limits";
+import { TEXT_LIMITS, formatBytes, MAX_FILE_BYTES } from "../shared/limits";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type SessionUser, type TaskStatus } from "../shared/tasks";
 import { api } from "./api";
+import { LimitChip, LineGauge } from "./borders";
+import { borderTokens } from "./theme";
 import { CommentThread } from "./Comments";
 import { describeError } from "./errors";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -33,12 +35,15 @@ export function FileDetailPage({
   onBack,
   onChanged,
   onDirtyChange,
+  onSaveReady,
   version = 0,
 }: {
   fileId: string;
   onBack: () => void;
   onChanged: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  /** 未保存の変更を今すぐ保存する関数を親に渡す (画面を離れる前の確認で使う)。 */
+  onSaveReady?: (save: () => Promise<void>) => void;
   version?: number;
 }) {
   const [file, setFile] = useState<AttachmentDetail | null>(null);
@@ -99,6 +104,31 @@ export function FileDetailPage({
   }, [dirty, onDirtyChange]);
 
   // オートセーブ: 変更を 700ms デバウンスして保存する。
+  //
+  // 画面を離れたときにデバウンスを捨てると、直近の入力がそのまま消える。
+  // 予約した保存内容を ref に残し、離脱時 (unmount) と親からの要求で
+  // 残りを必ず書き出す。
+  const pending = useRef<null | { id: string; payload: Record<string, unknown>; snapshot: typeof saved.current }>(null);
+
+  const flush = useCallback(async () => {
+    const job = pending.current;
+    if (!job) return;
+    pending.current = null;
+    setSaveState("saving");
+    try {
+      await api(`/files/${job.id}`, { method: "PATCH", body: JSON.stringify(job.payload) });
+      saved.current = job.snapshot;
+      setSaveError(null);
+      setSaveState("saved");
+      onChanged();
+    } catch (err) {
+      pending.current = job;
+      setSaveError(describeError(err, "保存できませんでした"));
+      setSaveState("error");
+      throw err;
+    }
+  }, [onChanged]);
+
   useEffect(() => {
     if (!file || !canEdit) return;
     if (
@@ -113,24 +143,28 @@ export function FileDetailPage({
       status,
       body: editable && !collabActive ? body : saved.current.body,
     };
+    const payload: Record<string, unknown> = { filename, status };
+    if (editable && !collabActive) payload.bodyMarkdown = body;
+    pending.current = { id: file.id, payload, snapshot };
     setSaveState("saving");
     const timer = setTimeout(() => {
-      const payload: Record<string, unknown> = { filename, status };
-      if (editable && !collabActive) payload.bodyMarkdown = body;
-      void api(`/files/${file.id}`, { method: "PATCH", body: JSON.stringify(payload) })
-        .then(() => {
-          saved.current = snapshot;
-          setSaveError(null);
-          setSaveState("saved");
-          onChanged();
-        })
-        .catch((err) => {
-          setSaveError(describeError(err, "保存できませんでした"));
-          setSaveState("error");
-        });
+      void flush().catch(() => undefined);
     }, 700);
     return () => clearTimeout(timer);
-  }, [file, filename, status, body, editable, canEdit, collabActive, bodyDirty, onChanged]);
+  }, [file, filename, status, body, editable, canEdit, collabActive, bodyDirty, flush]);
+
+  // 親 (グループ画面) が「保存して移動」を出せるように、flush を渡す。
+  useEffect(() => {
+    onSaveReady?.(flush);
+  }, [flush, onSaveReady]);
+
+  // 画面から外れるときは、予約した保存を捨てずに書き出す。
+  useEffect(
+    () => () => {
+      void flush().catch(() => undefined);
+    },
+    [flush],
+  );
 
   if (!file) {
     return (
@@ -191,7 +225,7 @@ export function FileDetailPage({
             sx={{ height: 22, fontSize: 11 }}
           />
         ) : (
-          <Chip size="small" label="閲覧のみ" variant="outlined" sx={{ height: 22, fontSize: 11 }} />
+          <LimitChip label="閲覧のみ" />
         )}
         <Box sx={{ flexGrow: 1 }} />
         {!file.url && (
@@ -205,6 +239,17 @@ export function FileDetailPage({
           </IconButton>
         )}
       </Stack>
+
+      {/* 上限 25MB のうち、このファイルが使っている分を罫線 1 本で示す。 */}
+      {file.size > 0 && (
+        <Box sx={{ mb: 1.5 }}>
+          <LineGauge
+            value={file.size}
+            max={MAX_FILE_BYTES}
+            label={`${formatBytes(file.size)} / ${formatBytes(MAX_FILE_BYTES)}`}
+          />
+        </Box>
+      )}
 
       {error && (
         <Alert severity="error" sx={{ mb: 1.5 }}>
@@ -286,14 +331,21 @@ export function FileDetailPage({
                 />
               ) : (
                 body ? (
-                  <MarkdownView body={body} />
+                  // 編集権限が無い本文は点罫の面に収める (読むだけ)。
+                  <Box sx={{ border: borderTokens.limit, borderRadius: "16px", p: 1.5 }}>
+                    <MarkdownView body={body} />
+                  </Box>
                 ) : (
                   <Typography color="text.secondary">本文はありません</Typography>
                 )
               )}
             </>
           ) : spreadsheet ? (
-            <SpreadsheetPreview attachment={file} />
+            /* 格子 (表) は丸い面の内側に収める。面そのものは SpreadsheetPreview が持つので、
+               ここでは角をクリップするだけにして二重の面を作らない。 */
+            <Box sx={{ borderRadius: "24px", overflow: "hidden" }}>
+              <SpreadsheetPreview attachment={file} />
+            </Box>
           ) : image ? (
             <Box
               component="img"
@@ -302,9 +354,8 @@ export function FileDetailPage({
               sx={{
                 maxWidth: "100%",
                 maxHeight: 480,
-                border: "1px solid",
-                borderRadius: 1,
-                borderColor: "divider",
+                border: borderTokens.line,
+                borderRadius: "16px",
                 display: "block",
               }}
             />
@@ -315,8 +366,9 @@ export function FileDetailPage({
           )}
         </Box>
 
-        <Divider sx={{ mt: 2 }} />
-        <CommentThread targetType="attachment" targetId={file.id} version={version} />
+        <Box sx={{ mt: 2 }}>
+          <CommentThread targetType="attachment" targetId={file.id} version={version} />
+        </Box>
       </Stack>
     </Box>
   );

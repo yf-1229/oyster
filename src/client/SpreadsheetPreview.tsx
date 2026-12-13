@@ -2,6 +2,7 @@ import { Alert, Box, Stack, Table, TableBody, TableCell, TableContainer, TableHe
 import { useEffect, useState } from "react";
 import type { AttachmentDetail } from "../shared/domain";
 import { isDelimitedFile, isXlsxFile, parseDelimited } from "../shared/files";
+import { glassSurface } from "./theme";
 
 const MAX_ROWS = 200;
 const MAX_COLS = 30;
@@ -76,38 +77,41 @@ export function SpreadsheetPreview({ attachment }: { attachment: AttachmentDetai
 
   return (
     <Stack spacing={1}>
-      <TableContainer
+      {/* 格子 (表) は丸い面の内側に収め、角は overflow で切る。
+          スクロールは内側の TableContainer が持つので、挙動は変えない。 */}
+      <Box
         sx={{
-          maxHeight: 480,
-          border: "1px solid",
-          borderRadius: 1,
-          borderColor: "divider",
+          ...glassSurface,
+          borderRadius: "24px",
+          overflow: "hidden",
           bgcolor: "background.paper",
         }}
       >
-        <Table size="small" stickyHeader>
-          <TableHead>
-            <TableRow>
-              {head!.map((cell, index) => (
-                <TableCell key={index} sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>
-                  {cell}
-                </TableCell>
-              ))}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {body.map((row, rowIndex) => (
-              <TableRow key={rowIndex}>
-                {row.map((cell, cellIndex) => (
-                  <TableCell key={cellIndex} sx={{ whiteSpace: "pre-wrap", minWidth: 80 }}>
+        <TableContainer sx={{ maxHeight: 480 }}>
+          <Table size="small" stickyHeader>
+            <TableHead>
+              <TableRow>
+                {head!.map((cell, index) => (
+                  <TableCell key={index} sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>
                     {cell}
                   </TableCell>
                 ))}
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
+            </TableHead>
+            <TableBody>
+              {body.map((row, rowIndex) => (
+                <TableRow key={rowIndex}>
+                  {row.map((cell, cellIndex) => (
+                    <TableCell key={cellIndex} sx={{ whiteSpace: "pre-wrap", minWidth: 80 }}>
+                      {cell}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </Box>
       {(truncatedRows || truncatedCols) && (
         <Typography variant="caption" color="text.secondary">
           先頭 {MAX_ROWS} 行 × {MAX_COLS} 列のみ表示しています
