@@ -19,6 +19,7 @@ export function Segmented<T extends string>({
   return (
     <GlassTabs
       aria-label={ariaLabel}
+      className="oc-quiet-labels w-full"
       value={value}
       onValueChange={onChange}
       options={items}

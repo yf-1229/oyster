@@ -124,7 +124,7 @@ export function GroupView({
   const [error, setError] = useState<string | null>(null);
   const [fileId, setFileId] = useState<string | null>(null);
   const [fileDirty, setFileDirty] = useState(false);
-  const [unsaved, setUnsaved] = useState<{ resolve: (choice: UnsavedChoice) => void } | null>(null);
+  const [unsaved, setUnsaved] = useState<{ resolve: (accepted: boolean) => void } | null>(null);
   const [switchAnchor, setSwitchAnchor] = useState<HTMLElement | null>(null);
   const saveNow = useRef<(() => Promise<void>) | null>(null);
 
@@ -280,32 +280,40 @@ export function GroupView({
     }
   }
 
+  /** ボードの絞り込みは、他のタブへ移っても URL に残す (戻ったとき同じ面に戻る)。 */
+  const FILTER_KEYS = ["q", "assignee", "priority", "label", "overdue"];
+
   function urlFor(next: TabKey, view?: string) {
     const params = new URLSearchParams();
     if (next !== "board") params.set("tab", next);
     if (view && next !== "board") params.set("view", view);
+    const current = new URLSearchParams(window.location.search);
+    for (const key of FILTER_KEYS) {
+      const value = current.get(key);
+      if (value) params.set(key, value);
+    }
     const search = params.toString();
     return `/groups/${encodeURIComponent(groupId)}${search ? `?${search}` : ""}`;
   }
 
-  const askUnsaved = () =>
-    new Promise<UnsavedChoice>((resolve) => setUnsaved({ resolve }));
+  const askUnsaved = () => new Promise<boolean>((resolve) => setUnsaved({ resolve }));
 
-  /** 画面から出る前の共通ガード。未保存なら保存/破棄/中止を選ばせる。 */
+  /** 画面から出る前の共通ガード。未保存なら「保存して移動 / キャンセル」を選ばせる。 */
   async function guardLeave(go: () => void) {
     if (!fileDirty) {
       go();
       return;
     }
-    const choice = await askUnsaved();
-    if (choice === "cancel") return;
-    if (choice === "save") {
-      try {
-        await saveNow.current?.();
-      } catch (err) {
-        setError(describeError(err, "保存できませんでした。通信を確認してください。"));
-        return;
-      }
+    const accepted = await askUnsaved();
+    if (!accepted) return;
+    // 破棄という選択肢は置かない: オートセーブは 700ms で走るので、ダイアログに
+    // 答える頃には保存済みのことが多く、「破棄したのに残っている」方が不誠実になる。
+    // ここで必ず書き出してから移動する。
+    try {
+      await saveNow.current?.();
+    } catch (err) {
+      setError(describeError(err, "保存できませんでした。通信を確認してください。"));
+      return;
     }
     setFileDirty(false);
     go();
@@ -615,7 +623,8 @@ export function GroupView({
                       key={key}
                       value={key}
                       id={`group-tab-${key}`}
-                      aria-controls={`group-panel-${key}`}
+                      // パネルは 1 つしか無いので、選択中のタブだけを関連づける。
+                      aria-controls={key === tab ? `group-panel-${key}` : undefined}
                       label={TAB_LABELS[key]}
                       icon={<Icon sx={{ fontSize: 18 }} />}
                       iconPosition="start"
@@ -631,6 +640,7 @@ export function GroupView({
             id={`group-panel-${fileId ? "file" : tab}`}
             role="tabpanel"
             aria-labelledby={fileId ? undefined : `group-tab-${tab}`}
+            aria-label={fileId ? "ファイルの詳細" : undefined}
             tabIndex={-1}
             sx={{ animation: "ocFadeUp 300ms cubic-bezier(0.22, 1, 0.36, 1) both", outline: "none" }}
           >
@@ -780,23 +790,42 @@ export function GroupView({
         </Box>
       </Box>
 
-      <Dialog open={!!unsaved} onClose={() => { unsaved?.resolve("cancel"); setUnsaved(null); }} fullWidth maxWidth="xs" aria-labelledby="unsaved-title">
+      <Dialog
+        open={!!unsaved}
+        onClose={() => {
+          unsaved?.resolve(false);
+          setUnsaved(null);
+        }}
+        fullWidth
+        maxWidth="xs"
+        aria-labelledby="unsaved-title"
+      >
         <DialogTitle id="unsaved-title" sx={{ fontWeight: 700 }}>
-          保存していない変更があります
+          保存して移動しますか
         </DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
-            移動する前に、今の内容を保存できます。
+            書きかけの変更があります。移動する前に保存します。
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => { unsaved?.resolve("cancel"); setUnsaved(null); }} sx={{ color: "text.secondary" }}>
+          <Button
+            onClick={() => {
+              unsaved?.resolve(false);
+              setUnsaved(null);
+            }}
+            sx={{ color: "text.secondary" }}
+          >
             キャンセル
           </Button>
-          <Button onClick={() => { unsaved?.resolve("discard"); setUnsaved(null); }} sx={{ color: "text.secondary" }}>
-            破棄して移動
-          </Button>
-          <Button variant="contained" autoFocus onClick={() => { unsaved?.resolve("save"); setUnsaved(null); }}>
+          <Button
+            variant="contained"
+            autoFocus
+            onClick={() => {
+              unsaved?.resolve(true);
+              setUnsaved(null);
+            }}
+          >
             保存して移動
           </Button>
         </DialogActions>
@@ -804,8 +833,6 @@ export function GroupView({
     </Box>
   );
 }
-
-type UnsavedChoice = "save" | "discard" | "cancel";
 
 function tabFromUrl(): TabKey {
   const requested = new URLSearchParams(window.location.search).get("tab");

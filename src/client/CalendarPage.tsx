@@ -218,8 +218,10 @@ export function CalendarPage({
                 <Typography
                   variant="caption"
                   sx={{
-                    fontWeight: 700,
-                    color: index === 0 ? "error.main" : index === 6 ? "info.main" : "text.secondary",
+                    // 赤は破壊的操作だけの色。週末は字重で示し、色は補助文字に揃える
+                    // (text.secondary はガラス面で 4.27:1 まで落ちるため一段濃い変数を使う)。
+                    fontWeight: index === 0 || index === 6 ? 800 : 600,
+                    color: "var(--oc-text-quiet)",
                   }}
                 >
                   {label}
@@ -261,8 +263,8 @@ export function CalendarPage({
                   <Typography
                     variant="caption"
                     sx={{
-                      fontWeight: isToday ? 800 : 600,
-                      color: day.weekday === 0 ? "error.main" : day.weekday === 6 ? "info.main" : "text.primary",
+                      fontWeight: isToday || day.weekday === 0 || day.weekday === 6 ? 800 : 600,
+                      color: "text.primary",
                     }}
                   >
                     {day.day}

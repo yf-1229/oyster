@@ -26,7 +26,7 @@ export function VerticalNav<K extends string>({
       aria-label={ariaLabel}
       orientation="vertical"
       size="lg"
-      className="oc-nav w-full"
+      className="oc-nav oc-quiet-labels w-full"
       value={value}
       onValueChange={onChange}
       options={items.map(({ key, label, icon: Icon }) => ({

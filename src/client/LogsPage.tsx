@@ -164,7 +164,7 @@ function MinutesPanel({
                 </Typography>
                 <Typography
                   variant="body2"
-                  sx={{ mt: 1, whiteSpace: "pre-wrap", lineHeight: 1.7 }}
+                  sx={{ mt: 1, whiteSpace: "pre-wrap", lineHeight: 1.7, maxWidth: 760 }}
                 >
                   <LinkifyText text={minute.bodyMarkdown} />
                 </Typography>

@@ -29,6 +29,9 @@
  */
 :root {
   --oc-border-strong: rgba(10, 10, 10, 0.32);
+  /* 補助文字。text.secondary (#737373) はガラス面の上で 4.2:1 まで落ちるので、
+     一段濃い値を持たせる (本文相当 12-14px で 4.5:1 を満たす)。 */
+  --oc-text-quiet: rgba(10, 10, 10, 0.72);
   --oc-border-line: rgba(10, 10, 10, 0.24);
   --oc-border-faint: rgba(10, 10, 10, 0.1);
   --oc-wallpaper:
@@ -40,6 +43,7 @@
 
 .dark {
   --oc-border-strong: rgba(255, 255, 255, 0.42);
+  --oc-text-quiet: rgba(255, 255, 255, 0.86);
   --oc-border-line: rgba(255, 255, 255, 0.26);
   --oc-border-faint: rgba(255, 255, 255, 0.12);
   --oc-wallpaper:
