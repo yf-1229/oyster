@@ -68,6 +68,15 @@
   border: 1.5px solid var(--oc-border-strong);
 }
 
+/* 指で触る端末では、セグメント (GlassTabs) の各項目を 44px 以上にする。
+   GlassTabs は上流のコピーなので、外側のクラス (oc-quiet-labels) から高さだけ与える。 */
+@media (pointer: coarse) {
+  .oc-quiet-labels [role="radio"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .oc-wallpaper {
     background-attachment: scroll;

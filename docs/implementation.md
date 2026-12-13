@@ -167,7 +167,21 @@ npm 配布は無いので `src/client/liquid-glass/` に**丸ごとコピー**�
   24px のつもりの面が 336px のカプセルになる。
 - モバイルのダイアログは縁を 8px だけ残して画面いっぱいに使う (幅 390px で左右 32px を空けると
   本文欄が 260px まで狭まり、エディタのリボンやブロックが入らない)。
-- 指で押す要素は 36px 以上にする。クイック候補のチップは 36px、`pointer: coarse` では 40px。
+- 指で押す要素は 44px 以上にする (WCAG 2.5.5)。`theme.ts` の `pointer: coarse` が
+  Button / Tab / IconButton / Checkbox を 44px へ広げ、セグメント (GlassTabs) は
+  `glass.css` の `.oc-quiet-labels [role="radio"]` が担う。`sx` の `height` はテーマの
+  coarse ルールに勝つので、高さを決め打ちする場所は `theme.ts` の `controlHeight`
+  (`{ xs: 44, md: 38 }`) を通す。
+
+### 入力の保護
+
+- ダイアログは書きかけがあるまま背景タップ・Esc で閉じない。`useDirtyClose(dirty, onClose)`
+  が「入力を破棄しますか」を挟み、何も書いていなければそのまま閉じる
+  (議事録・決定事項・タスク。キャンセルと閉じるボタンも同じ経路を通す)。
+- 削除・ピン留めなどの mutation は `try/catch` で `describeError` を通し、失敗を同じ面の
+  Alert に出す。確認文には対象名と「削除しても、履歴から戻せます (管理メンバー)」を添える。
+- コピー・承認・再発行の結果は、押した場所の隣 (帯の中・ボタンの下) に出す。ページ最上部の
+  Alert は読み込み失敗の場所なので、混ぜない。
 
 ### 罫線
 

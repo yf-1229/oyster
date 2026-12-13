@@ -32,6 +32,7 @@ import { ListSkeleton } from "./Loading";
 import { Empty, PageHeader } from "./PageHeader";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
+import { controlHeight } from "./theme";
 
 const formatSize = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -174,7 +175,7 @@ export function FilesPage({
                   variant="contained"
                   startIcon={<UploadFileOutlinedIcon fontSize="small" />}
                   onClick={() => input.current?.click()}
-                  sx={{ height: 38 }}
+                  sx={{ height: controlHeight }}
                 >
                   アップロード
                 </Button>

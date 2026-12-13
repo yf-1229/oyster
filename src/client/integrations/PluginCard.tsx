@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Box, Card, Chip, Stack, Typography } from "@mui/material";
+import { controlHeight } from "../theme";
 
 /** プラグインの接続状態。連携タブの全カードで同じ見た目にする。 */
 export type PluginStatus = "connected" | "pending" | "unlinked" | "unavailable";
@@ -43,7 +44,7 @@ export function PluginCard({
         <Box
           sx={{
             width: 38,
-            height: 38,
+            height: controlHeight,
             borderRadius: "16px",
             flexShrink: 0,
             display: "grid",

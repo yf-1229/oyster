@@ -8,6 +8,8 @@ import CloseIcon from "@mui/icons-material/Close";
 import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import LabelOutlinedIcon from "@mui/icons-material/LabelOutlined";
 import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
@@ -85,7 +87,7 @@ import { boxedInput as sharedBoxedInput, PropertyGrid } from "./PropertyGrid";
 import { useCardOpen } from "./useCardOpen";
 import { useDirtyClose } from "./useDirtyClose";
 import { useCardDrag, type CardDragPayload } from "./useCardDrag";
-import { glassSurface, toolbarField } from "./theme";
+import { controlHeight, glassSurface, toolbarField } from "./theme";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
 import { TemplateBar } from "./Templates";
@@ -176,6 +178,7 @@ export function Board({
   const [surveyLoading, setSurveyLoading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [search, setSearch] = useState(() => window.location.search);
   // 絞り込みは URL に載せる (共有・再読込・戻るで同じ面に戻る)。
   const [filter, setFilter] = useState<BoardFilter>(() =>
@@ -492,7 +495,7 @@ export function Board({
           variant="contained"
           startIcon={<AddIcon />}
           onClick={(event) => setAddMenu(event.currentTarget)}
-          sx={{ height: 38, px: 2 }}
+          sx={{ height: controlHeight, px: 2 }}
         >
           追加
         </Button>
@@ -594,80 +597,105 @@ export function Board({
             sx={{ ...toolbarField, width: 160 }}
             slotProps={{ htmlInput: { "aria-label": "タスクを検索" } }}
           />
-          <TextField
-            select
+          {/* 390px では絞り込み 6 個が 3 行を占める。検索だけ常設し、残りは開閉する。 */}
+          <Button
             size="small"
-            value={filter.assigneeId}
-            onChange={(event) => setFilter({ ...filter, assigneeId: event.target.value })}
-            sx={{ ...toolbarField, minWidth: 140 }}
-            slotProps={{
-              select: {
-                displayEmpty: true,
-                renderValue: (value: unknown) =>
-                  value === ""
-                    ? "担当: 全員"
-                    : (members.find((member) => member.id === value)?.name ?? "担当"),
-                inputProps: { "aria-label": "担当で絞り込む" },
-              },
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            endIcon={filtersOpen ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+            sx={{ display: { md: "none" }, height: controlHeight, color: "text.secondary" }}
+          >
+            絞り込み{isFilterActive(filter) ? "（適用中）" : ""}
+          </Button>
+          <Box
+            sx={{
+              display: { xs: filtersOpen ? "flex" : "none", md: "flex" },
+              flexWrap: "wrap",
+              alignItems: "center",
+              columnGap: 1,
+              rowGap: 1,
+              width: { xs: "100%", md: "auto" },
             }}
           >
-            <MenuItem value="">全員</MenuItem>
-            {members.map((member) => (
-              <MenuItem key={member.id} value={member.id}>
-                {member.name}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            select
-            size="small"
-            value={filter.priority}
-            onChange={(event) =>
-              setFilter({ ...filter, priority: event.target.value as Priority | "all" })
-            }
-            sx={{ ...toolbarField, minWidth: 130 }}
-            slotProps={{
-              select: {
-                displayEmpty: true,
-                renderValue: (value: unknown) =>
-                  value === "all"
-                    ? "優先度: すべて"
-                    : `優先度: ${PRIORITY_LABELS[value as Priority]}`,
-                inputProps: { "aria-label": "優先度で絞り込む" },
-              },
-            }}
-          >
-            <MenuItem value="all">すべて</MenuItem>
-            {PRIORITIES.map((value) => (
-              <MenuItem key={value} value={value}>
-                {PRIORITY_LABELS[value]}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            size="small"
-            placeholder="ラベル"
-            value={filter.label}
-            onChange={(event) => setFilter({ ...filter, label: event.target.value })}
-            sx={{ ...toolbarField, width: 130 }}
-            slotProps={{ htmlInput: { "aria-label": "ラベルで絞り込む" } }}
-          />
-          <FormControlLabel
-            sx={{ height: 38, m: 0, pl: 0.5 }}
-            control={
-              <Checkbox
+            <TextField
+              select
+              size="small"
+              value={filter.assigneeId}
+              onChange={(event) => setFilter({ ...filter, assigneeId: event.target.value })}
+              sx={{ ...toolbarField, minWidth: 140 }}
+              slotProps={{
+                select: {
+                  displayEmpty: true,
+                  renderValue: (value: unknown) =>
+                    value === ""
+                      ? "担当: 全員"
+                      : (members.find((member) => member.id === value)?.name ?? "担当"),
+                  inputProps: { "aria-label": "担当で絞り込む" },
+                },
+              }}
+            >
+              <MenuItem value="">全員</MenuItem>
+              {members.map((member) => (
+                <MenuItem key={member.id} value={member.id}>
+                  {member.name}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              size="small"
+              value={filter.priority}
+              onChange={(event) =>
+                setFilter({ ...filter, priority: event.target.value as Priority | "all" })
+              }
+              sx={{ ...toolbarField, minWidth: 130 }}
+              slotProps={{
+                select: {
+                  displayEmpty: true,
+                  renderValue: (value: unknown) =>
+                    value === "all"
+                      ? "優先度: すべて"
+                      : `優先度: ${PRIORITY_LABELS[value as Priority]}`,
+                  inputProps: { "aria-label": "優先度で絞り込む" },
+                },
+              }}
+            >
+              <MenuItem value="all">すべて</MenuItem>
+              {PRIORITIES.map((value) => (
+                <MenuItem key={value} value={value}>
+                  {PRIORITY_LABELS[value]}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              size="small"
+              placeholder="ラベル"
+              value={filter.label}
+              onChange={(event) => setFilter({ ...filter, label: event.target.value })}
+              sx={{ ...toolbarField, width: 130 }}
+              slotProps={{ htmlInput: { "aria-label": "ラベルで絞り込む" } }}
+            />
+            <FormControlLabel
+              sx={{ height: controlHeight, m: 0, pl: 0.5 }}
+              control={
+                <Checkbox
+                  size="small"
+                  checked={filter.overdueOnly}
+                  onChange={(event) => setFilter({ ...filter, overdueOnly: event.target.checked })}
+                />
+              }
+              label="期限切れのみ"
+            />
+            {isFilterActive(filter) && (
+              <Button
                 size="small"
-                checked={filter.overdueOnly}
-                onChange={(event) => setFilter({ ...filter, overdueOnly: event.target.checked })}
-              />
-            }
-            label="期限切れのみ"
-          />
-          {isFilterActive(filter) && (
-            <Button size="small" sx={{ height: 38 }} onClick={() => setFilter(EMPTY_BOARD_FILTER)}>
-              クリア
-            </Button>
-          )}
+                sx={{ height: controlHeight }}
+                onClick={() => setFilter(EMPTY_BOARD_FILTER)}
+              >
+                クリア
+              </Button>
+            )}
+          </Box>
         </Stack>
       </Box>
 

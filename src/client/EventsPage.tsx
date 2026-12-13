@@ -35,6 +35,7 @@ import { Empty, PageHeader } from "./PageHeader";
 import { PropertyGrid } from "./PropertyGrid";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
+import { controlHeight } from "./theme";
 
 export type EventEditing = { mode: "create" } | { mode: "edit"; event: CalendarEvent } | null;
 
@@ -226,7 +227,7 @@ export function EventsPage({
               variant="contained"
               startIcon={<AddIcon />}
               onClick={() => setEditing({ mode: "create" })}
-              sx={{ height: 38 }}
+              sx={{ height: controlHeight }}
             >
               イベント
             </Button>

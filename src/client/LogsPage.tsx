@@ -15,6 +15,7 @@ import {
   MenuItem,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -30,7 +31,7 @@ import { LinkifyText } from "./LinkifyText";
 import { ListSkeleton } from "./Loading";
 import { formatDueWithWeekday } from "../shared/time";
 import { Empty, PageHeader } from "./PageHeader";
-import { toolbarField } from "./theme";
+import { controlHeight, toolbarField } from "./theme";
 import { boxedInput, PropertyGrid } from "./PropertyGrid";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
@@ -152,7 +153,7 @@ function MinutesPanel({
             variant="contained"
             startIcon={<AddIcon />}
             onClick={() => setOpen(true)}
-            sx={{ height: 38 }}
+            sx={{ height: controlHeight }}
           >
             議事録
           </Button>
@@ -204,7 +205,9 @@ function MinutesPanel({
                   onClick={() => onOpenHistory("minute", minute.id)}
                   sx={{ color: "text.secondary", minWidth: 0 }}
                 >
-                  <RestoreOutlinedIcon fontSize="small" />
+                  <Tooltip title="履歴">
+                    <RestoreOutlinedIcon fontSize="small" />
+                  </Tooltip>
                 </Button>
               )}
               <Button

@@ -17,6 +17,7 @@ import {
   IconButton,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -36,6 +37,7 @@ import { Empty, PageHeader } from "./PageHeader";
 import { PropertyGrid } from "./PropertyGrid";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
+import { controlHeight } from "./theme";
 
 type Editing = { mode: "create" } | { mode: "edit"; decision: Decision } | null;
 
@@ -129,7 +131,7 @@ export function DecisionsPage({
               variant="contained"
               startIcon={<AddIcon />}
               onClick={() => setEditing({ mode: "create" })}
-              sx={{ height: 38 }}
+              sx={{ height: controlHeight }}
             >
               決定事項
             </Button>
@@ -191,7 +193,9 @@ export function DecisionsPage({
                   onClick={() => onOpenHistory("decision", decision.id)}
                   sx={{ color: "text.secondary" }}
                 >
-                  <RestoreOutlinedIcon fontSize="small" />
+                  <Tooltip title="履歴">
+                    <RestoreOutlinedIcon fontSize="small" />
+                  </Tooltip>
                 </IconButton>
               )}
               <IconButton

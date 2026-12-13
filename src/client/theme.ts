@@ -123,13 +123,21 @@ export const borderTokens = {
 } as const;
 
 /**
+ * 操作要素の高さ。指で触る端末では 44px を確保する (WCAG 2.5.5)。
+ *
+ * `sx` の `height` はテーマの coarse ルールに勝つので、高さを決め打ちする場所は
+ * この定数を通す。MUI の small ボタンは既定で 32px。
+ */
+export const controlHeight = { xs: 44, md: 38 } as const;
+
+/**
  * 画面の上に横並びで置く操作要素 (絞り込み・設定の帯)。高さと角丸をそろえる。
  *
  * MUI の `label` は入力の上に浮くので、ラベル付きの入力 (58px) とボタン (38px) を
  * 同じ行に並べると背が揃わない。帯の中では label を使わず、placeholder で示す。
  */
 export const toolbarField = {
-  "& .MuiOutlinedInput-root": { height: 38, borderRadius: "999px" },
+  "& .MuiOutlinedInput-root": { height: controlHeight, borderRadius: "999px" },
   "& .MuiInputBase-input": { fontSize: 13.5 },
 } as const;
 
@@ -203,11 +211,12 @@ export const theme = createTheme({
         "::selection": { backgroundColor: alpha(ink, 0.14) },
         // タッチ端末では操作対象を 44px 以上に拡げる (WCAG 2.5.5)。
         // 小さいボタン (size="small") は 32px なので、指の端末では高さだけ広げる。
+        // セレクタは body 配下にして、MUI 既定 (`.MuiIconButton-sizeMedium` の padding 8) に勝たせる。
         "@media (pointer: coarse)": {
-          ".MuiIconButton-root": { padding: 12 },
-          ".MuiCheckbox-root": { padding: 11 },
-          ".MuiButton-sizeSmall": { minHeight: 44 },
-          ".MuiTab-root": { minHeight: 44 },
+          "body .MuiIconButton-root": { padding: 12 },
+          "body .MuiCheckbox-root": { padding: 11 },
+          "body .MuiButton-root": { minHeight: 44 },
+          "body .MuiTab-root": { minHeight: 44 },
         },
         // キーボードで操作している位置が分かるようにする (WCAG 2.4.7)。
         // MUI のコンポーネントは種類ごとに outline を消していて、ブランドボタンのように

@@ -24,6 +24,7 @@ import {
   Tab,
   Tabs,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -125,6 +126,8 @@ export function GroupView({
   const [fileId, setFileId] = useState<string | null>(null);
   const [fileDirty, setFileDirty] = useState(false);
   const [unsaved, setUnsaved] = useState<{ resolve: (accepted: boolean) => void } | null>(null);
+  const [codeCopied, setCodeCopied] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [switchAnchor, setSwitchAnchor] = useState<HTMLElement | null>(null);
   const saveNow = useRef<(() => Promise<void>) | null>(null);
 
@@ -396,7 +399,21 @@ export function GroupView({
     }
   }
 
-  const settingsLabel = pendingCount > 0 ? `設定 ${pendingCount}` : TAB_LABELS.settings;
+  // コピーの結果は帯の中で返す。ページ最上部の赤帯 (読み込み失敗と同居) には出さない。
+  async function copyInviteCode() {
+    try {
+      await navigator.clipboard.writeText(group?.inviteCode ?? "");
+      setCodeCopied(true);
+      setCodeError(null);
+      setTimeout(() => setCodeCopied(false), 2000);
+    } catch {
+      setCodeError("コピーできませんでした。コードを選択して写してください。");
+    }
+  }
+
+  // 数字は承認待ちの件数。何の数か分からないと未読と誤解されるので語を添える。
+  const settingsLabel =
+    pendingCount > 0 ? `設定 (承認待ち ${pendingCount})` : TAB_LABELS.settings;
 
   return (
     <Box>
@@ -478,19 +495,18 @@ export function GroupView({
               招待コードを共有すると、相手が参加申請できます (承認制)。
             </Typography>
           </Box>
-          <Typography sx={{ fontFamily: "monospace", fontSize: 15, fontWeight: 700, letterSpacing: 1 }}>
-            {group.inviteCode}
-          </Typography>
-          <Button
-            size="small"
-            onClick={() => {
-              void navigator.clipboard
-                .writeText(group.inviteCode ?? "")
-                .then(() => setError(null))
-                .catch(() => setError("コピーできませんでした"));
-            }}
-          >
-            コピー
+          <Box sx={{ minWidth: 0 }}>
+            <Typography sx={{ fontFamily: "monospace", fontSize: 15, fontWeight: 700, letterSpacing: 1 }}>
+              {group.inviteCode}
+            </Typography>
+            {codeError && (
+              <Typography variant="caption" sx={{ display: "block", color: "error.main" }}>
+                {codeError}
+              </Typography>
+            )}
+          </Box>
+          <Button size="small" onClick={() => void copyInviteCode()} disabled={codeCopied}>
+            {codeCopied ? "コピーしました" : "コピー"}
           </Button>
         </Stack>
       )}
@@ -538,7 +554,7 @@ export function GroupView({
               pt: 0.5,
             }}
           >
-            <Stack direction="row" sx={{ alignItems: "center", gap: 1, px: 1, minHeight: 30 }}>
+            <Stack direction="row" sx={{ alignItems: "center", gap: 1, px: 1, minHeight: 44 }}>
               <Typography
                 sx={{
                   flexGrow: 1,
@@ -554,33 +570,37 @@ export function GroupView({
                 {group.name}
               </Typography>
               {showSettings && (
-                <Button
-                  size="small"
-                  aria-label="グループ設定を開く"
-                  onClick={() => switchTab("settings")}
-                  sx={{
-                    minHeight: 28,
-                    px: 1,
-                    fontSize: 12,
-                    ...(tab === "settings" && {
-                      bgcolor: "action.selected",
-                      borderColor: "border.divider",
-                    }),
-                  }}
-                >
-                  <SettingsOutlinedIcon sx={{ fontSize: 17 }} />
-                  {pendingCount > 0 && (
-                    <Box component="span" sx={{ ml: 0.5, fontSize: 11, fontWeight: 700 }}>
-                      {pendingCount}
-                    </Box>
-                  )}
-                </Button>
+                <Tooltip title={pendingCount > 0 ? `設定（承認待ち ${pendingCount} 件）` : "設定"}>
+                  <Button
+                    size="small"
+                    aria-label={
+                      pendingCount > 0 ? `グループ設定を開く (承認待ち ${pendingCount} 件)` : "グループ設定を開く"
+                    }
+                    onClick={() => switchTab("settings")}
+                    sx={{
+                      minHeight: 44,
+                      px: 1,
+                      fontSize: 12,
+                      ...(tab === "settings" && {
+                        bgcolor: "action.selected",
+                        borderColor: "border.divider",
+                      }),
+                    }}
+                  >
+                    <SettingsOutlinedIcon sx={{ fontSize: 17 }} />
+                    {pendingCount > 0 && (
+                      <Box component="span" sx={{ ml: 0.5, fontSize: 11, fontWeight: 700 }}>
+                        {pendingCount}
+                      </Box>
+                    )}
+                  </Button>
+                </Tooltip>
               )}
               {groups.length > 1 && (
                 <Button
                   size="small"
                   onClick={(event) => setSwitchAnchor(event.currentTarget)}
-                  sx={{ minHeight: 28, px: 1, fontSize: 12 }}
+                  sx={{ minHeight: 44, px: 1, fontSize: 12 }}
                 >
                   切替
                 </Button>
@@ -594,9 +614,9 @@ export function GroupView({
               scrollButtons="auto"
               allowScrollButtonsMobile
               sx={{
-                minHeight: 40,
+                minHeight: 44,
                 "& .MuiTab-root": {
-                  minHeight: 40,
+                  minHeight: 44,
                   py: 0.75,
                   px: 0.5,
                   fontSize: 12,
@@ -672,6 +692,7 @@ export function GroupView({
                     <Segmented
                       value={scheduleView}
                       onChange={(next) => switchView(next)}
+                      ariaLabel="予定の表示"
                       items={[
                         { value: "calendar", label: "カレンダー" },
                         { value: "events", label: "出欠" },
@@ -712,6 +733,7 @@ export function GroupView({
                     <Segmented
                       value={libraryView}
                       onChange={(next) => switchView(next)}
+                      ariaLabel="資料の表示"
                       items={[
                         { value: "files", label: "ファイル" },
                         { value: "surveys", label: "アンケート" },
@@ -742,13 +764,17 @@ export function GroupView({
               )}
               {tab === "settings" && showSettings && (
                 <Box sx={{ maxWidth: 720 }}>
-                  <Box sx={{ mb: 2 }}>
-                    <Segmented
-                      value={settingsView}
-                      onChange={(next) => switchView(next)}
-                      items={settingsItems}
-                    />
-                  </Box>
+                  {/* 選択肢が 1 つだけの段階 (閲覧のみ) では、切り替えないセグメントを出さない。 */}
+                  {settingsItems.length > 1 && (
+                    <Box sx={{ mb: 2 }}>
+                      <Segmented
+                        value={settingsView}
+                        onChange={(next) => switchView(next)}
+                        ariaLabel="設定の表示"
+                        items={settingsItems}
+                      />
+                    </Box>
+                  )}
                   {settingsView === "export" && (
                     <SettingsPage version={version} groupId={groupId} />
                   )}
@@ -866,9 +892,12 @@ function GroupMembersPanel({
 }) {
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const confirmDialog = useConfirm();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [codeCopied, setCodeCopied] = useState(false);
   const [rotating, setRotating] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -885,8 +914,28 @@ function GroupMembersPanel({
   }, [load]);
 
   async function act(userId: string, action: "approve" | "reject" | "remove") {
+    const name = members.find((member) => member.userId === userId)?.name ?? "この人";
+    if (action === "reject") {
+      const ok = await confirmDialog({
+        title: `${name} さんの参加を却下しますか`,
+        message: "却下すると、その人はもう一度招待コードを入れ直すまで参加できません。",
+        confirmLabel: "却下する",
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    if (action === "remove") {
+      const ok = await confirmDialog({
+        title: `${name} さんをグループから除外しますか`,
+        message: "担当していたタスクからも外れます。",
+        confirmLabel: "除外する",
+        danger: true,
+      });
+      if (!ok) return;
+    }
     setBusyId(userId);
     setError(null);
+    setNotice(null);
     try {
       if (action === "remove") {
         await api(`/groups/${groupId}/members/${userId}`, { method: "DELETE" });
@@ -894,6 +943,13 @@ function GroupMembersPanel({
         await api(`/groups/${groupId}/members/${userId}/${action}`, { method: "POST" });
       }
       await load();
+      setNotice(
+        action === "approve"
+          ? `${name} さんの参加を承認しました`
+          : action === "reject"
+            ? `${name} さんの参加を却下しました`
+            : `${name} さんをグループから除外しました`,
+      );
     } catch (err) {
       setError(
         describeError(
@@ -911,14 +967,17 @@ function GroupMembersPanel({
   }
 
   async function changeLevel(userId: string, level: PermissionLevel) {
+    const name = members.find((member) => member.userId === userId)?.name ?? "この人";
     setBusyId(userId);
     setError(null);
+    setNotice(null);
     try {
       await api(`/groups/${groupId}/members/${userId}/level`, {
         method: "PUT",
         body: JSON.stringify({ level }),
       });
       await load();
+      setNotice(`${name} さんの段階を「${LEVEL_LABELS[level]}」に変更しました`);
     } catch (err) {
       setError(describeError(err, "段階を変更できませんでした"));
     } finally {
@@ -926,18 +985,27 @@ function GroupMembersPanel({
     }
   }
 
+  // 結果はボタンの隣で返す。帯の外 (パネル上部) に出すと、押した場所と離れて見落とす。
   async function copyCode() {
     if (!group?.inviteCode) return;
     try {
       await navigator.clipboard.writeText(group.inviteCode);
       setCodeCopied(true);
+      setCodeError(null);
       setTimeout(() => setCodeCopied(false), 2000);
-    } catch (err) {
-      setError(describeError(err, "コピーできませんでした"));
+    } catch {
+      setCodeError("コピーできませんでした。コードを選択して写してください。");
     }
   }
 
   async function rotateCode() {
+    const ok = await confirmDialog({
+      title: "招待コードを再発行しますか",
+      message: "いまのコードはすぐに使えなくなります。共有済みの相手は古いコードで参加できません。",
+      confirmLabel: "再発行する",
+      danger: true,
+    });
+    if (!ok) return;
     setRotating(true);
     setError(null);
     try {
@@ -955,6 +1023,11 @@ function GroupMembersPanel({
 
   return (
     <Box>
+      {notice && (
+        <Alert severity="success" onClose={() => setNotice(null)} sx={{ mb: 2 }}>
+          {notice}
+        </Alert>
+      )}
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {error}
@@ -974,13 +1047,20 @@ function GroupMembersPanel({
             <Typography sx={{ fontFamily: "monospace", fontSize: 15, fontWeight: 700, letterSpacing: 1 }}>
               {group.inviteCode}
             </Typography>
+            {codeError && (
+              <Typography variant="caption" sx={{ display: "block", color: "error.main" }}>
+                {codeError}
+              </Typography>
+            )}
           </Box>
-          <Button size="small" onClick={() => void copyCode()} disabled={codeCopied}>
-            {codeCopied ? "コピーしました" : "コピー"}
-          </Button>
-          <Button size="small" onClick={() => void rotateCode()} disabled={rotating}>
-            再発行
-          </Button>
+          <Stack direction="row" spacing={1} sx={{ alignSelf: { xs: "flex-end", sm: "auto" } }}>
+            <Button size="small" onClick={() => void copyCode()} disabled={codeCopied}>
+              {codeCopied ? "コピーしました" : "コピー"}
+            </Button>
+            <Button size="small" onClick={() => void rotateCode()} disabled={rotating}>
+              再発行
+            </Button>
+          </Stack>
         </Stack>
       )}
 

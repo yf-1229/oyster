@@ -293,7 +293,7 @@ export function GoWithMePage({
 
   return (
     <Box>
-      <PageHeader title="go-with-me" description="関連ファイルを集めて AI に渡す" />
+      <PageHeader title="探す" description="関連ファイルを集めて AI に渡す (go-with-me)" />
 
       {notice && (
         <Alert severity="success" sx={{ mb: 2 }}>
