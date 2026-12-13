@@ -576,6 +576,8 @@ export function GroupView({
                     aria-label={
                       pendingCount > 0 ? `グループ設定を開く (承認待ち ${pendingCount} 件)` : "グループ設定を開く"
                     }
+                    // タブ列から外したぶん、いま設定に居ることを色だけで示さない。
+                    aria-current={tab === "settings" ? "page" : undefined}
                     onClick={() => switchTab("settings")}
                     sx={{
                       minHeight: 44,
