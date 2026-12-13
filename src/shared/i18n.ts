@@ -25,6 +25,7 @@ export const MESSAGES = {
   "nav.pricing": { ja: "無料β", en: "Free beta" },
   "nav.login": { ja: "ログイン", en: "Log in" },
   "nav.signup": { ja: "新規登録", en: "Sign up" },
+  "nav.menu": { ja: "メニュー", en: "Menu" },
   "nav.search": { ja: "検索 (⌘K)", en: "Search (⌘K)" },
   "nav.searchAria": { ja: "検索", en: "Search" },
   "nav.docsAria": { ja: "使い方", en: "Guide" },
