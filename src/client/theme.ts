@@ -13,6 +13,13 @@ import { alpha, createTheme } from "@mui/material/styles";
  */
 
 declare module "@mui/material/styles" {
+  /**
+   * `background.default` は壁紙を透かすために transparent なので、MUI が
+   * `defaultChannel` を作れず警告を出す。壁紙の下地色を rgb 3 つ組で明示する。
+   */
+  interface TypeBackground {
+    defaultChannel?: string;
+  }
   interface Palette {
     border: { strong: string; divider: string; faint: string };
   }
@@ -52,7 +59,7 @@ const lightPalette = {
   warning: { main: mid },
   success: { main: mid },
   info: { main: mid },
-  background: { default: "transparent", paper: frostedLight },
+  background: { default: "transparent", defaultChannel: "233 237 245", paper: frostedLight },
   text: {
     primary: ink,
     secondary: mid,
@@ -75,7 +82,7 @@ const darkPalette = {
   warning: { main: "#a3a3a3" },
   success: { main: "#a3a3a3" },
   info: { main: "#a3a3a3" },
-  background: { default: "transparent", paper: frostedDark },
+  background: { default: "transparent", defaultChannel: "6 8 12", paper: frostedDark },
   text: {
     primary: "#fafafa",
     secondary: "#a3a3a3",

@@ -28,7 +28,7 @@ import { weekdayJst } from "../shared/time";
 import { api } from "./api";
 import { EventDialog } from "./EventsPage";
 import { Loading } from "./Loading";
-import { Empty } from "./PageHeader";
+import { Empty, PageHeader } from "./PageHeader";
 import { usePermissions } from "./permissions";
 import { glassSurface } from "./theme";
 import { Segmented } from "./Segmented";
@@ -138,11 +138,12 @@ export function CalendarPage({
 
   return (
     <Box>
+      <PageHeader title="カレンダー" description="予定と期限を月とタイムラインで見ます" />
       <Stack
         direction="row"
         sx={{ alignItems: "center", flexWrap: "wrap", gap: 1, mb: 2 }}
       >
-        <Typography sx={{ fontSize: 18, fontWeight: 700, flexGrow: 1 }}>
+        <Typography component="h3" sx={{ fontSize: 18, fontWeight: 700, flexGrow: 1 }}>
           {monthLabel(cursor.year, cursor.month)}
         </Typography>
         <Segmented
@@ -191,6 +192,8 @@ export function CalendarPage({
       ) : view === "month" ? (
         <>
           <Box
+            role="grid"
+            aria-label={`${monthLabel(cursor.year, cursor.month)}の予定`}
             sx={{
               display: "grid",
               gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
@@ -230,7 +233,15 @@ export function CalendarPage({
               return (
                 <Box
                   key={day.date}
+                  role="gridcell"
+                  tabIndex={0}
+                  aria-label={`${day.day}日 ${items.length}件${isSelected ? " 選択中" : ""}`}
                   onClick={() => setSelected(day.date)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    setSelected(day.date);
+                  }}
                   sx={{
                     minHeight: 92,
                     px: 0.75,
@@ -256,7 +267,13 @@ export function CalendarPage({
                   >
                     {day.day}
                   </Typography>
-                  <Stack spacing={0.25} sx={{ mt: 0.25 }}>
+                  {/* 390px では 1 セル約 27px しか残らず、チップの文字は読めない。
+                      狭い面では点だけを並べ、中身は下の日別リストで読ませる。 */}
+                  <Stack
+                    direction={{ xs: "row", sm: "column" }}
+                    spacing={0.25}
+                    sx={{ mt: 0.25, flexWrap: "wrap", gap: 0.25 }}
+                  >
                     {items.slice(0, 2).map((item) => (
                       <Box
                         key={`${item.kind}-${item.id}`}
@@ -268,13 +285,19 @@ export function CalendarPage({
                           display: "flex",
                           alignItems: "center",
                           gap: 0.4,
-                          px: 0.75,
+                          px: { xs: 0, sm: 0.75 },
                           py: 0.15,
+                          minWidth: { xs: 8, sm: 0 },
+                          height: { xs: 8, sm: "auto" },
                           borderRadius: "999px",
                           bgcolor: item.kind === "event" ? "action.selected" : "action.hover",
                         }}
                       >
-                        <Typography variant="caption" noWrap sx={{ fontSize: 10.5, lineHeight: 1.35 }}>
+                        <Typography
+                          variant="caption"
+                          noWrap
+                          sx={{ display: { xs: "none", sm: "block" }, fontSize: 10.5, lineHeight: 1.35 }}
+                        >
                           {item.time !== "期限" && item.time ? `${item.time} ` : ""}
                           {item.title}
                         </Typography>

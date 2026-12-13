@@ -15,6 +15,7 @@ import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import PersonOutlinedIcon from "@mui/icons-material/PersonOutlined";
 import RepeatIcon from "@mui/icons-material/Repeat";
+import RestoreOutlinedIcon from "@mui/icons-material/RestoreOutlined";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import TaskAltIcon from "@mui/icons-material/TaskAlt";
@@ -63,7 +64,14 @@ import {
   type TaskDependencyRef,
   type TaskStatus,
 } from "../shared/tasks";
-import { EMPTY_BOARD_FILTER, filterTasks, isFilterActive, type BoardFilter } from "../shared/views";
+import {
+  EMPTY_BOARD_FILTER,
+  filterTasks,
+  isFilterActive,
+  readFilterParams,
+  writeFilterParams,
+  type BoardFilter,
+} from "../shared/views";
 import { formatDueWithWeekday, isOverdue, nowJst, toDateTimeInput } from "../shared/time";
 import { api, ApiError, cacheGet } from "./api";
 import { DateTimeField } from "./DateTimeField";
@@ -143,11 +151,14 @@ export function Board({
   groupId,
   currentUserId,
   onOpenFile,
+  onOpenHistory,
 }: {
   version: number;
   groupId?: string | null;
   currentUserId?: string | null;
   onOpenFile: (id: string) => void;
+  /** このタスクの履歴を開く (グループの manage だけに渡される)。 */
+  onOpenHistory?: (entityType: string, entityId: string) => void;
 }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const confirmDialog = useConfirm();
@@ -164,7 +175,10 @@ export function Board({
   const [surveyLoading, setSurveyLoading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState(() => window.location.search);
-  const [filter, setFilter] = useState<BoardFilter>(EMPTY_BOARD_FILTER);
+  // 絞り込みは URL に載せる (共有・再読込・戻るで同じ面に戻る)。
+  const [filter, setFilter] = useState<BoardFilter>(() =>
+    readFilterParams(new URLSearchParams(window.location.search)),
+  );
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const { can, canManageGroup } = usePermissions();
 
@@ -213,11 +227,25 @@ export function Board({
   }, [tasks]);
 
   // 通知から /groups/:id?task=:taskId で来たとき、そのタスクの詳細を開く。
+  // 同時に、戻る/進むで届いた絞り込みも読み直す。
   useEffect(() => {
-    const onPop = () => setSearch(window.location.search);
+    const onPop = () => {
+      setSearch(window.location.search);
+      setFilter(readFilterParams(new URLSearchParams(window.location.search)));
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+  // 絞り込みを URL に写す。タブや開いているファイルのクエリはそのまま残す。
+  useEffect(() => {
+    const params = writeFilterParams(filter, new URLSearchParams(window.location.search));
+    const search = params.toString();
+    const next = `${window.location.pathname}${search ? `?${search}` : ""}`;
+    if (next !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(null, "", next);
+    }
+  }, [filter]);
 
   useEffect(() => {
     const taskId = new URLSearchParams(search).get("task");
@@ -668,12 +696,14 @@ export function Board({
           if (target) setDialog({ mode: "view", task: target });
         }}
         onChanged={load}
+        onOpenHistory={onOpenHistory}
       />
 
       <TaskDialog
         state={dialog}
         members={members}
         groupId={groupId ?? null}
+        currentUserId={currentUserId ?? null}
         onClose={() => setDialog(null)}
         onSaved={async () => {
           setDialog(null);
@@ -1916,6 +1946,7 @@ function TaskDetailDialog({
   onEdit,
   onOpenTask,
   onChanged,
+  onOpenHistory,
 }: {
   task: Task | null;
   assignee: string;
@@ -1925,6 +1956,7 @@ function TaskDetailDialog({
   onEdit: (task: Task) => void;
   onOpenTask: (id: string) => void;
   onChanged: () => Promise<void>;
+  onOpenHistory?: (entityType: string, entityId: string) => void;
 }) {
   const { can } = usePermissions();
   return (
@@ -2025,6 +2057,16 @@ function TaskDetailDialog({
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2.5 }}>
+        {task && onOpenHistory && (
+          <Button
+            size="small"
+            startIcon={<RestoreOutlinedIcon fontSize="small" />}
+            onClick={() => onOpenHistory("task", task.id)}
+            sx={{ color: "text.secondary", mr: "auto" }}
+          >
+            この項目の履歴
+          </Button>
+        )}
         <Button onClick={onClose} sx={{ color: "text.secondary" }}>
           閉じる
         </Button>
@@ -2047,12 +2089,14 @@ function TaskDialog({
   state,
   members,
   groupId,
+  currentUserId,
   onClose,
   onSaved,
 }: {
   state: DialogState;
   members: MemberSummary[];
   groupId: string | null;
+  currentUserId: string | null;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -2072,6 +2116,19 @@ function TaskDialog({
   const [recurrenceUntil, setRecurrenceUntil] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 追加の場で毎回使うのは 題・期限・担当 の 3 つ。残りは 1 段に畳む。
+  const [more, setMore] = useState(false);
+
+  // 畳んだ設定の現在値を 1 行で出す。開かなくても「何が入っているか」が分かる。
+  const moreSummary =
+    [
+      priority !== "medium" ? `優先度: ${PRIORITY_LABELS[priority]}` : "",
+      status !== "todo" ? `状態: ${TASK_STATUS_LABELS[status]}` : "",
+      recurrence !== "none" ? `繰り返し: ${RECURRENCE_LABELS[recurrence]}` : "",
+      labels.length > 0 ? `ラベル ${labels.length}` : "",
+    ]
+      .filter(Boolean)
+      .join("・") || "優先度・状態・繰り返し・ラベル";
 
   useEffect(() => {
     if (!state || state.mode === "view") return;
@@ -2081,8 +2138,15 @@ function TaskDialog({
     setPriority(task?.priority ?? "medium");
     setStatus(task?.status ?? (state.mode === "create" ? state.status : "todo"));
     setDueDate(task?.dueDate ?? "");
-    setAssigneeIds(task?.assigneeIds ?? []);
+    // 追加時は担当を自分にしておく (10 人のチームでは大半が自分のタスク)。
+    setAssigneeIds(task?.assigneeIds ?? (task ? [] : currentUserId ? [currentUserId] : []));
     setAssigneeSelectors(task?.assigneeSelectors ?? []);
+    setMore(
+      Boolean(
+        task &&
+          (task.recurrence !== "none" || task.priority !== "medium" || task.labels.length > 0),
+      ),
+    );
     setLabels(task?.labels ?? []);
     setRecurrence(task?.recurrence ?? "none");
     setRecurrenceUntil(task?.recurrenceUntil ?? "");
@@ -2192,6 +2256,29 @@ function TaskDialog({
         <DialogContent sx={{ px: 2.5, pt: 1 }}>
           <Stack spacing={1.5}>
             {error && <Alert severity="error">{error}</Alert>}
+            <TextField
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="タスク名"
+              required
+              autoFocus
+              fullWidth
+              multiline
+              slotProps={{ htmlInput: { "aria-label": "タイトル" } }}
+              sx={{ ...plainInput, "& textarea, & input": { fontSize: 20, fontWeight: 700 } }}
+            />
+            <TextField
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="詳細を追加…"
+              multiline
+              minRows={3}
+              fullWidth
+              slotProps={{ htmlInput: { "aria-label": "詳細" } }}
+              sx={plainInput}
+            />
+
+            {/* 雛形から始めたい人だけが使う。入力の前に置くと最初の一歩が重い。 */}
             <TemplateBar
               groupId={groupId}
               kind="task"
@@ -2219,27 +2306,6 @@ function TaskDialog({
                 if (task.dueTime) setDueDate(`${nowJst().slice(0, 10)}T${task.dueTime}`);
               }}
             />
-            <TextField
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="タスク名"
-              required
-              autoFocus
-              fullWidth
-              multiline
-              slotProps={{ htmlInput: { "aria-label": "タイトル" } }}
-              sx={{ ...plainInput, "& textarea, & input": { fontSize: 20, fontWeight: 700 } }}
-            />
-            <TextField
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder="詳細を追加…"
-              multiline
-              minRows={3}
-              fullWidth
-              slotProps={{ htmlInput: { "aria-label": "詳細" } }}
-              sx={plainInput}
-            />
 
             <Box sx={{ height: 12 }} />
 
@@ -2257,6 +2323,26 @@ function TaskDialog({
                     />
                   ),
                 },
+              ]}
+            />
+
+            <Box>
+              <Button
+                size="small"
+                onClick={() => setMore((value) => !value)}
+                aria-expanded={more}
+                aria-controls="task-more"
+                startIcon={<MoreHorizIcon sx={{ fontSize: 18 }} />}
+                sx={{ minWidth: 0, px: 1, color: "text.secondary" }}
+              >
+                {more ? "追加の設定を閉じる" : `追加の設定 (${moreSummary})`}
+              </Button>
+            </Box>
+
+            {more && (
+            <Box id="task-more">
+            <PropertyGrid
+              cells={[
                 {
                   span: 2,
                   content: (
@@ -2366,6 +2452,8 @@ function TaskDialog({
                 完了にすると、期限を基準に次のタスクを自動で作成します (期限の設定が必要です)。
               </Typography>
             )}
+            </Box>
+            )}
 
             <Box>
               <Stack
@@ -2466,6 +2554,7 @@ function TaskDialog({
               )}
             </Box>
 
+            {more && (
             <Box>
               <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", mb: 1 }}>
                 <LabelOutlinedIcon sx={{ fontSize: 16, color: "text.secondary" }} />
@@ -2479,6 +2568,7 @@ function TaskDialog({
                 suggestText={() => `${title} ${description}`}
               />
             </Box>
+            )}
           </Stack>
         </DialogContent>
 

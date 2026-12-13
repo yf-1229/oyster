@@ -128,9 +128,10 @@ export function GroupView({
   const [switchAnchor, setSwitchAnchor] = useState<HTMLElement | null>(null);
   const saveNow = useRef<(() => Promise<void>) | null>(null);
 
-  const { can, canManageGroup, level } = usePermissions();
+  const { can, canManageGroup, level, loading: permissionsLoading } = usePermissions();
   const confirmDialog = useConfirm();
-  const showSettings = canManageGroup || can("export.run");
+  // 権限の取得中に 設定 が現れるとナビが 1 項目伸びる。解決までは場所だけ確保する。
+  const showSettings = canManageGroup || can("export.run") || permissionsLoading;
   const pendingCount = members.filter((member) => member.status === "pending").length;
 
   const load = useCallback(async () => {
@@ -446,6 +447,46 @@ export function GroupView({
         </Alert>
       )}
 
+      {/* 作成直後は 1 人だけ。招待コードは 設定 > メンバー の 3 階層下なので、
+          最初の 1 回だけ面の上に出す (点罫 = 仮の状態)。 */}
+      {canManageGroup && group.inviteCode && members.length === 1 && (
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1}
+          sx={{
+            alignItems: { sm: "center" },
+            mb: 2,
+            px: 2,
+            py: 1.5,
+            border: borderTokens.draft,
+            borderRadius: "20px",
+          }}
+        >
+          <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+            <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+              このグループはあなた 1 人です
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              招待コードを共有すると、相手が参加申請できます (承認制)。
+            </Typography>
+          </Box>
+          <Typography sx={{ fontFamily: "monospace", fontSize: 15, fontWeight: 700, letterSpacing: 1 }}>
+            {group.inviteCode}
+          </Typography>
+          <Button
+            size="small"
+            onClick={() => {
+              void navigator.clipboard
+                .writeText(group.inviteCode ?? "")
+                .then(() => setError(null))
+                .catch(() => setError("コピーできませんでした"));
+            }}
+          >
+            コピー
+          </Button>
+        </Stack>
+      )}
+
       {/* 自分で抜けられるのは manage でないメンバーだけ。破壊的なので面の最上部ではなく
           本文の末尾に置き、確認でも影響を名指しする。 */}
       <Box sx={{ display: { xs: "block", md: "flex" }, gap: 4, alignItems: "flex-start" }}>
@@ -504,6 +545,29 @@ export function GroupView({
               >
                 {group.name}
               </Typography>
+              {showSettings && (
+                <Button
+                  size="small"
+                  aria-label="グループ設定を開く"
+                  onClick={() => switchTab("settings")}
+                  sx={{
+                    minHeight: 28,
+                    px: 1,
+                    fontSize: 12,
+                    ...(tab === "settings" && {
+                      bgcolor: "action.selected",
+                      borderColor: "border.divider",
+                    }),
+                  }}
+                >
+                  <SettingsOutlinedIcon sx={{ fontSize: 17 }} />
+                  {pendingCount > 0 && (
+                    <Box component="span" sx={{ ml: 0.5, fontSize: 11, fontWeight: 700 }}>
+                      {pendingCount}
+                    </Box>
+                  )}
+                </Button>
+              )}
               {groups.length > 1 && (
                 <Button
                   size="small"
@@ -515,7 +579,8 @@ export function GroupView({
               )}
             </Stack>
             <Tabs
-              value={tab}
+              // 設定 はグループ名の行の歯車に移したので、タブは 5 項目。
+              value={tab === "settings" ? false : tab}
               onChange={(_, value: TabKey) => switchTab(value)}
               variant="scrollable"
               scrollButtons="auto"
@@ -525,7 +590,7 @@ export function GroupView({
                 "& .MuiTab-root": {
                   minHeight: 40,
                   py: 0.75,
-                  px: 0.75,
+                  px: 0.5,
                   fontSize: 12,
                   letterSpacing: 0,
                   minWidth: 0,
@@ -541,23 +606,34 @@ export function GroupView({
                 },
               }}
             >
-              {tabs.map((key) => {
-                const Icon = TAB_ICONS[key];
-                return (
-                  <Tab
-                    key={key}
-                    value={key}
-                    label={key === "settings" ? settingsLabel : TAB_LABELS[key]}
-                    icon={<Icon sx={{ fontSize: 18 }} />}
-                    iconPosition="start"
-                  />
-                );
-              })}
+              {tabs
+                .filter((key) => key !== "settings")
+                .map((key) => {
+                  const Icon = TAB_ICONS[key];
+                  return (
+                    <Tab
+                      key={key}
+                      value={key}
+                      id={`group-tab-${key}`}
+                      aria-controls={`group-panel-${key}`}
+                      label={TAB_LABELS[key]}
+                      icon={<Icon sx={{ fontSize: 18 }} />}
+                      iconPosition="start"
+                    />
+                  );
+                })}
             </Tabs>
           </Box>
 
           {/* タブ切替のたびに中身が浮き上がる */}
-          <Box key={`${tab}-${fileId ?? ""}`} sx={{ animation: "ocFadeUp 300ms cubic-bezier(0.22, 1, 0.36, 1) both" }}>
+          <Box
+            key={`${tab}-${fileId ?? ""}`}
+            id={`group-panel-${fileId ? "file" : tab}`}
+            role="tabpanel"
+            aria-labelledby={fileId ? undefined : `group-tab-${tab}`}
+            tabIndex={-1}
+            sx={{ animation: "ocFadeUp 300ms cubic-bezier(0.22, 1, 0.36, 1) both", outline: "none" }}
+          >
           {fileId ? (
             <FileDetailPage
               fileId={fileId}
@@ -572,7 +648,13 @@ export function GroupView({
           ) : (
             <SectionScope>
               {tab === "board" && (
-                <Board version={version} groupId={groupId} currentUserId={userId} onOpenFile={openFile} />
+                <Board
+                  version={version}
+                  groupId={groupId}
+                  currentUserId={userId}
+                  onOpenFile={openFile}
+                  onOpenHistory={canManageGroup ? openHistoryFor : undefined}
+                />
               )}
               {tab === "schedule" && (
                 <Box>
