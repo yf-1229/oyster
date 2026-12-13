@@ -83,6 +83,7 @@ import { LinkFavicon } from "./LinkFavicon";
 import { PageHeader } from "./PageHeader";
 import { boxedInput as sharedBoxedInput, PropertyGrid } from "./PropertyGrid";
 import { useCardOpen } from "./useCardOpen";
+import { useDirtyClose } from "./useDirtyClose";
 import { useCardDrag, type CardDragPayload } from "./useCardDrag";
 import { glassSurface, toolbarField } from "./theme";
 import { usePermissions } from "./permissions";
@@ -174,6 +175,7 @@ export function Board({
   const [surveys, setSurveys] = useState<Survey[]>([]);
   const [surveyLoading, setSurveyLoading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [search, setSearch] = useState(() => window.location.search);
   // 絞り込みは URL に載せる (共有・再読込・戻るで同じ面に戻る)。
   const [filter, setFilter] = useState<BoardFilter>(() =>
@@ -331,9 +333,25 @@ export function Board({
   }
 
   async function removeFile(id: string) {
-    if (!(await confirmDialog({ title: "このファイルを削除しますか", confirmLabel: "削除", danger: true }))) return;
-    await api(`/files/${id}`, { method: "DELETE" });
-    await load();
+    if (removingId) return;
+    const accepted = await confirmDialog({
+      title: "このファイルを削除しますか",
+      message: "削除しても、履歴から戻せます (管理メンバー)。",
+      confirmLabel: "削除",
+      danger: true,
+    });
+    if (!accepted) return;
+    setError(null);
+    setNotice(null);
+    setRemovingId(id);
+    try {
+      await api(`/files/${id}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(describeError(err, "ファイルを削除できませんでした"));
+    } finally {
+      setRemovingId(null);
+    }
   }
 
   async function createDocument() {
@@ -352,9 +370,25 @@ export function Board({
   }
 
   async function remove(id: string) {
-    if (!(await confirmDialog({ title: "このタスクを削除しますか", confirmLabel: "削除", danger: true }))) return;
-    await api(`/tasks/${id}`, { method: "DELETE" });
-    await load();
+    if (removingId) return;
+    const accepted = await confirmDialog({
+      title: "このタスクを削除しますか",
+      message: "削除しても、履歴から戻せます (管理メンバー)。",
+      confirmLabel: "削除",
+      danger: true,
+    });
+    if (!accepted) return;
+    setError(null);
+    setNotice(null);
+    setRemovingId(id);
+    try {
+      await api(`/tasks/${id}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(describeError(err, "タスクを削除できませんでした"));
+    } finally {
+      setRemovingId(null);
+    }
   }
 
   async function uploadFile(file: File) {
@@ -2231,10 +2265,27 @@ function TaskDialog({
     }
   }
 
+  // 書きかけがあるまま背景タップ・Esc で消えないように、閉じる前に確認する。
+  const baseStatus = state?.mode === "create" ? state.status : "todo";
+  const sameSet = (a: string[], b: string[]) => [...a].sort().join(",") === [...b].sort().join(",");
+  const dirty =
+    title.trim() !== (editing?.title ?? "") ||
+    description.trim() !== (editing?.description ?? "") ||
+    priority !== (editing?.priority ?? "medium") ||
+    status !== (editing?.status ?? baseStatus) ||
+    dueDate !== (editing?.dueDate ?? "") ||
+    assigneeIds.slice().sort().join(",") !==
+      (editing ? editing.assigneeIds.slice().sort().join(",") : currentUserId ? currentUserId : "") ||
+    !sameSet(assigneeSelectors, editing?.assigneeSelectors ?? []) ||
+    !sameSet(labels, editing?.labels ?? []) ||
+    recurrence !== (editing?.recurrence ?? "none") ||
+    recurrenceUntil !== (editing?.recurrenceUntil ?? "");
+  const handleClose = useDirtyClose(dirty, onClose);
+
   return (
     <Dialog
       open={!!state && state.mode !== "view"}
-      onClose={onClose}
+      onClose={handleClose}
       fullWidth
       maxWidth="sm"
     >
@@ -2246,7 +2297,7 @@ function TaskDialog({
           <IconButton
             size="small"
             aria-label="閉じる"
-            onClick={onClose}
+            onClick={() => void handleClose()}
             sx={{ color: "text.secondary" }}
           >
             <CloseIcon fontSize="small" />
@@ -2573,7 +2624,7 @@ function TaskDialog({
         </DialogContent>
 
         <DialogActions sx={{ px: 2.5, pb: 2.5 }}>
-          <Button onClick={onClose} sx={{ color: "text.secondary" }}>
+          <Button onClick={() => void handleClose()} sx={{ color: "text.secondary" }}>
             キャンセル
           </Button>
           <Button

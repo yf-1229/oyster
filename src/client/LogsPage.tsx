@@ -24,6 +24,7 @@ import { TEXT_LIMITS } from "../shared/limits";
 import { api, cacheGet } from "./api";
 import { CommentsDialog } from "./Comments";
 import { describeError } from "./errors";
+import { useDirtyClose } from "./useDirtyClose";
 import { DateTimeField } from "./DateTimeField";
 import { LinkifyText } from "./LinkifyText";
 import { ListSkeleton } from "./Loading";
@@ -74,6 +75,7 @@ function MinutesPanel({
   const [q, setQ] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [commentTarget, setCommentTarget] = useState<{
     type: CommentTargetType;
@@ -113,9 +115,22 @@ function MinutesPanel({
   }, [load, version]);
 
   async function remove(minute: Minute) {
-    if (!(await confirmDialog({ title: "この議事録を削除しますか", confirmLabel: "削除", danger: true }))) return;
-    await api(`/logs/minutes/${minute.id}`, { method: "DELETE" });
-    await load();
+    const accepted = await confirmDialog({
+      title: `「${minute.title}」を削除しますか`,
+      message: "削除しても、履歴から戻せます (管理メンバー)。",
+      confirmLabel: "削除",
+      danger: true,
+    });
+    if (!accepted) return;
+    setRemoving(minute.id);
+    try {
+      await api(`/logs/minutes/${minute.id}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(describeError(err, "削除できませんでした"));
+    } finally {
+      setRemoving(null);
+    }
   }
 
   const eventNames = Object.fromEntries(events.map((event) => [event.id, event.title]));
@@ -205,6 +220,8 @@ function MinutesPanel({
               {can("log.delete") && (
                 <Button
                   size="small"
+                  aria-label={`${minute.title} を削除`}
+                  disabled={removing === minute.id}
                   onClick={() => void remove(minute)}
                   sx={{ color: "text.secondary", minWidth: 0 }}
                 >
@@ -257,6 +274,9 @@ function MinuteDialog({
   const [summary, setSummary] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // 何か書いてあれば、閉じる前に確認する (背景タップ・Esc で書きかけが消えない)。
+  const dirty = Boolean(title.trim() || summary.trim() || url.trim());
+  const handleClose = useDirtyClose(dirty, onClose);
 
   useEffect(() => {
     if (open) {
@@ -294,7 +314,7 @@ function MinuteDialog({
   }
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
       <DialogTitle sx={{ fontWeight: 600 }}>議事録を追加</DialogTitle>
       <Box component="form" onSubmit={submit}>
         <DialogContent>
@@ -377,7 +397,7 @@ function MinuteDialog({
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={onClose} sx={{ color: "text.secondary" }}>
+          <Button onClick={() => void handleClose()} sx={{ color: "text.secondary" }}>
             キャンセル
           </Button>
           <Button type="submit" variant="contained" disabled={busy || !title.trim()}>
