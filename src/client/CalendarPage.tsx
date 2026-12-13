@@ -149,6 +149,7 @@ export function CalendarPage({
         <Segmented
           value={view}
           onChange={setView}
+          ariaLabel="カレンダーの形式"
           items={[
             { value: "month", label: "月" },
             { value: "timeline", label: "タイムライン" },
