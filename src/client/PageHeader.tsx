@@ -51,7 +51,13 @@ export function PageHeader({
               }}
             />
           )}
-          <Typography variant={scope === "section" ? "h6" : "h3"}>{title}</Typography>
+          {/* ページの題は h1、節の題は h2。h3 から h6 へ飛ぶと読み上げの目次が壊れる。 */}
+          <Typography
+            variant={scope === "section" ? "h6" : "h3"}
+            component={scope === "section" ? "h2" : "h1"}
+          >
+            {title}
+          </Typography>
           {description && (
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
               {description}
@@ -95,7 +101,7 @@ export function SectionHeader({
   return (
     <Box sx={{ mb: 1.5 }}>
       <Stack direction="row" sx={{ alignItems: "center", gap: 1, minHeight: 34 }}>
-        <Typography variant="h6">{title}</Typography>
+        <Typography variant="h6" component="h3">{title}</Typography>
         <Box sx={{ flexGrow: 1 }} />
         {action}
         {count && (

@@ -195,10 +195,27 @@ export const theme = createTheme({
         },
         "::selection": { backgroundColor: alpha(ink, 0.14) },
         // タッチ端末では操作対象を 44px 以上に拡げる (WCAG 2.5.5)。
+        // 小さいボタン (size="small") は 32px なので、指の端末では高さだけ広げる。
         "@media (pointer: coarse)": {
           ".MuiIconButton-root": { padding: 12 },
           ".MuiCheckbox-root": { padding: 11 },
+          ".MuiButton-sizeSmall": { minHeight: 44 },
+          ".MuiTab-root": { minHeight: 44 },
         },
+        // キーボードで操作している位置が分かるようにする (WCAG 2.4.7)。
+        // MUI のコンポーネントは種類ごとに outline を消していて、ブランドボタンのように
+        // `all: unset` を使う場所もある。ここだけは既定を打ち消して必ず輪を出す。
+        ":focus-visible": {
+          outline: `2px solid ${ink} !important`,
+          outlineOffset: "2px !important",
+        },
+        ".dark :focus-visible": { outlineColor: "#ffffff !important" },
+        // glass のナビは自前のリング (box-shadow) を持つので、輪を重ねない。
+        ".oc-nav [role='radio']:focus-visible": { outline: "none !important" },
+        // サイドバーの非選択項目は text-neutral-500 (#737373) で、ガラス面の上では
+        // 4.24:1 しかない。本文相当 (13-14px) なので 4.5:1 を満たすまで濃くする。
+        // hover の色は glass 側の指定を残したいので、hover 中は触らない。
+        ".oc-nav [role='radio']:not([aria-checked='true']):not(:hover)": { color: "#525252" },
         "@keyframes ocFadeUp": {
           from: { opacity: 0, transform: "translateY(4px)" },
           to: { opacity: 1, transform: "translateY(0)" },
