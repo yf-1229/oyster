@@ -5,6 +5,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import { Box, Chip, IconButton, InputAdornment, Stack, TextField, Typography } from "@mui/material";
 import { formatDueWithWeekday, quickDue } from "../shared/time";
 import { boxedInput } from "./PropertyGrid";
+import { quietText } from "./theme";
 
 const QUICK_OPTIONS = [
   ["today", "今日"],
@@ -54,7 +55,6 @@ export function DateTimeField({
   onChange,
   label,
   quick = false,
-  clearable = false,
   required = false,
   dateOnly = false,
   boxed,
@@ -64,7 +64,6 @@ export function DateTimeField({
   onChange: (value: string) => void;
   label?: string;
   quick?: boolean;
-  clearable?: boolean;
   required?: boolean;
   /** 値を日付のみ (YYYY-MM-DD) にする。時刻入力を隠し、クイック候補も日付を返す。 */
   dateOnly?: boolean;
@@ -105,7 +104,7 @@ export function DateTimeField({
   return (
     <Box sx={minWidth ? { minWidth } : undefined}>
       {label && (
-        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: "block", mb: 0.75 }}>
+        <Typography variant="caption" sx={{ ...quietText, fontWeight: 600, display: "block", mb: 0.75 }}>
           {label}
           {required && " *"}
         </Typography>
@@ -164,31 +163,14 @@ export function DateTimeField({
               sx={{ ...quickChip, borderColor: "divider" }}
             />
           ))}
-          {clearable && (
-            <Chip
-              size="small"
-              variant="outlined"
-              label="なし"
-              onClick={() => {
-                setTime("");
-                onChange("");
-              }}
-              sx={{
-                ...quickChip,
-                borderColor: "error.main",
-                color: "error.main",
-                "&:hover": { bgcolor: "action.hover" },
-              }}
-            />
-          )}
         </Stack>
       )}
       {value ? (
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+        <Typography variant="caption" sx={{ ...quietText, display: "block", mt: 0.5 }}>
           {formatDueWithWeekday(value)}
         </Typography>
       ) : !dateOnly && time ? (
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+        <Typography variant="caption" sx={{ ...quietText, display: "block", mt: 0.5 }}>
           {time} (日付未設定)
         </Typography>
       ) : null}

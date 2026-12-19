@@ -98,6 +98,46 @@ export function hostOf(url: string) {
   }
 }
 
+/** オリジンが変わっても、同じグループのアンケート共有リンクだけを識別する。 */
+export function surveyShareIdFromPath(value: string | null, groupId: string): string | null {
+  if (!value || !groupId) return null;
+  try {
+    const url = new URL(value, "http://relative.invalid");
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    const match = url.pathname.match(/^\/groups\/([^/]+)\/?$/);
+    if (!match?.[1]) return null;
+    let pathGroupId: string;
+    try {
+      pathGroupId = decodeURIComponent(match[1]);
+    } catch {
+      return null;
+    }
+    if (pathGroupId !== groupId) return null;
+    return url.searchParams.get("survey");
+  } catch {
+    return null;
+  }
+}
+
+/** ブラウザが共有カードとして扱う ID。旧形式の外部似た URL は除外する。 */
+export function surveyShareIdForClient(
+  value: string | null,
+  attachmentId: string,
+  groupId: string,
+  origin: string,
+): string | null {
+  const id = surveyShareIdFromPath(value, groupId);
+  if (!id) return null;
+  if (attachmentId.startsWith("survey-")) return id;
+  try {
+    const base = new URL(origin);
+    const url = new URL(value ?? "", base);
+    return url.origin === base.origin ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 export function isTextualFile(filename: string, contentType: string) {
   const type = contentType.toLowerCase();
   if (isSpreadsheetFile(filename, contentType)) return false;

@@ -23,12 +23,15 @@ const CARD_OPEN_DELAY_MS = 200;
 const CARD_CONTROL_SELECTOR =
   "button, a, input, textarea, select, [role='menuitem'], [role='button']";
 
-function isCardControl(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && !!target.closest(CARD_CONTROL_SELECTOR);
+function isCardControl(target: EventTarget | null, root: HTMLElement): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const control = target.closest(CARD_CONTROL_SELECTOR);
+  // カード自身に role="button" を付けても、根元まで「中の操作」とみなさない。
+  return !!control && control !== root;
 }
 
 /**
- * カードの単クリックで詳細を開くためのハンドラ。
+ * カードの単クリックで詳細を開くためのハンドラ。キーボード操作はカード内のボタンが担う。
  *
  * ブラウザはドラッグ選択の mouseup でも click を発火するため、そのまま開くと
  * 選択したテキストがダイアログに隠れてコピーできない。選択中は開かず、
@@ -71,7 +74,7 @@ export function useCardOpen(open: () => void, delay = true) {
         // 2 回目以降のクリック (ダブルクリック・トリプルクリック) では開かない。
         event.detail > 1 ||
         hasSelectedText(event.currentTarget) ||
-        isCardControl(event.target)
+        isCardControl(event.target, event.currentTarget)
       ) {
         cancel();
         return;
@@ -91,7 +94,9 @@ export function useCardOpen(open: () => void, delay = true) {
       if (!delay) return;
       // テキスト以外 (余白など) のダブルクリックは、単なる素早い 2 クリックとして開く。
       // テキスト上なら単語が選択されているので開かない。
-      if (!hasSelectedText(event.currentTarget) && !isCardControl(event.target)) open();
+      if (!hasSelectedText(event.currentTarget) && !isCardControl(event.target, event.currentTarget)) {
+        open();
+      }
     },
   };
 }

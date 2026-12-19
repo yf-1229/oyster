@@ -27,6 +27,7 @@ import {
 import { api } from "./api";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
+import { quietText } from "./theme";
 
 /**
  * 入力フォームの上に置くテンプレート選択。選択すると buildPayload の内容を保存し、
@@ -59,8 +60,10 @@ export function TemplateBar({
         `/templates?groupId=${encodeURIComponent(groupId)}&kind=${kind}`,
       );
       setTemplates(data.templates);
+      setError(null);
     } catch {
       setTemplates([]);
+      setError("テンプレートを取得できませんでした");
     }
   }, [groupId, kind]);
 
@@ -88,38 +91,46 @@ export function TemplateBar({
     }
   }
 
+  if (templates.length === 0 && !canSave && !error) return null;
+
   return (
     <Box>
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
-        <TextField
-          select
-          size="small"
-          value={selected}
-          onChange={(event) => {
-            const value = event.target.value;
-            setSelected("");
-            const template = templates.find((item) => item.id === value);
-            if (template) onApply(template.payload);
-          }}
-          slotProps={{ select: { displayEmpty: true }, htmlInput: { "aria-label": "テンプレート" } }}
-          sx={{ minWidth: 180 }}
-        >
-          <MenuItem value="">テンプレート</MenuItem>
-          {templates.map((template) => (
-            <MenuItem key={template.id} value={template.id}>
-              {template.name}
-            </MenuItem>
-          ))}
-        </TextField>
-        {canSave && (
-          <Button size="small" startIcon={<SaveOutlinedIcon />} onClick={() => setSaveOpen(true)}>
-            現在の内容を保存
-          </Button>
-        )}
-        <Typography variant="caption" color="text.secondary">
-          {templates.length === 0 ? "保存済みのテンプレートはありません" : `${templates.length} 件`}
-        </Typography>
-      </Stack>
+      {(templates.length > 0 || canSave) && (
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}>
+          {templates.length > 0 && (
+            <>
+              <TextField
+                select
+                size="small"
+                value={selected}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setSelected("");
+                  const template = templates.find((item) => item.id === value);
+                  if (template) onApply(template.payload);
+                }}
+                slotProps={{ select: { displayEmpty: true }, htmlInput: { "aria-label": "テンプレート" } }}
+                sx={{ minWidth: 180 }}
+              >
+                <MenuItem value="">テンプレート</MenuItem>
+                {templates.map((template) => (
+                  <MenuItem key={template.id} value={template.id}>
+                    {template.name}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <Typography variant="caption" sx={quietText}>
+                {templates.length} 件
+              </Typography>
+            </>
+          )}
+          {canSave && (
+            <Button size="small" startIcon={<SaveOutlinedIcon />} onClick={() => setSaveOpen(true)}>
+              {templates.length === 0 ? "テンプレートとして保存" : "現在の内容を保存"}
+            </Button>
+          )}
+        </Stack>
+      )}
       {error && (
         <Alert severity="error" sx={{ mt: 1 }}>
           {error}

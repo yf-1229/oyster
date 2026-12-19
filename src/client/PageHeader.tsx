@@ -115,7 +115,7 @@ export function SectionHeader({
   );
 }
 
-export function Empty({ children }: { children: ReactNode }) {
+export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <Box
       sx={{
@@ -123,10 +123,19 @@ export function Empty({ children }: { children: ReactNode }) {
         px: 2,
         py: 2,
         borderRadius: "20px",
-        color: "text.secondary",
+        color: "var(--oc-text-quiet)",
       }}
     >
-      <Typography variant="body2">{children}</Typography>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={2}
+        sx={{ alignItems: { xs: "flex-start", sm: "center" } }}
+      >
+        <Typography variant="body2" sx={{ flexGrow: 1 }}>
+          {children}
+        </Typography>
+        {action}
+      </Stack>
     </Box>
   );
 }

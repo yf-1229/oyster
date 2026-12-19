@@ -5,6 +5,8 @@ import {
   isTextualFile,
   parseDelimited,
   reorderIds,
+  surveyShareIdForClient,
+  surveyShareIdFromPath,
 } from "../src/shared/files";
 
 describe("buildMarkdownBundle", () => {
@@ -73,5 +75,51 @@ describe("file classification", () => {
     expect(isSpreadsheetFile("book.xlsx", "")).toBe(true);
     expect(isSpreadsheetFile("data.csv", "text/csv")).toBe(true);
     expect(isSpreadsheetFile("notes.md", "text/markdown")).toBe(false);
+  });
+});
+
+describe("surveyShareIdFromPath", () => {
+  it("オリジンが変わっても同じグループの共有 ID を取り出す", () => {
+    expect(surveyShareIdFromPath("/groups/g1?survey=s1", "g1")).toBe("s1");
+    expect(
+      surveyShareIdFromPath("https://old.example.com/groups/g1?survey=s1&download=1", "g1"),
+    ).toBe("s1");
+    expect(surveyShareIdFromPath("https://app.example.com/groups/g1/?survey=s2", "g1")).toBe("s2");
+  });
+
+  it("別グループ・無関係なパス・不正な URL は共有リンクとみなさない", () => {
+    expect(surveyShareIdFromPath("https://old.example.com/groups/g2?survey=s1", "g1")).toBeNull();
+    expect(surveyShareIdFromPath("https://example.com/survey?survey=s1", "g1")).toBeNull();
+    expect(surveyShareIdFromPath("https://app.example.com/files/g1?survey=s1", "g1")).toBeNull();
+    expect(surveyShareIdFromPath("not a url", "g1")).toBeNull();
+    expect(surveyShareIdFromPath(null, "g1")).toBeNull();
+    expect(surveyShareIdFromPath("/groups/g1?survey=s1", "")).toBeNull();
+  });
+});
+
+describe("surveyShareIdForClient", () => {
+  const origin = "https://app.example.com";
+
+  it("新形式 ID は旧オリジンでも共有カードとして追従する", () => {
+    expect(
+      surveyShareIdForClient(
+        "https://old.example.com/groups/g1?survey=s1",
+        "survey-0123456789abcdef",
+        "g1",
+        origin,
+      ),
+    ).toBe("s1");
+  });
+
+  it("旧形式は同一オリジンだけを共有カードとみなし、外部の似た URL を除外する", () => {
+    expect(surveyShareIdForClient("/groups/g1?survey=s1", "legacy-id", "g1", origin)).toBe("s1");
+    expect(
+      surveyShareIdForClient(
+        "https://outside.example.com/groups/g1?survey=s1",
+        "manual-lookalike",
+        "g1",
+        origin,
+      ),
+    ).toBeNull();
   });
 });

@@ -51,6 +51,41 @@ export function filterTasks(tasks: Task[], filter: BoardFilter, now = nowJst()):
   });
 }
 
+/** ボード内に実際にあるラベルだけを、絞り込みの候補として返す。 */
+export function collectBoardLabels(...groups: Array<Array<{ labels: string[] }>>): string[] {
+  return [...new Set(groups.flatMap((items) => items.flatMap((item) => item.labels)))].sort((a, b) =>
+    a.localeCompare(b, "ja"),
+  );
+}
+
+type BoardFile = {
+  filename: string;
+  labels: string[];
+  url: string | null;
+  uploadedBy: string | null;
+};
+
+/**
+ * ファイルにもボードの絞り込みを適用する。ファイルには優先度・期限・担当が無いため、
+ * 担当はアップロード者で判定し、優先度・期限切れの条件では対象外として除外する。
+ */
+export function filterBoardFiles<T extends BoardFile>(files: T[], filter: BoardFilter): T[] {
+  const text = filter.text.trim().toLowerCase();
+  const label = filter.label.trim().toLowerCase();
+  return files.filter((file) => {
+    if (
+      text &&
+      ![file.filename, file.url ?? "", ...file.labels].join(" ").toLowerCase().includes(text)
+    ) {
+      return false;
+    }
+    if (filter.assigneeId && file.uploadedBy !== filter.assigneeId) return false;
+    if (filter.priority !== "all" || filter.overdueOnly) return false;
+    if (label && !file.labels.some((item) => item.toLowerCase().includes(label))) return false;
+    return true;
+  });
+}
+
 /**
  * ボードの絞り込みを URL のクエリへ写す。空の条件は載せず、既存のキーは消す。
  * 絞り込んだ状態を共有・再読込できるようにするために使う。

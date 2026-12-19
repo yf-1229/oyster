@@ -7,9 +7,9 @@ export const PRIORITIES = ["high", "medium", "low"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
-  todo: "📋 予定",
-  doing: "🚧 進行中",
-  done: "✅ 完了",
+  todo: "予定",
+  doing: "進行中",
+  done: "完了",
 };
 
 export const RECURRENCE_RULES = ["none", "daily", "weekly", "monthly"] as const;
@@ -64,8 +64,8 @@ export type AssigneeSelector = (typeof ASSIGNEE_SELECTORS)[number];
 
 export const ASSIGNEE_SELECTOR_LABELS: Record<AssigneeSelector, string> = {
   all: "全員",
-  owner: "オーナー",
-  admin: "Admin",
+  owner: "運営",
+  admin: "管理メンバー",
   member: "メンバー",
 };
 
@@ -123,6 +123,8 @@ export type Task = {
   /** 期限は JST の YYYY-MM-DDTHH:mm。 */
   dueDate: string | null;
   assigneeIds: string[];
+  /** 明示的に保存された担当だけ。assigneeIds にはワイルドカード展開も含む。編集フォームはこっちを使う。 */
+  directAssigneeIds?: string[];
   /** ワイルドカード選択 (後に参加したメンバーにも適用される)。 */
   assigneeSelectors: AssigneeSelector[];
   /** 繰り返し設定。完了時に次回を作る。 */

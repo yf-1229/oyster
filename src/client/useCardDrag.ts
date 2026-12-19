@@ -18,11 +18,13 @@ const NO_DRAG_SELECTOR =
 /** ドラッグ中に body へ付けるクラス。選択の伸長を止める (theme.ts の CSS)。 */
 export const CARD_DRAGGING_CLASS = "oc-card-dragging";
 
-export type CardDragPayload = { kind: "task" | "file"; id: string };
+export type CardDragPayload = { kind: "task" | "file"; id: string; title: string };
 
 export type CardDragHandlers = {
   /** ドラッグ中のカードは薄く表示する。 */
   dragging: boolean;
+  /** ポインターに追従する鬼影を描く位置。ドラッグ外では null。 */
+  point: DragPoint | null;
   onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
   /** ドラッグ直後に飛んでくる click (詳細を開く) を飲み込む。 */
   onClickCapture: (event: MouseEvent<HTMLElement>) => void;
@@ -43,7 +45,7 @@ export function useCardDrag({
   /** 途中で取り消された (Esc・別ウィンドウ・pointercancel)。 */
   onCancel?: () => void;
 }): CardDragHandlers {
-  const [dragging, setDragging] = useState(false);
+  const [point, setPoint] = useState<DragPoint | null>(null);
   /** ドラッグ直後の click を 1 回だけ捨てるための印。 */
   const justDragged = useRef(false);
   const payloadRef = useRef(payload);
@@ -56,10 +58,12 @@ export function useCardDrag({
       if (!enabled) return;
       // 左ボタンだけ。右クリックや中クリックはメニューやスクロールに譲る。
       if (event.button !== 0) return;
-      // タッチはスクロールを優先する (従来どおり、指では動かさない)。
+      // タッチはスクロールを優先する (メニューの「〜へ移動」を使う)。
       if (event.pointerType === "touch") return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest(NO_DRAG_SELECTOR)) return;
+      const control = target?.closest(NO_DRAG_SELECTOR);
+      // カード根元の role="button" はドラッグ可能。内側の操作部品だけを除外する。
+      if (control && control !== event.currentTarget) return;
 
       justDragged.current = false;
       const rect = event.currentTarget.getBoundingClientRect();
@@ -80,18 +84,18 @@ export function useCardDrag({
       }
 
       function handleMove(move: PointerEvent) {
-        const point = { x: move.clientX, y: move.clientY };
+        const next = { x: move.clientX, y: move.clientY };
         if (!active) {
-          if (!shouldStartCardDrag(start, point, rect)) return;
+          if (!shouldStartCardDrag(start, next, rect)) return;
           active = true;
           justDragged.current = true;
-          setDragging(true);
           // ここまでで伸びていた文字選択を捨て、以後の伸長は body のクラスで止める。
           window.getSelection()?.removeAllRanges();
           document.body.classList.add(CARD_DRAGGING_CLASS);
         }
         move.preventDefault();
-        callbacksRef.current.onMove?.(payloadRef.current, point);
+        setPoint(next);
+        callbacksRef.current.onMove?.(payloadRef.current, next);
       }
 
       function handleUp(up: PointerEvent) {
@@ -99,7 +103,7 @@ export function useCardDrag({
         if (!active) return;
         active = false;
         document.body.classList.remove(CARD_DRAGGING_CLASS);
-        setDragging(false);
+        setPoint(null);
         callbacksRef.current.onDrop(payloadRef.current, { x: up.clientX, y: up.clientY });
         // click は pointerup の直後に届く。その後に印を戻す。
         window.setTimeout(() => {
@@ -112,8 +116,12 @@ export function useCardDrag({
         if (!active) return;
         active = false;
         document.body.classList.remove(CARD_DRAGGING_CLASS);
-        setDragging(false);
+        setPoint(null);
         callbacksRef.current.onCancel?.();
+        // Esc 後にカード外で離しても、次の本物の click を飲み込まない。
+        window.setTimeout(() => {
+          justDragged.current = false;
+        }, 0);
       }
 
       window.addEventListener("pointermove", handleMove, true);
@@ -131,5 +139,5 @@ export function useCardDrag({
     event.stopPropagation();
   }, []);
 
-  return { dragging, onPointerDown, onClickCapture };
+  return { dragging: point !== null, point, onPointerDown, onClickCapture };
 }

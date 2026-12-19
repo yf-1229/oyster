@@ -377,7 +377,7 @@ export function EventDialog({
                 {
                   span: 2,
                   content: (
-                    <DateTimeField label="終了" value={endsAt} onChange={changeEndsAt} clearable />
+                    <DateTimeField label="終了" value={endsAt} onChange={changeEndsAt} />
                   ),
                 },
               ]}

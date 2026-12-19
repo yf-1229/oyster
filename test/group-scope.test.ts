@@ -125,6 +125,12 @@ function setup() {
     TEST_USER: userFor,
     TEST_ORG_IDS: orgIdsFor,
   };
+  const executionCtx = {
+    waitUntil: (promise: Promise<unknown>) => {
+      void promise;
+    },
+    passThroughOnException: () => undefined,
+  } as unknown as ExecutionContext;
   const call = (path: string, user: string, body?: unknown, method = "GET") =>
     app.request(
       path,
@@ -134,6 +140,7 @@ function setup() {
         body: body === undefined ? undefined : JSON.stringify(body),
       },
       env,
+      executionCtx,
     );
   return { db, call };
 }
@@ -199,5 +206,108 @@ describe("書き込み先のスコープ", () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as { surveys: Array<{ title: string }> };
     expect(body.surveys.map((survey) => survey.title)).toEqual(["自分のアンケート"]);
+  });
+
+  test("管理権限で共有と停止ができ、旧オリジンでも重複せず別グループを巻き込まない", async () => {
+    const { db, call } = setup();
+    db.exec(`
+      UPDATE "group_member_levels" SET "level" = 'manage' WHERE "group_id" = 'g1' AND "user_id" = 'peer';
+      UPDATE "attachments" SET "position" = 99 WHERE "id" = 'file-other';
+      UPDATE "attachments" SET "url" = 'https://old.example.com/groups/g2?survey=s-mine' WHERE "id" = 'file-mine';
+      INSERT INTO "attachments"
+        ("id", "r2_key", "filename", "content_type", "size", "status", "position", "group_id", "org_id",
+         "uploaded_by", "created_at", "updated_at", "url")
+      VALUES
+        ('manual-lookalike', '', '手動リンク', 'text/uri-list', 0, 'todo', -5, 'g1', 'org-default',
+         'peer', ${NOW}, ${NOW}, 'https://outside.example.com/groups/g1?survey=s-mine');
+    `);
+    const shared = await call("/surveys/s-mine/share", "peer", { groupId: "g1" }, "POST");
+    expect(shared.status).toBe(201);
+    const body = (await shared.json()) as { attachmentId: string; url: string; position?: number };
+    expect(body.url).toBe("/groups/g1?survey=s-mine");
+    expect(
+      db.prepare('SELECT "position" FROM "attachments" WHERE "id" = ?').get(body.attachmentId),
+    ).toEqual({ position: 1 });
+
+    db.prepare('UPDATE "attachments" SET "url" = ? WHERE "id" = ?').run(
+      "https://old.example.com/groups/g1?survey=s-mine&download=1",
+      body.attachmentId,
+    );
+    const again = await call("/surveys/s-mine/share", "peer", { groupId: "g1" }, "POST");
+    expect(again.status).toBe(200);
+    expect(((await again.json()) as { attachmentId: string }).attachmentId).toBe(body.attachmentId);
+
+    const stopped = await call("/surveys/s-mine/share?groupId=g1", "peer", undefined, "DELETE");
+    expect(stopped.status).toBe(200);
+    expect(await stopped.json()).toMatchObject({ shared: false, removed: 1 });
+    expect(
+      db.prepare('SELECT "deleted_at" FROM "attachments" WHERE "id" = ?').get(body.attachmentId),
+    ).toEqual({ deleted_at: expect.any(Number) });
+    // 別グループや外部オリジンの似た手動リンクは、共有カードとみなして削除しない。
+    expect(
+      db.prepare('SELECT "deleted_at" FROM "attachments" WHERE "id" = \'file-mine\'').get(),
+    ).toEqual({ deleted_at: null });
+    expect(
+      db.prepare('SELECT "deleted_at" FROM "attachments" WHERE "id" = \'manual-lookalike\'').get(),
+    ).toEqual({ deleted_at: null });
+
+    const reshared = await call("/surveys/s-mine/share", "peer", { groupId: "g1" }, "POST");
+    expect(reshared.status).toBe(201);
+    expect(((await reshared.json()) as { attachmentId: string }).attachmentId).toBe(body.attachmentId);
+    expect(
+      db.prepare('SELECT "deleted_at" FROM "attachments" WHERE "id" = ?').get(body.attachmentId),
+    ).toEqual({ deleted_at: null });
+  });
+
+  test("編集・閲覧権限ではアンケートの共有も停止もできない", async () => {
+    const { db, call } = setup();
+    db.exec('UPDATE "group_member_levels" SET "level" = \'manage\' WHERE "group_id" = \'g1\' AND "user_id" = \'peer\'');
+    const shared = await call("/surveys/s-mine/share", "peer", { groupId: "g1" }, "POST");
+    expect(shared.status).toBe(201);
+
+    for (const level of ["edit", "view"]) {
+      db.exec(`UPDATE "group_member_levels" SET "level" = '${level}' WHERE "group_id" = 'g1' AND "user_id" = 'peer'`);
+      expect(
+        (await call("/surveys/s-mine/share", "peer", { groupId: "g1" }, "POST")).status,
+      ).toBe(403);
+      expect(
+        (await call("/surveys/s-mine/share?groupId=g1", "peer", undefined, "DELETE")).status,
+      ).toBe(403);
+    }
+  });
+
+  test("別グループと body の groupId 不一致は共有も停止も拒否する", async () => {
+    const { call } = setup();
+    expect((await call("/surveys/s-other/share", "peer", { groupId: "g3" }, "POST")).status).toBe(403);
+    expect((await call("/surveys/s-legacy/share", "peer", { groupId: "g4" }, "POST")).status).toBe(403);
+    expect((await call("/surveys/s-mine/share", "peer", { groupId: "g2" }, "POST")).status).toBe(403);
+    expect((await call("/surveys/s-mine/share?groupId=g2", "peer", undefined, "DELETE")).status).toBe(403);
+  });
+
+  test("タスク一覧は明示的な担当とワイルドカード展開を分けて返す", async () => {
+    const { db, call } = setup();
+    db.exec(`
+      INSERT INTO "user" ("id", "name", "email", "email_verified", "role", "status", "created_at", "updated_at")
+      VALUES ('mate', 'Mate', 'mate@example.com', 1, 'guest', 'active', ${NOW}, ${NOW});
+      INSERT INTO "group_members" ("group_id", "user_id", "status") VALUES ('g1', 'mate', 'active');
+      INSERT INTO "task_assignees" ("task_id", "user_id") VALUES ('t1', 'peer');
+      UPDATE "tasks" SET "assignee_selectors" = '[\"all\"]' WHERE "id" = 't1';
+    `);
+    const response = await call("/tasks?groupId=g1", "peer");
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      tasks: Array<{ id: string; assigneeIds: string[]; directAssigneeIds: string[] }>;
+    };
+    const task = body.tasks.find((item) => item.id === "t1");
+    expect(task?.directAssigneeIds).toEqual(["peer"]);
+    expect(new Set(task?.assigneeIds)).toEqual(new Set(["peer", "mate"]));
+
+    const patched = await call("/tasks/t1", "peer", { status: "doing" }, "PATCH");
+    expect(patched.status).toBe(200);
+    const updated = (await patched.json()) as {
+      task: { assigneeIds: string[]; directAssigneeIds: string[] };
+    };
+    expect(updated.task.directAssigneeIds).toEqual(["peer"]);
+    expect(new Set(updated.task.assigneeIds)).toEqual(new Set(["peer", "mate"]));
   });
 });

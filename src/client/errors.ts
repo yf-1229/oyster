@@ -24,6 +24,10 @@ const MESSAGES: Record<string, string> = {
   invalid_csv: "CSVとして読み込めませんでした (ヘッダー行とデータ行が必要です)",
   csv_missing: "CSVの実体が見つかりません。削除済みの可能性があります",
   group_required: "グループを指定してください",
+  invalid_assignee: "担当に選べないメンバーが含まれています。グループのメンバーから選び直してください",
+  not_found: "対象が見つからないか、削除済みです。最新の状態を読み込み直してください",
+  forbidden: "この操作をする権限がありません。グループの管理メンバーに確認してください",
+  internal_error: "サーバーで問題が起きました。時間をおいてもう一度試してください",
   last_admin:
     "組織の最後の管理者は退出・退会できません。先に別の人を Admin にするか、組織設定から組織を削除してください",
   org_not_empty: "他のメンバーが残っているため削除できません。先にメンバーを退出させてください",
@@ -32,8 +36,6 @@ const MESSAGES: Record<string, string> = {
 /** API エラーを画面に出せる日本語にする。未知のエラーは fallback。 */
 export function describeError(error: unknown, fallback: string): string {
   if (!(error instanceof ApiError)) return fallback;
-  const known = MESSAGES[error.code];
-  if (known) return known;
 
   const tooLong = error.issues.find((issue) => issue.message.includes("too_big"));
   if (tooLong) {
@@ -41,5 +43,8 @@ export function describeError(error: unknown, fallback: string): string {
     const label = FIELD_LABELS[field] ?? "入力";
     return `${label}が長すぎます（上限 ${formatChars(MAX_BODY_CHARS)} 程度）`;
   }
+
+  const known = MESSAGES[error.code];
+  if (known) return known;
   return fallback;
 }

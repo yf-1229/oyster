@@ -53,6 +53,7 @@ type TaskRow = Omit<Row, "labels" | "assigneeSelectors" | "createdBy"> & {
   labels: string[];
   assigneeSelectors: AssigneeSelector[];
   assigneeIds: string[];
+  directAssigneeIds: string[];
   checklist: TaskChecklistSummary;
   blockedBy: TaskDependencyRef[];
   blocks: TaskDependencyRef[];
@@ -87,6 +88,9 @@ function toTask(
     labels: parseLabels(row.labels),
     assigneeSelectors: selectorsOf(row),
     createdBy: scrubUserId(row.createdBy, visible),
+    directAssigneeIds: assigneeIds
+      .map((id) => scrubUserId(id, visible))
+      .filter((id): id is string => !!id),
     assigneeIds: [...new Set([...assigneeIds, ...selectorIds])]
       .map((id) => scrubUserId(id, visible))
       .filter((id): id is string => !!id),
@@ -261,6 +265,10 @@ function expandRowsSelectors(rows: Row[], expanded: Map<string, string[]>) {
       return [row.id, ids];
     }),
   );
+}
+
+async function expandedSelectorIds(db: ReturnType<typeof getDb>, row: Row): Promise<string[]> {
+  return expandRowsSelectors([row], await expandSelectors(db, [row])).get(row.id) ?? [];
 }
 
 async function loadAssignees(db: ReturnType<typeof getDb>, taskIds: string[]) {
@@ -545,8 +553,12 @@ export async function createTaskResponse(
   });
   const finalRow = automated?.task ?? created;
   const finalAssigneeIds = automated?.assigneeIds ?? assigneeIds;
+  const selectorIds = await expandedSelectorIds(db, finalRow);
 
-  return Response.json({ task: toTask(finalRow, null, finalAssigneeIds) }, { status: 201 });
+  return Response.json(
+    { task: toTask(finalRow, null, finalAssigneeIds, selectorIds) },
+    { status: 201 },
+  );
 }
 
 /** セッション API と外部 LLM 操作 API (/api/ext) の両方から使う更新処理。 */
@@ -675,8 +687,9 @@ export async function updateTaskResponse(
     blockedBy: [],
     blocks: [],
   };
+  const selectorIds = await expandedSelectorIds(db, finalRow);
   return Response.json({
-    task: toTask(finalRow, visible, finalAssigneeIds, [], checklist, dependencies),
+    task: toTask(finalRow, visible, finalAssigneeIds, selectorIds, checklist, dependencies),
   });
 }
 

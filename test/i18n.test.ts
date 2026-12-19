@@ -3,6 +3,7 @@ import { docsSections } from "../src/shared/docs";
 import { detectLocale, LOCALES, translate } from "../src/shared/i18n";
 import { renderDigest } from "../src/shared/digest";
 import { meSettingsInput } from "../src/worker/validation";
+import { ASSIGNEE_SELECTOR_LABELS, TASK_STATUS_LABELS } from "../src/shared/tasks";
 
 describe("i18n", () => {
   it("日本語ブラウザだけ ja、それ以外は en", () => {
@@ -36,6 +37,24 @@ describe("i18n", () => {
     expect(meSettingsInput.safeParse({ locale: "en" }).success).toBe(true);
     expect(meSettingsInput.safeParse({ locale: "ja" }).success).toBe(true);
     expect(meSettingsInput.safeParse({ locale: "fr" }).success).toBe(false);
+  });
+
+  it("状態ラベルとボードガイドに絵文字・旧権限語・期限切れの赤を戻さない", () => {
+    expect(TASK_STATUS_LABELS).toEqual({ todo: "予定", doing: "進行中", done: "完了" });
+    expect(ASSIGNEE_SELECTOR_LABELS).toEqual({
+      all: "全員",
+      owner: "運営",
+      admin: "管理メンバー",
+      member: "メンバー",
+    });
+    for (const locale of LOCALES) {
+      for (const key of ["task.status.todo", "task.status.doing", "task.status.done"] as const) {
+        expect(translate(locale, key)).not.toMatch(/[📋🚧✅]/u);
+      }
+    }
+    expect(translate("ja", "docs.board.p3")).toContain("管理メンバー");
+    expect(translate("ja", "docs.board.p3")).not.toContain("ファシリテーター");
+    expect(translate("ja", "docs.board.p4")).not.toContain("赤");
   });
 
   it("ダイジェストはロケール別の見出しと Intl 日付になる", () => {

@@ -19,7 +19,16 @@ const taskSchema = {
       type: ["string", "null"],
       description: "期限。JST の YYYY-MM-DDTHH:mm 形式 (例: 2026-01-31T18:00)。日付だけの場合は 23:59 扱い。",
     },
-    assigneeIds: { type: "array", items: { type: "string" }, description: "担当者のユーザー ID。" },
+    assigneeIds: {
+      type: "array",
+      items: { type: "string" },
+      description: "担当者のユーザー ID。ワイルドカードで展開された担当も含む。",
+    },
+    directAssigneeIds: {
+      type: "array",
+      items: { type: "string" },
+      description: "明示的に保存された担当者のユーザー ID。編集フォームはこちらを使う。",
+    },
     assigneeSelectors: {
       type: "array",
       items: { type: "string", enum: ["all", "owner", "admin", "member"] },

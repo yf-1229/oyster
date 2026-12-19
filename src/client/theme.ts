@@ -130,6 +130,9 @@ export const borderTokens = {
  */
 export const controlHeight = { xs: 44, md: 38 } as const;
 
+/** ガラス面に載る 12px の補助文字。text.secondary より一段濃く、AA を満たす。 */
+export const quietText = { color: "var(--oc-text-quiet)" } as const;
+
 /**
  * 画面の上に横並びで置く操作要素 (絞り込み・設定の帯)。高さと角丸をそろえる。
  *

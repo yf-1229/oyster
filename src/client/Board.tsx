@@ -1,3 +1,4 @@
+import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 import AddIcon from "@mui/icons-material/Add";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import BallotOutlinedIcon from "@mui/icons-material/BallotOutlined";
@@ -7,6 +8,7 @@ import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
 import CloseIcon from "@mui/icons-material/Close";
 import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
+import DragIndicatorOutlinedIcon from "@mui/icons-material/DragIndicatorOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
@@ -16,6 +18,8 @@ import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import PersonOutlinedIcon from "@mui/icons-material/PersonOutlined";
+import PlayCircleOutlinedIcon from "@mui/icons-material/PlayCircleOutlined";
+import RadioButtonUncheckedOutlinedIcon from "@mui/icons-material/RadioButtonUncheckedOutlined";
 import RepeatIcon from "@mui/icons-material/Repeat";
 import RestoreOutlinedIcon from "@mui/icons-material/RestoreOutlined";
 import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
@@ -38,14 +42,17 @@ import {
   ListItemIcon,
   Menu,
   MenuItem,
+  Snackbar,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import type { Attachment, MemberSummary, Survey } from "../shared/domain";
 import { sameDropTarget, type DragPoint } from "../shared/drag";
-import { hostOf, isSpreadsheetFile, reorderIds } from "../shared/files";
+import { hostOf, isSpreadsheetFile, reorderIds, surveyShareIdForClient } from "../shared/files";
 import { formatBytes, MAX_FILE_BYTES } from "../shared/limits";
 import {
   ASSIGNEE_SELECTORS,
@@ -68,6 +75,8 @@ import {
 } from "../shared/tasks";
 import {
   EMPTY_BOARD_FILTER,
+  collectBoardLabels,
+  filterBoardFiles,
   filterTasks,
   isFilterActive,
   readFilterParams,
@@ -82,12 +91,13 @@ import { describeError } from "./errors";
 import { LabelChips, LabelEditor } from "./Labels";
 import { LinkifyText } from "./LinkifyText";
 import { LinkFavicon } from "./LinkFavicon";
-import { PageHeader } from "./PageHeader";
+import { Empty, PageHeader } from "./PageHeader";
 import { boxedInput as sharedBoxedInput, PropertyGrid } from "./PropertyGrid";
+import { navigate } from "./router";
 import { useCardOpen } from "./useCardOpen";
 import { useDirtyClose } from "./useDirtyClose";
 import { useCardDrag, type CardDragPayload } from "./useCardDrag";
-import { controlHeight, glassSurface, toolbarField } from "./theme";
+import { borderTokens, controlHeight, glassSurface, quietText, toolbarField } from "./theme";
 import { usePermissions } from "./permissions";
 import { useConfirm } from "./confirm";
 import { TemplateBar } from "./Templates";
@@ -99,10 +109,10 @@ const priorityColor: Record<Priority, string> = {
   low: "#8E8B7E",
 };
 
-const ROLE_LABELS: Record<MemberSummary["role"], string> = {
-  owner: "オーナー",
-  admin: "Admin",
-  member: "メンバー",
+const STATUS_ICONS: Record<TaskStatus, typeof CheckCircleOutlinedIcon> = {
+  todo: RadioButtonUncheckedOutlinedIcon,
+  doing: PlayCircleOutlinedIcon,
+  done: CheckCircleOutlinedIcon,
 };
 
 /** 担当者の表示ラベル。ワイルドカード (全員・役割) は後に参加したメンバーにも適用されるため、
@@ -130,6 +140,34 @@ const plainInput = {
 
 /** 角型の入力。PropertyGrid と同じ見た目に統一する。 */
 const boxedInput = sharedBoxedInput;
+
+/** ドラッグ中のカードをポインターへ追従させる。HTML draggable は使わない。 */
+function CardDragGhost({ point, title }: { point: DragPoint | null; title: string }) {
+  if (!point) return null;
+  return createPortal(
+    <Box
+      aria-hidden
+      sx={{
+        ...glassSurface,
+        position: "fixed",
+        left: point.x + 12,
+        top: point.y + 12,
+        zIndex: 1500,
+        maxWidth: 280,
+        p: 1.25,
+        borderRadius: "20px",
+        bgcolor: "background.paper",
+        pointerEvents: "none",
+        opacity: 0.96,
+      }}
+    >
+      <Typography variant="body2" sx={{ fontWeight: 600, wordBreak: "break-word" }}>
+        {title}
+      </Typography>
+    </Box>,
+    document.body,
+  );
+}
 
 type DialogState =
   | { mode: "create"; status: TaskStatus }
@@ -169,8 +207,10 @@ export function Board({
   const [files, setFiles] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
+  const [editReturnId, setEditReturnId] = useState<string | null>(null);
   const [linkDialog, setLinkDialog] = useState<LinkDialogState>(null);
   const [addMenu, setAddMenu] = useState<HTMLElement | null>(null);
   const [surveyDialog, setSurveyDialog] = useState(false);
@@ -185,14 +225,14 @@ export function Board({
     readFilterParams(new URLSearchParams(window.location.search)),
   );
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
-  const { can, canManageGroup } = usePermissions();
+  const { can } = usePermissions();
 
   const query = groupId ? `?groupId=${encodeURIComponent(groupId)}` : "";
 
   const load = useCallback(async () => {
     // タブ復帰時に前回のデータを即表示してから取り直す (SWR)。
     const cachedTasks = cacheGet<{ tasks: Task[] }>(`/tasks${query}`);
-    const cachedMembers = cacheGet<{ members: MemberSummary[] }>("/members");
+    const cachedMembers = cacheGet<{ members: MemberSummary[] }>(`/members${query}`);
     const cachedFiles = cacheGet<{ attachments: Attachment[] }>(`/files${query}`);
     if (cachedTasks && cachedMembers && cachedFiles) {
       setTasks(cachedTasks.tasks);
@@ -204,15 +244,16 @@ export function Board({
     try {
       const [taskData, memberData, fileData] = await Promise.all([
         api<{ tasks: Task[] }>(`/tasks${query}`),
-        api<{ members: MemberSummary[] }>("/members"),
+        api<{ members: MemberSummary[] }>(`/members${query}`),
         api<{ attachments: Attachment[] }>(`/files${query}`),
       ]);
       setTasks(taskData.tasks);
       setMembers(memberData.members);
       setFiles(fileData.attachments);
       setError(null);
-    } catch {
-      setError("タスクを取得できませんでした");
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(describeError(err, "タスクを取得できませんでした"));
     } finally {
       setLoading(false);
     }
@@ -258,7 +299,14 @@ export function Board({
     const task = tasks.find((item) => item.id === taskId);
     if (!task) return;
     setDialog({ mode: "view", task });
-    window.history.replaceState(null, "", window.location.pathname);
+    const params = new URLSearchParams(window.location.search);
+    params.delete("task");
+    const remaining = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${remaining ? `?${remaining}` : ""}`,
+    );
     setSearch("");
   }, [search, tasks]);
 
@@ -313,8 +361,9 @@ export function Board({
     if (payload.kind !== "file") return { status: status as TaskStatus, beforeId: null };
     // ファイルは列の中で並び順を持つので「どの行の手前か」まで見る。
     const rowId = element?.closest<HTMLElement>("[data-drop-file]")?.dataset.dropFile ?? null;
-    // 掴んでいる行の上にいるときは「そのまま」なので、末尾扱いにする。
-    return { status: status as TaskStatus, beforeId: rowId === payload.id ? null : rowId };
+    // 掴んでいる行の上に戻したときは何もしない (null = 末尾、と混同しない)。
+    if (rowId === payload.id) return null;
+    return { status: status as TaskStatus, beforeId: rowId };
   }
 
   /** ドラッグ中のハイライト。同じ場所なら state を作り直さない。 */
@@ -437,12 +486,11 @@ export function Board({
     setError(null);
     setNotice(null);
     try {
-      const result = await api<{ attachmentId: string; url: string; shared: boolean }>(
+      await api<{ attachmentId: string; url: string; shared: boolean }>(
         `/surveys/${survey.id}/share`,
         { method: "POST", body: JSON.stringify({ groupId }) },
       );
       setNotice(`「${survey.title}」をボードに共有しました`);
-      if (!result.shared) return;
       await load();
     } catch (err) {
       setError(describeError(err, "アンケートを共有できませんでした"));
@@ -469,14 +517,17 @@ export function Board({
 
   const canCreateTask = can("task.create");
   const canUploadFile = can("file.upload");
-  const canAddSurvey = canUploadFile && !!groupId;
+  const canAddSurvey = can("file.delete") && !!groupId;
 
   // ボードに既に共有リンクが置かれているアンケート (?survey= の宛先)。
   const sharedSurveyIds = new Set(
     files
-      .map((file) => file.url?.split("?survey=")[1] ?? null)
+      .map((file) => surveyShareIdForClient(file.url, file.id, groupId ?? "", window.location.origin))
       .filter((value): value is string => !!value),
   );
+  const labelOptions = collectBoardLabels(tasks, files);
+  const visibleTasks = filterTasks(tasks, filter);
+  const visibleFiles = filterBoardFiles(files, filter);
 
   const addAction =
     canCreateTask || canUploadFile ? (
@@ -571,18 +622,40 @@ export function Board({
 
   return (
     <Box>
-      <PageHeader title="ボード" description="期限と優先度でタスクを整理します" action={addAction} />
+      <PageHeader
+        title="ボード"
+        description="自分のタスク → 期限 → 優先度の順（期限なしは最後）です"
+        action={addAction}
+      />
 
-      {notice && (
-        <Alert severity="success" sx={{ mb: 2 }}>
-          {notice}
+      {loadError && (
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
+          action={
+            <Button color="inherit" size="small" onClick={() => void load()}>
+              再読み込み
+            </Button>
+          }
+        >
+          {loadError}
         </Alert>
       )}
       {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
           {error}
         </Alert>
       )}
+      <Snackbar
+        open={!!notice}
+        autoHideDuration={6000}
+        onClose={() => setNotice(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      >
+        <Alert severity="success" onClose={() => setNotice(null)} sx={{ width: "100%" }}>
+          {notice}
+        </Alert>
+      </Snackbar>
 
       <Box sx={{ mb: 2 }}>
         <Stack
@@ -595,7 +668,7 @@ export function Board({
             value={filter.text}
             onChange={(event) => setFilter({ ...filter, text: event.target.value })}
             sx={{ ...toolbarField, width: 160 }}
-            slotProps={{ htmlInput: { "aria-label": "タスクを検索" } }}
+            slotProps={{ htmlInput: { "aria-label": "ボードを検索" } }}
           />
           {/* 390px では絞り込み 6 個が 3 行を占める。検索だけ常設し、残りは開閉する。 */}
           <Button
@@ -673,8 +746,15 @@ export function Board({
               value={filter.label}
               onChange={(event) => setFilter({ ...filter, label: event.target.value })}
               sx={{ ...toolbarField, width: 130 }}
-              slotProps={{ htmlInput: { "aria-label": "ラベルで絞り込む" } }}
+              slotProps={{
+                htmlInput: { "aria-label": "ラベルで絞り込む", list: "board-label-options" },
+              }}
             />
+            <datalist id="board-label-options">
+              {labelOptions.map((label) => (
+                <option key={label} value={label} />
+              ))}
+            </datalist>
             <FormControlLabel
               sx={{ height: controlHeight, m: 0, pl: 0.5 }}
               control={
@@ -697,12 +777,44 @@ export function Board({
             )}
           </Box>
         </Stack>
+        {(filter.priority !== "all" || filter.overdueOnly) && (
+          <Typography variant="caption" sx={{ ...quietText, display: "block", mt: 0.75 }}>
+            優先度・期限切れの条件では、ファイルは表示されません
+          </Typography>
+        )}
       </Box>
 
       {loading ? (
-        <Typography color="text.secondary">読み込み中...</Typography>
+        <Typography sx={quietText}>読み込み中...</Typography>
+      ) : loadError && tasks.length === 0 && files.length === 0 ? null : visibleTasks.length === 0 &&
+        visibleFiles.length === 0 ? (
+        <Empty
+          action={
+            isFilterActive(filter) ? (
+              <Button size="small" onClick={() => setFilter(EMPTY_BOARD_FILTER)}>
+                絞り込みをクリア
+              </Button>
+            ) : canCreateTask ? (
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={() => {
+                  setEditReturnId(null);
+                  setDialog({ mode: "create", status: "todo" });
+                }}
+              >
+                タスクを追加
+              </Button>
+            ) : undefined
+          }
+        >
+          {isFilterActive(filter)
+            ? "条件に一致するタスク・ファイルがありません。"
+            : "まだ何もありません。「追加」からタスクやファイルを置けます。"}
+        </Empty>
       ) : (
         <Box
+          data-board-columns
           sx={{
             display: { xs: "block", md: "flex" },
             gap: 1.5,
@@ -719,9 +831,10 @@ export function Board({
             <Column
               key={status}
               status={status}
-              tasks={filterTasks(tasks, filter).filter((task) => task.status === status)}
+              groupId={groupId}
+              tasks={visibleTasks.filter((task) => task.status === status)}
               currentUserId={currentUserId}
-              files={files.filter((file) => file.status === status)}
+              files={visibleFiles.filter((file) => file.status === status)}
               names={names}
               over={dropTarget?.status === status}
               dropBefore={dropTarget?.status === status ? dropTarget.beforeId : null}
@@ -736,9 +849,15 @@ export function Board({
               onEditFile={(file) => setLinkDialog({ mode: "edit", file })}
               onDeleteFile={removeFile}
               onOpen={(task) => setDialog({ mode: "view", task })}
-              onEdit={(task) => setDialog({ mode: "edit", task })}
+              onEdit={(task) => {
+                setEditReturnId(null);
+                setDialog({ mode: "edit", task });
+              }}
               onDelete={remove}
-              onAdd={() => setDialog({ mode: "create", status })}
+              onAdd={() => {
+                setEditReturnId(null);
+                setDialog({ mode: "create", status });
+              }}
             />
           ))}
         </Box>
@@ -751,8 +870,14 @@ export function Board({
         }
         tasks={tasks}
         version={version}
-        onClose={() => setDialog(null)}
-        onEdit={(task) => setDialog({ mode: "edit", task })}
+        onClose={() => {
+          setEditReturnId(null);
+          setDialog(null);
+        }}
+        onEdit={(task) => {
+          setEditReturnId(task.id);
+          setDialog({ mode: "edit", task });
+        }}
         onOpenTask={(id) => {
           const target = tasks.find((task) => task.id === id);
           if (target) setDialog({ mode: "view", task: target });
@@ -766,8 +891,18 @@ export function Board({
         members={members}
         groupId={groupId ?? null}
         currentUserId={currentUserId ?? null}
-        onClose={() => setDialog(null)}
+        onClose={() => {
+          const returnId = editReturnId;
+          setEditReturnId(null);
+          const fresh = returnId ? tasks.find((task) => task.id === returnId) : null;
+          if (fresh) {
+            setDialog({ mode: "view", task: fresh });
+            return;
+          }
+          setDialog(null);
+        }}
         onSaved={async () => {
+          setEditReturnId(null);
           setDialog(null);
           await load();
         }}
@@ -809,6 +944,7 @@ export function Board({
 
 function Column({
   status,
+  groupId,
   tasks,
   files,
   names,
@@ -827,6 +963,7 @@ function Column({
   onAdd,
 }: {
   status: TaskStatus;
+  groupId?: string | null;
   tasks: Task[];
   files: Attachment[];
   names: Record<string, string>;
@@ -857,6 +994,7 @@ function Column({
   const mineIds = new Set(
     currentUserId ? tasks.filter((task) => task.assigneeIds.includes(currentUserId)).map((task) => task.id) : [],
   );
+  const StatusIcon = STATUS_ICONS[status];
 
   return (
     // data-drop-status: ポインタの下の列を Board が見つけるための目印。
@@ -886,12 +1024,22 @@ function Column({
           mb: 1.5,
         }}
       >
-        <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
-          {TASK_STATUS_LABELS[status]}
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          {tasks.length + files.length}
-        </Typography>
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+          <StatusIcon sx={{ fontSize: 17, color: "text.secondary" }} />
+          <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+            {TASK_STATUS_LABELS[status]}
+          </Typography>
+        </Stack>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Typography variant="caption" sx={quietText}>
+            タスク {tasks.length}
+          </Typography>
+          {files.length > 0 && (
+            <Typography variant="caption" sx={quietText}>
+              ファイル {files.length}
+            </Typography>
+          )}
+        </Stack>
       </Stack>
 
       <Stack spacing={1} sx={{ minHeight: 8 }}>
@@ -914,8 +1062,7 @@ function Column({
             <Box sx={{ height: 8 }} />
             <Typography
               variant="caption"
-              color="text.secondary"
-              sx={{ fontWeight: 600, px: 0.5, display: "block", mb: 0.75 }}
+              sx={{ ...quietText, fontWeight: 600, px: 0.5, display: "block", mb: 0.75 }}
             >
               ファイル
             </Typography>
@@ -924,11 +1071,13 @@ function Column({
                 <FileCard
                   key={file.id}
                   file={file}
+                  groupId={groupId}
                   before={dropBefore === file.id}
                   dragApi={dragApi}
                   onOpen={onOpenFile}
                   onEdit={onEditFile}
                   onDelete={onDeleteFile}
+                  onMove={(id, next) => onReorderFile(id, next, null)}
                 />
               ))}
             </Stack>
@@ -958,28 +1107,42 @@ function Column({
 
 function FileCard({
   file,
+  groupId,
   before,
   dragApi,
   onOpen,
   onEdit,
   onDelete,
+  onMove,
 }: {
   file: Attachment;
+  groupId?: string | null;
   before: boolean;
   dragApi: CardDragApi;
   onOpen: (id: string) => void;
   onEdit: (file: Attachment) => void;
   onDelete: (id: string) => void;
+  onMove: (id: string, status: TaskStatus) => void;
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const { can } = usePermissions();
   const canEdit = can("file.edit");
   const canDelete = can("file.delete");
   const isLink = file.url !== null;
+  const surveyShare = surveyShareIdForClient(file.url, file.id, groupId ?? "", window.location.origin) !== null;
   const spreadsheet = isSpreadsheetFile(file.filename, file.contentType);
 
   function open() {
     if (file.url) {
+      try {
+        const url = new URL(file.url, window.location.origin);
+        if (url.origin === window.location.origin) {
+          navigate(`${url.pathname}${url.search}${url.hash}`);
+          return;
+        }
+      } catch {
+        // 不正な URL は従来どおり window.open に任せて、失敗を隠さない。
+      }
       window.open(file.url, "_blank", "noopener,noreferrer");
       return;
     }
@@ -997,104 +1160,151 @@ function FileCard({
   // HTML の draggable は使わない (カードの中の文字を選択できなくなる)。
   const drag = useCardDrag({
     enabled: canEdit,
-    payload: { kind: "file", id: file.id },
+    payload: { kind: "file", id: file.id, title: file.filename },
     onMove: dragApi.move,
     onDrop: dragApi.drop,
     onCancel: dragApi.cancel,
   });
 
   return (
-    <Card
-      {...openCard}
-      // data-drop-file: この行の手前に落とす、と Board が判断するための目印。
-      data-drop-file={file.id}
-      // openCard の判定 (動いた量・ダブルクリック) とドラッグの両方を動かす。
-      onPointerDown={(event) => {
-        openCard.onPointerDown(event);
-        drag.onPointerDown(event);
-      }}
-      onClickCapture={drag.onClickCapture}
-      sx={{
-        p: 1.25,
-        cursor: canEdit ? "grab" : "pointer",
-        opacity: drag.dragging ? 0.4 : 1,
-        transition: "background-color 120ms, opacity 120ms, outline-color 120ms",
-        outline: before ? "2px solid" : "none",
-        outlineColor: "primary.main",
-        outlineOffset: -1,
-        "&:hover": { bgcolor: "action.hover" },
-      }}
-    >
-      <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-        {isLink ? (
-          <Box sx={{ mt: "2px", display: "inline-flex" }}>
-            <LinkFavicon url={file.url ?? ""} size={18} />
-          </Box>
-        ) : (
-          <Icon fontSize="small" sx={{ color: "text.secondary", mt: "2px" }} />
-        )}
-        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: 14, lineHeight: 1.45, wordBreak: "break-word" }}>
-            {file.filename}
-          </Typography>
-          <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block", mt: 0.5 }}>
-            {isLink
-              ? hostOf(file.url ?? "")
-              : spreadsheet
-                ? "表"
-                : file.editable
-                  ? "Markdown"
-                  : "添付"}
-          </Typography>
-          {file.labels.length > 0 && (
-            <Box sx={{ mt: 0.75 }}>
-              <LabelChips labels={file.labels} />
-            </Box>
-          )}
-        </Box>
-        {isLink && (canEdit || canDelete) && (
-          <IconButton
-            size="small"
-            aria-label="リンクメニュー"
-            onClick={(event) => setAnchor(event.currentTarget)}
-            sx={{ mt: -0.5, mr: -0.5, color: "text.secondary" }}
-          >
-            <MoreHorizIcon fontSize="small" />
-          </IconButton>
-        )}
-      </Stack>
-
-      {isLink && (
-        <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} disableRestoreFocus>
+    <>
+      <Card
+        {...openCard}
+        // data-drop-file: この行の手前に落とす、と Board が判断するための目印。
+        data-drop-file={file.id}
+        // openCard の判定 (動いた量・ダブルクリック) とドラッグの両方を動かす。
+        onPointerDown={(event) => {
+          openCard.onPointerDown(event);
+          drag.onPointerDown(event);
+        }}
+        onClickCapture={drag.onClickCapture}
+        sx={{
+          p: 1.25,
+          cursor: "pointer",
+          opacity: drag.dragging ? 0.4 : 1,
+          transition: "background-color 120ms, opacity 120ms, outline-color 120ms",
+          outline: before ? "2px solid" : "none",
+          outlineColor: "primary.main",
+          outlineOffset: -1,
+          "&:hover": { bgcolor: "action.hover" },
+          "& button, & a, & input, & textarea, & select": { cursor: "pointer" },
+        }}
+      >
+        <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
           {canEdit && (
-            <MenuItem
-              onClick={() => {
-                setAnchor(null);
-                onEdit(file);
-              }}
-            >
-              <ListItemIcon>
-                <EditOutlinedIcon fontSize="small" />
-              </ListItemIcon>
-              編集
-            </MenuItem>
+            <DragIndicatorOutlinedIcon
+              aria-hidden
+              sx={{ fontSize: 18, color: "text.secondary", cursor: "grab", mt: "2px", flexShrink: 0 }}
+            />
           )}
-          {canDelete && (
-            <MenuItem
-              onClick={() => {
-                setAnchor(null);
-                onDelete(file.id);
-              }}
-            >
-              <ListItemIcon>
-                <DeleteOutlinedIcon fontSize="small" />
-              </ListItemIcon>
-              削除
-            </MenuItem>
+          {isLink ? (
+            <Box sx={{ mt: "2px", display: "inline-flex" }}>
+              <LinkFavicon url={file.url ?? ""} size={18} />
+            </Box>
+          ) : (
+            <Icon fontSize="small" sx={{ color: "text.secondary", mt: "2px" }} />
           )}
-        </Menu>
-      )}
-    </Card>
+          <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+            <Typography sx={{ fontSize: 14, lineHeight: 1.45, wordBreak: "break-word" }}>
+              {file.filename}
+            </Typography>
+            <Typography variant="caption" noWrap sx={{ ...quietText, display: "block", mt: 0.5 }}>
+              {isLink
+                ? surveyShare
+                  ? "アンケート"
+                  : hostOf(file.url ?? "")
+                : spreadsheet
+                  ? "表"
+                  : file.editable
+                    ? "Markdown"
+                    : "添付"}
+            </Typography>
+            {file.labels.length > 0 && (
+              <Box sx={{ mt: 0.75 }}>
+                <LabelChips labels={file.labels} />
+              </Box>
+            )}
+          </Box>
+          <Stack direction="row" spacing={0.25} sx={{ flexShrink: 0 }}>
+            <Tooltip title="開く">
+              <IconButton
+                size="small"
+                aria-label={`${file.filename}を開く`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  open();
+                }}
+                sx={{ mt: -0.5, color: "text.secondary" }}
+              >
+                <OpenInNewIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            {(canEdit || canDelete) && (
+              <IconButton
+                size="small"
+                aria-label="ファイルメニュー"
+                onClick={(event) => setAnchor(event.currentTarget)}
+                sx={{ mt: -0.5, mr: -0.5, color: "text.secondary" }}
+              >
+                <MoreHorizIcon fontSize="small" />
+              </IconButton>
+            )}
+          </Stack>
+        </Stack>
+
+        {(canEdit || canDelete) && (
+          <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} disableRestoreFocus>
+            {canEdit && !surveyShare && (
+              <MenuItem
+                onClick={() => {
+                  setAnchor(null);
+                  if (isLink) onEdit(file);
+                  else onOpen(file.id);
+                }}
+              >
+                <ListItemIcon>
+                  <EditOutlinedIcon fontSize="small" />
+                </ListItemIcon>
+                編集
+              </MenuItem>
+            )}
+            {canEdit &&
+              TASK_STATUSES.map((status) => {
+                const StatusIcon = STATUS_ICONS[status];
+                return (
+                  <MenuItem
+                    key={status}
+                    disabled={status === file.status}
+                    onClick={() => {
+                      setAnchor(null);
+                      onMove(file.id, status);
+                    }}
+                  >
+                    <ListItemIcon>
+                      <StatusIcon fontSize="small" />
+                    </ListItemIcon>
+                    「{TASK_STATUS_LABELS[status]}」へ移動
+                  </MenuItem>
+                );
+              })}
+            {canDelete && (
+              <MenuItem
+                onClick={() => {
+                  setAnchor(null);
+                  onDelete(file.id);
+                }}
+              >
+                <ListItemIcon>
+                  <DeleteOutlinedIcon fontSize="small" />
+                </ListItemIcon>
+                削除
+              </MenuItem>
+            )}
+          </Menu>
+        )}
+      </Card>
+      <CardDragGhost point={drag.point} title={file.filename} />
+    </>
   );
 }
 
@@ -1154,8 +1364,17 @@ function LinkDialog({
     }
   }
 
+  const dirty =
+    state?.mode === "edit"
+      ? title !== state.file.filename ||
+        url !== (state.file.url ?? "") ||
+        status !== state.file.status ||
+        [...labels].sort().join(",") !== [...state.file.labels].sort().join(",")
+      : title.trim().length > 0 || url.trim().length > 0 || status !== "todo" || labels.length > 0;
+  const handleClose = useDirtyClose(dirty, onClose);
+
   return (
-    <Dialog open={!!state} onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open={!!state} onClose={handleClose} fullWidth maxWidth="sm">
       <Box
         sx={{
           px: 3,
@@ -1204,12 +1423,12 @@ function LinkDialog({
           <Typography sx={{ fontSize: 17, fontWeight: 700 }}>
             {state?.mode === "edit" ? "リンクを編集" : "リンクを追加"}
           </Typography>
-          <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block" }}>
+          <Typography variant="caption" noWrap sx={{ ...quietText, display: "block" }}>
             {preview ? hostOf(preview) : "ボードに URL をピン留めします"}
           </Typography>
         </Box>
         <Box sx={{ flexGrow: 1 }} />
-        <IconButton size="small" aria-label="閉じる" onClick={onClose} sx={{ color: "text.secondary" }}>
+        <IconButton size="small" aria-label="閉じる" onClick={() => void handleClose()} sx={{ color: "text.secondary" }}>
           <CloseIcon fontSize="small" />
         </IconButton>
       </Box>
@@ -1285,7 +1504,7 @@ function LinkDialog({
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={onClose} sx={{ color: "text.secondary" }}>
+          <Button onClick={() => void handleClose()} sx={{ color: "text.secondary" }}>
             キャンセル
           </Button>
           <Button type="submit" variant="contained" startIcon={<OpenInNewIcon />} disabled={!url.trim()}>
@@ -1318,9 +1537,9 @@ function SurveyPickerDialog({
   onUnshare: (survey: Survey) => void;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="survey-picker-title">
       <Stack direction="row" sx={{ alignItems: "center", px: 3, pt: 2.5, gap: 1 }}>
-        <Typography sx={{ fontSize: 17, fontWeight: 700, flexGrow: 1 }}>
+        <Typography id="survey-picker-title" sx={{ fontSize: 17, fontWeight: 700, flexGrow: 1 }}>
           アンケートを選択
         </Typography>
         <IconButton size="small" aria-label="閉じる" onClick={onClose} sx={{ color: "text.secondary" }}>
@@ -1328,8 +1547,8 @@ function SurveyPickerDialog({
         </IconButton>
       </Stack>
       <DialogContent sx={{ px: 3, pt: 1.5, pb: 1 }}>
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1.5 }}>
-          選ぶと、そのアンケート結果へのリンクがボードに追加されます。
+        <Typography variant="caption" sx={{ ...quietText, display: "block", mb: 1.5 }}>
+          「共有」を押すと、そのアンケート結果へのリンクがボードに追加されます。
         </Typography>
         <Stack spacing={1}>
           {surveys.map((survey) => {
@@ -1337,14 +1556,11 @@ function SurveyPickerDialog({
             return (
               <Card
                 key={survey.id}
-                onClick={shared ? undefined : () => onSelect(survey)}
                 sx={{
                   p: 1.5,
-                  cursor: shared ? "default" : "pointer",
                   display: "flex",
                   alignItems: "center",
                   gap: 1.5,
-                  "&:hover": shared ? undefined : { bgcolor: "action.hover" },
                 }}
               >
                 <BallotOutlinedIcon fontSize="small" sx={{ color: "text.secondary" }} />
@@ -1352,7 +1568,7 @@ function SurveyPickerDialog({
                   <Typography sx={{ fontSize: 14, fontWeight: 600, wordBreak: "break-word" }}>
                     {survey.title}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block" }}>
+                  <Typography variant="caption" noWrap sx={{ ...quietText, display: "block" }}>
                     {survey.rowCount}行・{survey.columns.length}列・{survey.fileName}
                   </Typography>
                 </Box>
@@ -1360,29 +1576,28 @@ function SurveyPickerDialog({
                   <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
                     <Chip size="small" color="primary" variant="outlined" label="共有中" />
                     {canUnshare && (
-                      <Button
-                        size="small"
-                        color="error"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onUnshare(survey);
-                        }}
-                      >
+                      <Button size="small" color="error" onClick={() => onUnshare(survey)}>
                         共有停止
                       </Button>
                     )}
                   </Stack>
                 ) : (
-                  <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
-                    タップで共有
-                  </Typography>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    aria-label={`「${survey.title}」を共有`}
+                    onClick={() => onSelect(survey)}
+                    sx={{ flexShrink: 0 }}
+                  >
+                    共有
+                  </Button>
                 )}
               </Card>
             );
           })}
           {surveys.length === 0 && (
-            <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-              {loading ? "読み込み中..." : "アンケートがありません。「要素」タブからCSVをアップロードできます。"}
+            <Typography variant="body2" sx={{ ...quietText, py: 2 }}>
+              {loading ? "読み込み中..." : "アンケートがありません。「資料」タブからCSVをアップロードできます。"}
             </Typography>
           )}
         </Stack>
@@ -1422,206 +1637,236 @@ function TaskCard({
   // HTML の draggable は使わない (カードの中の文字を選択できなくなる)。
   const drag = useCardDrag({
     enabled: canEdit,
-    payload: { kind: "task", id: task.id },
+    payload: { kind: "task", id: task.id, title: task.title },
     onMove: dragApi.move,
     onDrop: dragApi.drop,
     onCancel: dragApi.cancel,
   });
 
   return (
-    <Card
-      title="クリックで詳細"
-      {...openCard}
-      // openCard の判定 (動いた量・ダブルクリック) とドラッグの両方を動かす。
-      onPointerDown={(event) => {
-        openCard.onPointerDown(event);
-        drag.onPointerDown(event);
-      }}
-      onClickCapture={drag.onClickCapture}
-      sx={{
-        p: 1.25,
-        cursor: canEdit ? "grab" : "pointer",
-        opacity: drag.dragging ? 0.4 : 1,
-        transition: "background-color 120ms, opacity 120ms",
-        animation: `ocFadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) ${revealDelay}ms backwards`,
-        "&:hover": { bgcolor: "action.hover" },
-        ...(mine && {
-          bgcolor: "action.selected",
-          border: "1px solid",
-          borderRadius: "16px",
-          borderColor: "primary.main",
-          "&:hover": { bgcolor: "action.selected" },
-        }),
-      }}
-    >
-      <Stack direction="row" spacing={0.5} sx={{ alignItems: "flex-start" }}>
-        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-          <Typography
-            sx={{
-              fontSize: 14,
-              lineHeight: 1.45,
-              fontWeight: 600,
-              wordBreak: "break-word",
-              ...(task.status === "done" && {
-                textDecoration: "line-through",
-                fontWeight: 400,
-                color: "text.secondary",
-              }),
-            }}
-          >
-            {task.title}
-          </Typography>
-          <Stack
-            direction="row"
-            sx={{ mt: 1, alignItems: "center", flexWrap: "wrap", columnGap: 1.25, rowGap: 0.5 }}
-          >
-            <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-              <PersonOutlinedIcon sx={{ fontSize: 14, color: "text.secondary" }} />
-              <Typography variant="caption" color="text.secondary">
-                {assigneeText}
-              </Typography>
-            </Box>
-            {task.dueDate && (
-              overdue ? (
-                <Box
+    <>
+      <Card
+        {...openCard}
+        // openCard の判定 (動いた量・ダブルクリック) とドラッグの両方を動かす。
+        onPointerDown={(event) => {
+          openCard.onPointerDown(event);
+          drag.onPointerDown(event);
+        }}
+        onClickCapture={drag.onClickCapture}
+        sx={{
+          p: 1.25,
+          cursor: "pointer",
+          opacity: drag.dragging ? 0.4 : 1,
+          transition: "background-color 120ms, opacity 120ms",
+          animation: `ocFadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) ${revealDelay}ms backwards`,
+          "&:hover": { bgcolor: "action.hover" },
+          "& button, & a, & input, & textarea, & select": { cursor: "pointer" },
+          ...(mine && {
+            bgcolor: "action.selected",
+            border: "1px solid",
+            borderRadius: "16px",
+            borderColor: "primary.main",
+            "&:hover": { bgcolor: "action.selected" },
+          }),
+        }}
+      >
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "flex-start" }}>
+          {canEdit && (
+            <DragIndicatorOutlinedIcon
+              aria-hidden
+              sx={{ fontSize: 18, color: "text.secondary", cursor: "grab", mt: "2px", flexShrink: 0 }}
+            />
+          )}
+          <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+            <Typography
+              sx={{
+                fontSize: 14,
+                lineHeight: 1.45,
+                fontWeight: 600,
+                wordBreak: "break-word",
+                ...(task.status === "done" && {
+                  textDecoration: "line-through",
+                  fontWeight: 400,
+                  ...quietText,
+                }),
+              }}
+            >
+              {task.title}
+            </Typography>
+            <Stack
+              direction="row"
+              sx={{ mt: 1, alignItems: "center", flexWrap: "wrap", columnGap: 1.25, rowGap: 0.5 }}
+            >
+              <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+                <PersonOutlinedIcon sx={{ fontSize: 14, color: "text.secondary" }} />
+                <Typography variant="caption" sx={quietText}>
+                  {assigneeText}
+                </Typography>
+              </Box>
+              {task.dueDate &&
+                (overdue ? (
+                  <Box
+                    sx={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 0.4,
+                      px: 0.75,
+                      py: 0.25,
+                      border: borderTokens.strong,
+                      bgcolor: "background.paper",
+                      color: "text.primary",
+                      borderRadius: "999px",
+                    }}
+                  >
+                    <CalendarTodayIcon sx={{ fontSize: 13 }} />
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: "inherit" }}>
+                      期限切れ {formatDueWithWeekday(task.dueDate)}
+                    </Typography>
+                  </Box>
+                ) : (
+                  <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.4 }}>
+                    <CalendarTodayIcon sx={{ fontSize: 13, color: "text.secondary" }} />
+                    <Typography variant="caption" sx={quietText}>
+                      {formatDueWithWeekday(task.dueDate)}
+                    </Typography>
+                  </Box>
+                ))}
+              <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+                <Box sx={{ width: 8, height: 8, bgcolor: priorityColor[task.priority], flexShrink: 0 }} />
+                <Typography variant="caption" sx={quietText}>
+                  {PRIORITY_LABELS[task.priority]}
+                </Typography>
+              </Box>
+              {task.recurrence !== "none" && (
+                <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+                  <RepeatIcon sx={{ fontSize: 14, color: "text.secondary" }} />
+                  <Typography variant="caption" sx={quietText}>
+                    {RECURRENCE_LABELS[task.recurrence]}
+                  </Typography>
+                </Box>
+              )}
+              {waiting > 0 && (
+                <Tooltip title={`未完了の依存先が ${waiting} 件あります (移動は制限されません)`} arrow>
+                  <Box
+                    sx={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 0.4,
+                      px: 0.75,
+                      py: 0.25,
+                      border: borderTokens.line,
+                      bgcolor: "action.hover",
+                      borderRadius: "999px",
+                    }}
+                  >
+                    <AccountTreeOutlinedIcon sx={{ fontSize: 13, color: "text.secondary" }} />
+                    <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                      依存待ち {waiting}
+                    </Typography>
+                  </Box>
+                </Tooltip>
+              )}
+            </Stack>
+            {(task.checklist?.total ?? 0) > 0 && (
+              <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, mt: 0.75 }}>
+                <ChecklistOutlinedIcon sx={{ fontSize: 14, color: "text.secondary" }} />
+                <Typography
+                  variant="caption"
                   sx={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 0.4,
-                    px: 0.75,
-                    py: 0.25,
-                    bgcolor: "error.main",
-                    color: "#fff",
-                    borderRadius: "var(--mui-shape-borderRadius)",
+                    fontWeight: 600,
+                    ...(task.checklist?.done === task.checklist?.total
+                      ? { color: "text.primary" }
+                      : quietText),
                   }}
                 >
-                  <CalendarTodayIcon sx={{ fontSize: 13 }} />
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: "inherit" }}>
-                    期限切れ {formatDueWithWeekday(task.dueDate)}
-                  </Typography>
-                </Box>
-              ) : (
-                <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.4 }}>
-                  <CalendarTodayIcon sx={{ fontSize: 13, color: "text.secondary" }} />
-                  <Typography variant="caption" color="text.secondary">
-                    {formatDueWithWeekday(task.dueDate)}
-                  </Typography>
-                </Box>
-              )
-            )}
-            <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-              <Box sx={{ width: 8, height: 8, bgcolor: priorityColor[task.priority], flexShrink: 0 }} />
-              <Typography variant="caption" color="text.secondary">
-                {PRIORITY_LABELS[task.priority]}
-              </Typography>
-            </Box>
-            {task.recurrence !== "none" && (
-              <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-                <RepeatIcon sx={{ fontSize: 14, color: "text.secondary" }} />
-                <Typography variant="caption" color="text.secondary">
-                  {RECURRENCE_LABELS[task.recurrence]}
+                  {task.checklist?.done ?? 0}/{task.checklist?.total ?? 0}
                 </Typography>
               </Box>
             )}
-            {waiting > 0 && (
-              <Box
-                sx={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 0.4,
-                  px: 0.75,
-                  py: 0.25,
-                  border: "1px solid",
-                  borderColor: "divider",
-                  bgcolor: "action.hover",
-                  borderRadius: "var(--mui-shape-borderRadius)",
+            {task.labels.length > 0 && (
+              <Box sx={{ mt: 0.75 }}>
+                <LabelChips labels={task.labels} />
+              </Box>
+            )}
+          </Box>
+          <Stack direction="row" spacing={0.25} sx={{ flexShrink: 0 }}>
+            <Tooltip title="詳細を開く">
+              <IconButton
+                size="small"
+                aria-label={`${task.title}の詳細を開く`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpen(task);
                 }}
+                sx={{ mt: -0.5, color: "text.secondary" }}
               >
-                <LinkOutlinedIcon sx={{ fontSize: 13, color: "text.secondary" }} />
-                <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                  待ち {waiting}
-                </Typography>
-              </Box>
+                <OpenInNewIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            {(canEdit || canDelete) && (
+              <IconButton
+                size="small"
+                aria-label="タスクメニュー"
+                onClick={(event) => setAnchor(event.currentTarget)}
+                sx={{ mt: -0.5, mr: -0.5, color: "text.secondary" }}
+              >
+                <MoreHorizIcon fontSize="small" />
+              </IconButton>
             )}
           </Stack>
-          {(task.checklist?.total ?? 0) > 0 && (
-            <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, mt: 0.75 }}>
-              <ChecklistOutlinedIcon sx={{ fontSize: 14, color: "text.secondary" }} />
-              <Typography
-                variant="caption"
-                color={
-                  task.checklist?.done === task.checklist?.total ? "text.primary" : "text.secondary"
-                }
-                sx={{ fontWeight: 600 }}
-              >
-                {task.checklist?.done ?? 0}/{task.checklist?.total ?? 0}
-              </Typography>
-            </Box>
-          )}
-          {task.labels.length > 0 && (
-            <Box sx={{ mt: 0.75 }}>
-              <LabelChips labels={task.labels} />
-            </Box>
-          )}
-        </Box>
-        {(canEdit || canDelete) && (
-          <IconButton
-            size="small"
-            aria-label="タスクメニュー"
-            onClick={(event) => setAnchor(event.currentTarget)}
-            sx={{ mt: -0.5, mr: -0.5, color: "text.secondary" }}
-          >
-            <MoreHorizIcon fontSize="small" />
-          </IconButton>
-        )}
-      </Stack>
+        </Stack>
 
-      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} disableRestoreFocus>
-        {canEdit && (
-          <MenuItem
-            onClick={() => {
-              setAnchor(null);
-              onEdit(task);
-            }}
-          >
-            <ListItemIcon>
-              <EditOutlinedIcon fontSize="small" />
-            </ListItemIcon>
-            編集
-          </MenuItem>
-        )}
-        {canEdit &&
-          TASK_STATUSES.map((status) => (
+        <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} disableRestoreFocus>
+          {canEdit && (
             <MenuItem
-              key={status}
-              disabled={status === task.status}
               onClick={() => {
                 setAnchor(null);
-                onMove(task.id, status);
+                onEdit(task);
               }}
             >
               <ListItemIcon>
-                <CheckCircleOutlinedIcon fontSize="small" />
+                <EditOutlinedIcon fontSize="small" />
               </ListItemIcon>
-              「{TASK_STATUS_LABELS[status]}」へ移動
+              編集
             </MenuItem>
-          ))}
-        {canDelete && (
-          <MenuItem
-            sx={{ color: "error.main" }}
-            onClick={() => {
-              setAnchor(null);
-              onDelete(task.id);
-            }}
-          >
-            <ListItemIcon>
-              <DeleteOutlinedIcon fontSize="small" sx={{ color: "error.main" }} />
-            </ListItemIcon>
-            削除
-          </MenuItem>
-        )}
-      </Menu>
-    </Card>
+          )}
+          {canEdit &&
+            TASK_STATUSES.map((status) => {
+              const StatusIcon = STATUS_ICONS[status];
+              return (
+                <MenuItem
+                  key={status}
+                  disabled={status === task.status}
+                  onClick={() => {
+                    setAnchor(null);
+                    onMove(task.id, status);
+                  }}
+                >
+                  <ListItemIcon>
+                    <StatusIcon fontSize="small" />
+                  </ListItemIcon>
+                  「{TASK_STATUS_LABELS[status]}」へ移動
+                </MenuItem>
+              );
+            })}
+          {canDelete && (
+            <MenuItem
+              sx={{ color: "error.main" }}
+              onClick={() => {
+                setAnchor(null);
+                onDelete(task.id);
+              }}
+            >
+              <ListItemIcon>
+                <DeleteOutlinedIcon fontSize="small" sx={{ color: "error.main" }} />
+              </ListItemIcon>
+              削除
+            </MenuItem>
+          )}
+        </Menu>
+      </Card>
+      <CardDragGhost point={drag.point} title={task.title} />
+    </>
   );
 }
 
@@ -1716,7 +1961,7 @@ function TaskChecklist({
           チェックリスト
         </Typography>
         {total > 0 && (
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={quietText}>
             {done}/{total}
           </Typography>
         )}
@@ -1924,9 +2169,9 @@ function TaskDependencies({
   return (
     <Box>
       <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
-        <LinkOutlinedIcon sx={{ fontSize: 18, color: "text.secondary" }} />
+        <AccountTreeOutlinedIcon sx={{ fontSize: 18, color: "text.secondary" }} />
         <Typography sx={{ fontSize: 14, fontWeight: 700, flexGrow: 1 }}>依存</Typography>
-        {waiting > 0 && <Chip size="small" label={`待ち ${waiting}`} />}
+        {waiting > 0 && <Chip size="small" label={`依存待ち ${waiting}`} />}
       </Stack>
 
       {error && (
@@ -1940,7 +2185,7 @@ function TaskDependencies({
         </Alert>
       )}
 
-      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+      <Typography variant="caption" sx={{ ...quietText, fontWeight: 600 }}>
         待っているタスク
       </Typography>
       {blockedBy.length === 0 ? (
@@ -1951,7 +2196,7 @@ function TaskDependencies({
         <Stack spacing={0.25}>{blockedBy.map((ref) => row(ref, canEdit))}</Stack>
       )}
 
-      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, mt: 1 }}>
+      <Typography variant="caption" sx={{ ...quietText, fontWeight: 600, mt: 1 }}>
         このタスクを待っているタスク
       </Typography>
       {task.blocks.length === 0 ? (
@@ -2021,6 +2266,7 @@ function TaskDetailDialog({
   onOpenHistory?: (entityType: string, entityId: string) => void;
 }) {
   const { can } = usePermissions();
+  const StatusIcon = task ? STATUS_ICONS[task.status] : CheckCircleOutlinedIcon;
   return (
     <Dialog open={!!task} onClose={onClose} fullWidth maxWidth="sm">
       <Stack direction="row" sx={{ alignItems: "flex-start", px: 3, pt: 2.5, gap: 1 }}>
@@ -2054,7 +2300,7 @@ function TaskDetailDialog({
             {task && (
               <Chip
                 size="small"
-                icon={<CheckCircleOutlinedIcon />}
+                icon={<StatusIcon />}
                 label={TASK_STATUS_LABELS[task.status]}
               />
             )}
@@ -2180,6 +2426,7 @@ function TaskDialog({
   const [error, setError] = useState<string | null>(null);
   // 追加の場で毎回使うのは 題・期限・担当 の 3 つ。残りは 1 段に畳む。
   const [more, setMore] = useState(false);
+  const [wildcardsOpen, setWildcardsOpen] = useState(false);
 
   // 畳んだ設定の現在値を 1 行で出す。開かなくても「何が入っているか」が分かる。
   const moreSummary =
@@ -2200,9 +2447,13 @@ function TaskDialog({
     setPriority(task?.priority ?? "medium");
     setStatus(task?.status ?? (state.mode === "create" ? state.status : "todo"));
     setDueDate(task?.dueDate ?? "");
+    // 編集時はワイルドカード展開を除いた明示的な担当だけをフォームに載せる。
     // 追加時は担当を自分にしておく (10 人のチームでは大半が自分のタスク)。
-    setAssigneeIds(task?.assigneeIds ?? (task ? [] : currentUserId ? [currentUserId] : []));
+    setAssigneeIds(
+      task ? (task.directAssigneeIds ?? task.assigneeIds) : currentUserId ? [currentUserId] : [],
+    );
     setAssigneeSelectors(task?.assigneeSelectors ?? []);
+    setWildcardsOpen(Boolean(task?.assigneeSelectors.length));
     setMore(
       Boolean(
         task &&
@@ -2286,8 +2537,8 @@ function TaskDialog({
         await api("/tasks", { method: "POST", body });
       }
       await onSaved();
-    } catch {
-      setError("保存できませんでした");
+    } catch (err) {
+      setError(describeError(err, "保存できませんでした。入力内容と権限を確認して、もう一度試してください"));
     } finally {
       setBusy(false);
     }
@@ -2303,12 +2554,17 @@ function TaskDialog({
     status !== (editing?.status ?? baseStatus) ||
     dueDate !== (editing?.dueDate ?? "") ||
     assigneeIds.slice().sort().join(",") !==
-      (editing ? editing.assigneeIds.slice().sort().join(",") : currentUserId ? currentUserId : "") ||
+      (editing
+        ? (editing.directAssigneeIds ?? editing.assigneeIds).slice().sort().join(",")
+        : currentUserId
+          ? currentUserId
+          : "") ||
     !sameSet(assigneeSelectors, editing?.assigneeSelectors ?? []) ||
     !sameSet(labels, editing?.labels ?? []) ||
     recurrence !== (editing?.recurrence ?? "none") ||
     recurrenceUntil !== (editing?.recurrenceUntil ?? "");
   const handleClose = useDirtyClose(dirty, onClose);
+  const StatusIcon = STATUS_ICONS[status];
 
   return (
     <Dialog
@@ -2398,7 +2654,6 @@ function TaskDialog({
                       onChange={setDueDate}
                       label="期限"
                       quick
-                      clearable
                     />
                   ),
                 },
@@ -2468,7 +2723,7 @@ function TaskDialog({
                           },
                           input: {
                             startAdornment: (
-                              <CheckCircleOutlinedIcon
+                              <StatusIcon
                                 sx={{ fontSize: 18, mr: 1, color: "text.secondary" }}
                               />
                             ),
@@ -2518,8 +2773,7 @@ function TaskDialog({
                           onChange={setRecurrenceUntil}
                           label="繰り返し終了"
                           dateOnly
-                          clearable
-                        />
+                            />
                       )}
                     </Stack>
                   ),
@@ -2527,7 +2781,7 @@ function TaskDialog({
               ]}
             />
             {recurrence !== "none" && (
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={quietText}>
                 完了にすると、期限を基準に次のタスクを自動で作成します (期限の設定が必要です)。
               </Typography>
             )}
@@ -2542,43 +2796,63 @@ function TaskDialog({
                 <Typography
                   id="task-assignee-label"
                   variant="caption"
-                  color="text.secondary"
-                  sx={{ fontWeight: 600 }}
+                  sx={{ ...quietText, fontWeight: 600 }}
                 >
                   担当
                 </Typography>
-                {ASSIGNEE_SELECTORS.map((selector) => (
-                  <Button
-                    key={selector}
-                    size="small"
-                    variant={assigneeSelectors.includes(selector) ? "contained" : "outlined"}
-                    sx={{ minWidth: 0, px: 1, borderColor: "divider" }}
-                    onClick={() => toggleSelector(selector)}
-                  >
-                    {ASSIGNEE_SELECTOR_LABELS[selector]}
-                  </Button>
-                ))}
                 <Button
                   size="small"
-                  variant="outlined"
-                  color="error"
-                  sx={{ minWidth: 0, px: 1 }}
-                  onClick={() => {
-                    setAssigneeIds([]);
-                    setAssigneeSelectors([]);
-                  }}
+                  onClick={() => setWildcardsOpen((value) => !value)}
+                  aria-expanded={wildcardsOpen}
+                  aria-controls="task-assignee-wildcards"
+                  endIcon={wildcardsOpen ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                  sx={{ minWidth: 0, px: 1, color: "text.secondary" }}
                 >
-                  クリア
+                  まとめて担当{assigneeSelectors.length > 0 ? ` (${assigneeSelectors.length})` : ""}
                 </Button>
+                {(assigneeIds.length > 0 || assigneeSelectors.length > 0) && (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="error"
+                    sx={{ minWidth: 0, px: 1 }}
+                    onClick={() => {
+                      setAssigneeIds([]);
+                      setAssigneeSelectors([]);
+                    }}
+                  >
+                    クリア
+                  </Button>
+                )}
               </Stack>
-              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.75 }}>
-                全員・役割で選ぶと、あとから参加したメンバーにも自動で適用されます
-                {coveredIds.size > 0 &&
-                  ` (該当: ${candidates
+              {wildcardsOpen && (
+                <Box id="task-assignee-wildcards" sx={{ mb: 1 }}>
+                  <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75, mb: 0.75 }}>
+                    {ASSIGNEE_SELECTORS.map((selector) => (
+                      <Button
+                        key={selector}
+                        size="small"
+                        variant={assigneeSelectors.includes(selector) ? "contained" : "outlined"}
+                        sx={{ minWidth: 0, px: 1, borderColor: "divider" }}
+                        onClick={() => toggleSelector(selector)}
+                      >
+                        {ASSIGNEE_SELECTOR_LABELS[selector]}
+                      </Button>
+                    ))}
+                  </Stack>
+                  <Typography variant="caption" sx={{ ...quietText, display: "block" }}>
+                    全員・運営・管理メンバー・メンバーで選ぶと、あとから参加したメンバーにも自動で適用されます
+                  </Typography>
+                </Box>
+              )}
+              {coveredIds.size > 0 && (wildcardsOpen || assigneeSelectors.length > 0) && (
+                <Typography variant="caption" sx={{ ...quietText, display: "block", mb: 0.75 }}>
+                  該当: {candidates
                     .filter((member) => coveredIds.has(member.id))
                     .map((member) => member.name)
-                    .join("、")})`}
-              </Typography>
+                    .join("、")}
+                </Typography>
+              )}
               <Box
                 sx={{
                   border: "1px solid",
@@ -2591,7 +2865,7 @@ function TaskDialog({
                 }}
               >
                 {candidates.length === 0 ? (
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={quietText}>
                     {loadingCandidates ? "読み込み中..." : "候補がありません"}
                   </Typography>
                 ) : (
@@ -2603,9 +2877,7 @@ function TaskDialog({
                         control={
                           <Checkbox
                             size="small"
-                            checked={
-                              assigneeIds.includes(member.id) || coveredIds.has(member.id)
-                            }
+                            checked={assigneeIds.includes(member.id) || coveredIds.has(member.id)}
                             disabled={coveredIds.has(member.id)}
                             onChange={(event) =>
                               setAssigneeIds((prev) =>
@@ -2616,7 +2888,7 @@ function TaskDialog({
                             }
                           />
                         }
-                        label={`${member.name} (${ROLE_LABELS[member.role]})`}
+                        label={member.name}
                       />
                     ))}
                   </FormGroup>
@@ -2625,8 +2897,7 @@ function TaskDialog({
               {fallbackCandidates && (
                 <Typography
                   variant="caption"
-                  color="text.secondary"
-                  sx={{ display: "block", mt: 0.5 }}
+                  sx={{ ...quietText, display: "block", mt: 0.5 }}
                 >
                   他のグループのメンバーを含む可能性があります
                 </Typography>
@@ -2637,7 +2908,7 @@ function TaskDialog({
             <Box>
               <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", mb: 1 }}>
                 <LabelOutlinedIcon sx={{ fontSize: 16, color: "text.secondary" }} />
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                <Typography variant="caption" sx={{ ...quietText, fontWeight: 600 }}>
                   ラベル
                 </Typography>
               </Stack>

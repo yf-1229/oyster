@@ -214,9 +214,9 @@ export const MESSAGES = {
   "demo.markAllRead": { ja: "すべて既読", en: "Mark all read" },
   "demo.noNotifications": { ja: "通知はありません", en: "No notifications" },
 
-  "task.status.todo": { ja: "📋 予定", en: "📋 To do" },
-  "task.status.doing": { ja: "🚧 進行中", en: "🚧 In progress" },
-  "task.status.done": { ja: "✅ 完了", en: "✅ Done" },
+  "task.status.todo": { ja: "予定", en: "To do" },
+  "task.status.doing": { ja: "進行中", en: "In progress" },
+  "task.status.done": { ja: "完了", en: "Done" },
   "task.priority.high": { ja: "高", en: "High" },
   "task.priority.medium": { ja: "中", en: "Medium" },
   "task.priority.low": { ja: "低", en: "Low" },
@@ -291,20 +291,20 @@ export const MESSAGES = {
     en: "You can select and copy text in a card as-is (dragging inside the card selects text). Selecting alone never opens the details.",
   },
   "docs.board.p3": {
-    ja: "担当は個人に加えて「全員」「オーナー」「ファシリテーター」「メンバー」のワイルドカードで指定できます。あとから参加した人にも自動で適用されます。",
-    en: "Assignees can be individuals or wildcards: Everyone, Owner, Facilitator, or Member. People who join later are included automatically.",
+    ja: "担当は個人に加えて「全員」「運営」「管理メンバー」「メンバー」のワイルドカードで指定できます。「まとめて担当」を開いて選び、あとから参加した人にも自動で適用できます。",
+    en: "Assignees can be individuals or wildcards: Everyone, Operations, Managers, or Members. Open Group assignees to choose one; people who join later are included automatically.",
   },
   "docs.board.p4": {
-    ja: "期限は JST の日時で保存します。期限切れは赤、当日は強調表示になります。",
-    en: "Due dates are stored as JST date-times. Overdue items are red, and items due today are highlighted.",
+    ja: "期限は JST の日時で保存します。期限切れには「期限切れ」と表示し、当日はカレンダーで強調表示します。",
+    en: "Due dates are stored as JST date-times. Overdue items are labeled Overdue, and today is highlighted in the calendar.",
   },
   "docs.board.p5": {
     ja: "優先度 (高 / 中 / 低) とラベルで整理できます。",
     en: "Organize with priority (High / Medium / Low) and labels.",
   },
   "docs.board.p6": {
-    ja: "ボード上部の絞り込みで、検索語・担当・優先度・ラベル・期限切れを組み合わせられます。",
-    en: "Use the filters at the top of the board to combine search terms, assignees, priorities, labels, and overdue status.",
+    ja: "ボード上部の絞り込みで、検索語・担当・優先度・ラベル・期限切れを組み合わせられます。ファイルも検索語・ラベル・アップロード者で絞り込めます。",
+    en: "Use the filters at the top of the board to combine search terms, assignees, priorities, labels, and overdue status. Files can be filtered by search term, label, and uploader.",
   },
   "docs.board.link": { ja: "グループのボード", en: "Group board" },
 
