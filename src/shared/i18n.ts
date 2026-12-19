@@ -56,7 +56,6 @@ export const MESSAGES = {
     en: "Too many attempts. Please send a new verification code.",
   },
   "auth.wrongCode": { ja: "認証コードが違います。", en: "The verification code is incorrect." },
-  "auth.loginFailed": { ja: "ログインに失敗しました", en: "Sign-in failed" },
   "auth.codeLabel": { ja: "認証コード (6桁)", en: "Verification code (6 digits)" },
   "auth.codeSentTo": { ja: "{email} 宛に送信しました", en: "Sent to {email}" },
   "auth.login": { ja: "ログイン", en: "Log in" },
@@ -83,8 +82,6 @@ export const MESSAGES = {
     ja: "入力したメールアドレスに認証コードを送ります。登録するとすぐにグループを作成・参加できます。",
     en: "We'll email a code to the address you enter. Once registered you can create or join groups right away.",
   },
-  "auth.google": { ja: "Google でログイン", en: "Continue with Google" },
-  "auth.googleSignup": { ja: "Google で登録", en: "Sign up with Google" },
   "auth.toOverview": { ja: "概要ページへ", en: "Back to overview" },
   "auth.toLogin": { ja: "ログインはこちら", en: "Log in instead" },
   "auth.toSignup": { ja: "初めての方は新規登録", en: "Create an account" },
@@ -498,18 +495,18 @@ export const MESSAGES = {
     en: "Both support comments and reactions.",
   },
 
-  "docs.events.title": { ja: "出欠とカレンダー連携", en: "Attendance and calendar sync" },
+  "docs.events.title": { ja: "出欠とカレンダー", en: "Attendance and calendar" },
   "docs.events.summary": {
-    ja: "イベントを作成して出欠 (yes / no / maybe) を集計します。Google カレンダーとの同期にも対応しています。",
-    en: "Create events and tally attendance (yes / no / maybe). Google Calendar sync is also supported.",
+    ja: "イベントを作成して出欠 (yes / no / maybe) を集計します。",
+    en: "Create events and tally attendance (yes / no / maybe).",
   },
   "docs.events.p1": {
     ja: "回答状況はイベント一覧とカレンダーに表示されます。",
     en: "Responses appear in the event list and calendar.",
   },
   "docs.events.p2": {
-    ja: "Google カレンダーを連携すると予定を同期できます。",
-    en: "Connect Google Calendar to sync events.",
+    ja: "イベントの作成・編集は、グループで編集権限のあるメンバーができます。",
+    en: "Members with the group's edit permission can create and edit events.",
   },
 
   "docs.files.title": { ja: "ファイルと go-with-me", en: "Files and go-with-me" },
@@ -595,12 +592,12 @@ export const MESSAGES = {
 
   "docs.integrations.title": { ja: "外部連携", en: "Integrations" },
   "docs.integrations.summary": {
-    ja: "Google ログイン / カレンダー、Tally アンケート、外部 LLM 操作 API (MCP) に対応しています。",
-    en: "Supports Google sign-in / Calendar, Tally surveys, and the external LLM operations API (MCP).",
+    ja: "Tally アンケートと外部 LLM 操作 API (MCP) に対応しています。",
+    en: "Supports Tally surveys and the external LLM operations API (MCP).",
   },
   "docs.integrations.p1": {
-    ja: "Google 連携は GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET の両方が設定されたときだけ有効です。",
-    en: "Google integration is enabled only when both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set.",
+    ja: "連携タブから各サービスとの接続を追加できます。",
+    en: "Add connections to each service from the integrations tab.",
   },
   "docs.integrations.p2": {
     ja: "Tally 連携と外部 LLM 操作 API は環境変数で有効化します。",
@@ -620,8 +617,8 @@ export const MESSAGES = {
   },
   "legal.terms.s1h": { ja: "第2条 (利用登録)", en: "Article 2 (Registration)" },
   "legal.terms.s1b": {
-    ja: "本サービスの利用には、アカウント登録 (Google アカウントまたはメールアドレスとワンタイムコード認証) が必要です。虚偽の情報を提供した場合、登録を取り消すことがあります。グループへの参加は、各グループの招待コードにより行い、グループの管理メンバーの承認によります。",
-    en: "Use of the Service requires account registration (Google account, or an email address with one-time code verification). We may cancel registrations that provide false information. Joining a group is done via that group's invite code and is subject to approval by the group's managing members.",
+    ja: "本サービスの利用には、アカウント登録 (メールアドレスとワンタイムコード認証) が必要です。虚偽の情報を提供した場合、登録を取り消すことがあります。グループへの参加は、各グループの招待コードにより行い、グループの管理メンバーの承認によります。",
+    en: "Use of the Service requires account registration (an email address with one-time code verification). We may cancel registrations that provide false information. Joining a group is done via that group's invite code and is subject to approval by the group's managing members.",
   },
   "legal.terms.s2h": { ja: "第3条 (アカウントの管理)", en: "Article 3 (Account management)" },
   "legal.terms.s2b": {
@@ -677,8 +674,8 @@ export const MESSAGES = {
   },
   "legal.privacy.s4h": { ja: "5. 外部サービス", en: "5. External services" },
   "legal.privacy.s4b": {
-    ja: "本サービスは、以下の目的で外部サービスを利用する場合があります。\n・メール送信 (ワンタイムコード、通知メール): メールアドレス (Resend)\n・Google による認証: 認証に必要な最小限の情報\nこれらの各サービスの定めるプライバシーポリシーが適用されます。",
-    en: "The Service may use external services for the following purposes.\n・Email delivery (one-time codes, notification emails): email address (Resend)\n・Google authentication: the minimum information required for authentication\nThe privacy policies of each of these services apply.",
+    ja: "本サービスは、以下の目的で外部サービスを利用する場合があります。\n・メール送信 (ワンタイムコード、通知メール): メールアドレス (Resend)\nこれらの各サービスの定めるプライバシーポリシーが適用されます。",
+    en: "The Service may use external services for the following purposes.\n・Email delivery (one-time codes, notification emails): email address (Resend)\nThe privacy policies of each of these services apply.",
   },
   "legal.privacy.s5h": { ja: "6. Cookie と類似技術", en: "6. Cookies and similar technologies" },
   "legal.privacy.s5b": {

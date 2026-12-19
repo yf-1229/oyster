@@ -3,7 +3,6 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { currentRow, recordAudit } from "../audit";
 import { applyTaskAutomations } from "../automation";
-import { scheduleCalendarSync } from "../calendar";
 import { getDb } from "../db/client";
 import type { AppDb } from "../db/client";
 import {
@@ -470,7 +469,6 @@ async function spawnNextOccurrence(
   } catch {
     // 通知失敗で次回作成を失敗させない
   }
-  scheduleCalendarSync(c, null);
 }
 
 /** セッション API と外部 LLM 操作 API (/api/ext) の両方から使う作成処理。 */
@@ -540,7 +538,6 @@ export async function createTaskResponse(
   } catch {
     // 通知失敗で作成を失敗させない
   }
-  if (created.dueDate) scheduleCalendarSync(c, null);
 
   // 作成直後の自動化 (優先度・ラベル・担当の付与)。
   const automated = await applyTaskAutomations(db, c.env, current.id, created.id, {
@@ -652,11 +649,6 @@ export async function updateTaskResponse(
   } catch {
     // 通知失敗で更新を失敗させない
   }
-  // カレンダーに関係する変更 (期限・件名・状態・担当) だけ同期する
-  const calendarRelevant = Object.keys(parsed.data).some((key) =>
-    ["dueDate", "title", "description", "priority", "status", "assigneeIds", "assigneeSelectors"].includes(key),
-  );
-  if (calendarRelevant) scheduleCalendarSync(c, null);
 
   // 状態変更をトリガーにした自動化。優先度・ラベル・担当だけを変える。
   let finalRow = updated;
@@ -716,7 +708,6 @@ taskRoutes.delete("/:id", async (c) => {
 
   await recordAudit(db, c.get("user").id, "delete", "task", id, before, null);
   await broadcast(c.env, { entity: "task", id, action: "delete" });
-  scheduleCalendarSync(c, null);
   return c.body(null, 204);
 });
 

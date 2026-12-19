@@ -19,8 +19,6 @@ import { PRODUCT_NAME } from "../shared/brand";
 import { api } from "./api";
 import { describeError } from "./errors";
 import { PageHeader } from "./PageHeader";
-import { CalendarFeedPlugin } from "./integrations/CalendarFeedPlugin";
-import { CalendarPlugin } from "./integrations/CalendarPlugin";
 import { PluginCard, type PluginStatus } from "./integrations/PluginCard";
 import { TallyPlugin } from "./integrations/TallyPlugin";
 
@@ -92,7 +90,6 @@ function formatDateTime(value: string | null) {
 function pluginNames(features: { llmExt: boolean; tally: boolean }) {
   const names: string[] = [];
   if (features.llmExt) names.push("ChatGPT", "Claude");
-  names.push("Google カレンダー");
   if (features.tally) names.push("Tally");
   return names;
 }
@@ -101,7 +98,7 @@ async function copyToClipboard(value: string) {
   await navigator.clipboard.writeText(value).catch(() => undefined);
 }
 
-/** 連携タブ。ChatGPT / Claude / Google カレンダー / Tally をプラグインとして提示する。 */
+/** 連携タブ。ChatGPT / Claude / Tally をプラグインとして提示する。 */
 export function IntegrationsPage({ version = 0 }: { version?: number }) {
   const [tokens, setTokens] = useState<ApiToken[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -246,8 +243,6 @@ export function IntegrationsPage({ version = 0 }: { version?: number }) {
           );
         })}
 
-        <CalendarPlugin version={version} />
-        <CalendarFeedPlugin version={version} />
         {features.tally && <TallyPlugin version={version} />}
       </Box>
 
@@ -256,7 +251,7 @@ export function IntegrationsPage({ version = 0 }: { version?: number }) {
           <Alert severity="info" icon={false}>
             ChatGPT と Claude はボタンを押すと、連携に必要な URL とトークンが自動で発行・コピーされ、
             各サービスの設定画面が開きます。開いた画面に貼り付けるだけで連携は完了します。
-            Google カレンダーは Google の同意画面で許可するだけ、Tally は API キーとフォーム ID を設定するだけで使えます。
+            Tally は API キーとフォーム ID を設定するだけで使えます。
           </Alert>
         </Stack>
       )}

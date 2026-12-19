@@ -13,7 +13,7 @@
 
 - 対象: サークル、部活、ゼミ、勉強会、PTA、町内会、家族、小さな会社 (3〜10 人程度)
 - UI は日本語。PC とスマホの両方で使う。オフライン対応はしない
-- 認証はパスワードなし。メールのワンタイムコード (OTP) または Google でログインする
+- 認証はパスワードなし。メールのワンタイムコード (OTP) だけでログインする
 - 書き込みは D1 を正とし、TeamRoom Durable Object が WebSocket で全クライアントへ変更を配る
 
 ## 主な機能
@@ -22,7 +22,7 @@
 | --- | --- |
 | ボード | タスクの Kanban。担当は複数、期限は JST、優先度・ラベル・チェックリスト・依存関係・繰り返し。テンプレート、自動化ルール |
 | 決定事項・議事録 | 決定事項の記録と議事録の共同編集 (Notion 風ブロックエディタ、オートセーブ)。LINE 履歴の取り込みと Markdown エクスポート |
-| 出欠・カレンダー | イベントごとの出欠、月グリッド / タイムライン。Google カレンダーへ同期 |
+| 出欠・カレンダー | イベントごとの出欠、月グリッド / タイムライン |
 | 要素 (ファイル・アンケート) | R2 に 25MB までのファイル共有。CSV / TSV アンケートの取り込みと集計・分析 |
 | コメント・通知 | タスク / 決定事項 / 議事録 / ファイルへのコメント (`@メンション`・絵文字リアクション)、アプリ内通知、Web Push、メールダイジェスト |
 | 検索・AI | `⌘K` の横断検索 (タスク・決定事項・議事録・ファイル・アンケート・お知らせ・コメント)、go-with-me によるファイル本文の要約とラベル候補 |
@@ -40,7 +40,7 @@
 | DB | Cloudflare D1 + Drizzle ORM (`migrations/` を wrangler で適用) |
 | リアルタイム | Durable Object 1 個 (`TeamRoom`) + WebSocket |
 | ファイル | R2 |
-| 認証 | better-auth + Resend (メール OTP / Google) |
+| 認証 | better-auth + Resend (メール OTP) |
 | LLM | Cloudflare Workers AI (Clef-flash)。任意で外部 LLM にフォールバック |
 | テスト | Vitest (`node:sqlite` で migrations を適用する結合テストを含む) |
 
@@ -61,9 +61,6 @@ npm run dev                      # http://localhost:5173
 それ以外のユーザーは `/signup` で登録すると、グループ 0 件の状態から始まる。グループを作るか、
 共有されたグループの招待コードで参加する (参加はグループの管理者の承認後に有効になる)。
 
-Google ログインを使う場合は Google Cloud Console で OAuth クライアントを作成し、
-リダイレクト URI を登録して `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` を設定する
-(一覧は [docs/deploy.md](docs/deploy.md#google-cloud-console-ログインとカレンダー連携で共通))。
 `RESEND_API_KEY` が未設定なら、OTP は dev サーバーのログに出る (`verification_otp_dev`)。
 
 ## 環境変数
@@ -75,7 +72,6 @@ Google ログインを使う場合は Google Cloud Console で OAuth クライ�
 | `BETTER_AUTH_URL` | ✓ | アプリの URL。ローカルは `http://localhost:5173` |
 | `BETTER_AUTH_SECRET` | ✓ | セッション署名鍵 (`openssl rand -hex 32`) |
 | `OWNER_EMAIL` | ✓ | このアカウントだけが `owner` / `active` で作られる |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | | 両方あるときだけ Google ログインとカレンダー連携が有効 |
 | `RESEND_API_KEY` | | メール OTP とダイジェスト。未設定なら dev ログに出す |
 | `EMAIL_FROM` | | 送信元 (例: `Oyster <noreply@mail.branchead.com>`) |
 | `LLM_API_URL` / `LLM_API_KEY` | | ラベル候補の外部 API。未設定ならキーワード候補 |
@@ -87,7 +83,7 @@ Google ログインを使う場合は Google Cloud Console で OAuth クライ�
 
 ## デプロイ
 
-D1 / R2 / Durable Object の作成、Google OAuth と Resend の登録、`wrangler secret` の一覧、
+D1 / R2 / Durable Object の作成、Resend の登録、`wrangler secret` の一覧、
 旧ドメインの 301 まで含めた手順は [docs/deploy.md](docs/deploy.md) にまとめてある。
 
 ```bash

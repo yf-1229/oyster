@@ -32,10 +32,6 @@ const DATA = [
   "#B3453A", // Oyster 優先度 高
   "#B4771E", // Oyster 優先度 中
   "#8E8B7E", // Oyster 優先度 低
-  "#EA4335", // Oyster Google ログインマーク
-  "#4285F4",
-  "#FBBC05",
-  "#34A853",
 ] as const;
 
 // 系列外だが DESIGN.md「Destructive Action」が許すアプリ固有の調整赤 (ダークのエラー)。
@@ -51,7 +47,6 @@ const SERIES_FILES = [
   "../src/client/Board.tsx",
   "../src/client/HomePage.tsx",
   "../src/client/PreviewPage.tsx",
-  "../src/client/auth/GoogleButton.tsx",
 ] as const;
 
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;

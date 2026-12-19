@@ -1,4 +1,4 @@
-import { and, eq, ne } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins/email-otp";
@@ -119,7 +119,7 @@ function build(env: Bindings) {
     ].filter(Boolean),
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(getDb(env.DB), { provider: "sqlite", schema }),
-    // メール認証は OTP (ワンタイムコード) のみ。パスワードは廃止。
+    // 認証はメール OTP (ワンタイムコード) のみ。パスワードもソーシャルログインも廃止。
     plugins: [
       emailOTP({
         otpLength: 6,
@@ -141,18 +141,6 @@ function build(env: Bindings) {
         },
       }),
     ],
-    socialProviders:
-      env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
-        ? {
-            google: {
-              clientId: env.GOOGLE_CLIENT_ID,
-              clientSecret: env.GOOGLE_CLIENT_SECRET,
-              disableDefaultScope: true,
-              scope: ["openid", "email"],
-              mapProfileToUser: (profile) => ({ name: profile.email.split("@")[0] }),
-            },
-          }
-        : undefined,
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
@@ -171,7 +159,6 @@ function build(env: Bindings) {
       window: 60,
       max: 120,
       customRules: {
-        "/sign-in/social": { window: 60, max: 10 },
         "/email-otp/send-verification-otp": { window: 300, max: 5 },
         // OTP 照合の総当たり。allowedAttempts=3 が主防御だが、IP 単位でも絞る。
         "/sign-in/email-otp": { window: 300, max: 10 },
@@ -240,25 +227,6 @@ function build(env: Bindings) {
               joined.membership,
             );
             await broadcast(env, { entity: "permission", id: joined.group.id, action: "update" });
-          },
-        },
-      },
-      account: {
-        create: {
-          after: async (created) => {
-            // Google 連携は 1 ユーザー 1 アカウント。新しい Google アカウントを
-            // リンクしたときは古い行を削除して差し替え、旧アカウントでの
-            // ログイン出来ないようにする。
-            if (created.providerId !== "google") return;
-            await getDb(env.DB)
-              .delete(schema.account)
-              .where(
-                and(
-                  eq(schema.account.userId, created.userId),
-                  eq(schema.account.providerId, "google"),
-                  ne(schema.account.id, created.id),
-                ),
-              );
           },
         },
       },

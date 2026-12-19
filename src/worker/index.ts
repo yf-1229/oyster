@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { getAuth, signInGuest } from "./auth";
@@ -6,8 +6,6 @@ import { recordAudit } from "./audit";
 import { getDb } from "./db/client";
 import {
   account,
-  calendarConnections,
-  calendarFeedTokens,
   groupMemberLevels,
   groupMembers,
   notifications,
@@ -25,7 +23,6 @@ import { securityHeaders, verifyOrigin } from "./security";
 import { apiTokenRoutes } from "./routes/api-tokens";
 import { extRoutes } from "./routes/ext";
 import { adminRoutes } from "./routes/admin";
-import { calendarFeedRoutes, calendarRoutes } from "./routes/calendar";
 import { agendaRoutes } from "./routes/agenda";
 import { automationRoutes } from "./routes/automations";
 import { digestRoutes } from "./routes/digest";
@@ -79,12 +76,11 @@ app.post("/api/auth/guest", async (c) => {
   return signInGuest(c.env);
 });
 
-// メールアドレス変更と Google 連携は、アクティブな (ゲストでない) メンバーだけが使える。
+// メールアドレス変更は、アクティブな (ゲストでない) メンバーだけが使える。
 // better-auth のエンドポイントはセッションがあれば通るため、ここでアプリ層の条件を課す。
 for (const path of [
   "/api/auth/email-otp/request-email-change",
   "/api/auth/email-otp/change-email",
-  "/api/auth/link-social",
 ]) {
   app.on("POST", path, async (c) => {
     const session = await getAuth(c.env).api.getSession({ headers: c.req.raw.headers });
@@ -97,9 +93,9 @@ for (const path of [
   });
 }
 
-// OTP / Google の認証開始をファネルに記録する。記録はレスポンス後 (waitUntil) で、
+// OTP の認証開始をファネルに記録する。記録はレスポンス後 (waitUntil) で、
 // 認証自体の成否には影響させない。匿名 id は site-visit が置いた短命 cookie だけ。
-for (const path of ["/api/auth/email-otp/send-verification-otp", "/api/auth/sign-in/social"]) {
+for (const path of ["/api/auth/email-otp/send-verification-otp"]) {
   app.post(path, async (c) => {
     const response = await getAuth(c.env).handler(c.req.raw);
     if (response.status < 400) {
@@ -118,18 +114,6 @@ for (const path of ["/api/auth/email-otp/send-verification-otp", "/api/auth/sign
 app.on(["GET", "POST"], "/api/auth/*", (c) => getAuth(c.env).handler(c.req.raw));
 
 app.get("/api/me", requireSession, (c) => c.json({ user: c.get("user") }));
-
-/** ログイン手段の連携状態。Google 連携の表示・変更 UI が使う。 */
-app.get("/api/me/accounts", requireUser, async (c) => {
-  const rows = await getDb(c.env.DB)
-    .select({ id: account.id })
-    .from(account)
-    .where(and(eq(account.userId, c.get("user").id), eq(account.providerId, "google")));
-  return c.json({
-    google: rows.length > 0,
-    googleEnabled: !!(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET),
-  });
-});
 
 app.patch("/api/me", requireUser, async (c) => {
   const parsed = meSettingsInput.safeParse(await c.req.json().catch(() => null));
@@ -193,8 +177,6 @@ app.delete("/api/me", requireUser, async (c) => {
     db.delete(account).where(eq(account.userId, me.id)),
     db.delete(notifications).where(eq(notifications.userId, me.id)),
     db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, me.id)),
-    db.delete(calendarConnections).where(eq(calendarConnections.userId, me.id)),
-    db.delete(calendarFeedTokens).where(eq(calendarFeedTokens.userId, me.id)),
     db.delete(userApiTokens).where(eq(userApiTokens.userId, me.id)),
     db.delete(groupMembers).where(eq(groupMembers.userId, me.id)),
     db.delete(groupMemberLevels).where(eq(groupMemberLevels.userId, me.id)),
@@ -275,8 +257,6 @@ app.route("/api/history", historyRoutes);
 app.route("/api/notifications", notificationRoutes);
 app.route("/api/push", pushRoutes);
 app.route("/api/tally", tallyRoutes);
-app.route("/api/calendar", calendarFeedRoutes);
-app.route("/api/calendar", calendarRoutes);
 app.route("/api/export", exportRoutes);
 app.route("/api/groups", groupRoutes);
 app.route("/api/permissions", permissionRoutes);

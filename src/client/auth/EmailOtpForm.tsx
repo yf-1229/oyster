@@ -2,7 +2,6 @@ import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material"
 import { useEffect, useState, type FormEvent } from "react";
 import { authClient } from "../auth-client";
 import { useLocale } from "../i18n";
-import { GoogleButton } from "./GoogleButton";
 
 /**
  * グループ招待コードはアカウント作成時 (better-auth の hook) にだけ読む。
@@ -107,18 +106,6 @@ export function EmailOtpForm({
     onAuthenticated();
   }
 
-  async function signInGoogle() {
-    remember();
-    setBusy(true);
-    setError(null);
-    const result = await authClient.signIn.social({
-      provider: "google",
-      callbackURL: window.location.origin,
-    });
-    setBusy(false);
-    if (result.error) setError(result.error.message ?? t("auth.loginFailed"));
-  }
-
   return (
     <>
       {error && (
@@ -219,12 +206,6 @@ export function EmailOtpForm({
       >
         {sent ? t("auth.captionSent") : isSignup ? t("auth.captionSignup") : t("auth.captionLogin")}
       </Typography>
-
-      <GoogleButton
-        label={isSignup ? t("auth.googleSignup") : t("auth.google")}
-        disabled={busy}
-        onClick={() => void signInGoogle()}
-      />
     </>
   );
 }

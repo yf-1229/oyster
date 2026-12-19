@@ -308,3 +308,14 @@ owner はサービス提供者 (運営) であり、ユーザー・グループ�
   では beacon がブロックされる。計測を続けるなら手動設置のスニペット (外部 src) を使い、
   `script-src` に `https://static.cloudflareinsights.com` を戻す。
 - `beacon.min.js` の `ERR_BLOCKED_BY_CLIENT` は閲覧者の広告ブロッカー由来で、アプリの不具合ではない。
+
+## Google 関連機能の廃止 (2026-12-19)
+
+Google ログイン・Google カレンダー連携 (OAuth 同期)・ICS フィードをすべて廃止し、
+認証はメール OTP のみにした (`migrations/0042_remove_google.sql` で google の `account` 行と
+`calendar_connections` / `calendar_feed_tokens` を削除)。
+
+これに伴い、上のレビューで指摘・修正したカレンダー同期 / ICS フィード由来のリスク
+(追加レビュー #6、一般公開前レビュー #1・#2、オーナー権限の再設計 #6 の ICS 関連部分) は、
+対象の機能ごと消滅した。リンクのファビコンも Google の favicon サービス (`google.com/s2/favicons`)
+から各サイトの `/favicon.ico` 直接取得に変え、外部サービスへのドメイン送信を無くした。

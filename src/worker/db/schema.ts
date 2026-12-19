@@ -342,34 +342,6 @@ export const tallySnapshots = sqliteTable(
   (table) => [index("tally_snapshots_user_idx").on(table.userId)],
 );
 
-/** Google カレンダー連携。アカウントごとに OAuth トークンを保持する。 */
-export const calendarConnections = sqliteTable("calendar_connections", {
-  userId: text("user_id")
-    .primaryKey()
-    .references(() => user.id, { onDelete: "cascade" }),
-  googleEmail: text("google_email"),
-  accessToken: text("access_token").notNull(),
-  refreshToken: text("refresh_token").notNull(),
-  /** アクセストークンの失効日時 (エポック ms)。 */
-  expiresAt: integer("expires_at").notNull(),
-  syncedAt: integer("synced_at", { mode: "timestamp" }),
-  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
-  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
-});
-
-/**
- * ICS フィードの購読トークン。Google OAuth を使わず、カレンダーに URL を追加する。
- * URL を再表示するため平文で保存する。再生成で旧トークンは失効する。
- */
-export const calendarFeedTokens = sqliteTable("calendar_feed_tokens", {
-  userId: text("user_id")
-    .primaryKey()
-    .references(() => user.id, { onDelete: "cascade" }),
-  token: text("token").notNull().unique(),
-  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
-  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
-});
-
 export const surveyFeedback = sqliteTable(
   "survey_feedback",
   {

@@ -3,7 +3,6 @@ import {
   Box,
   Button,
   Card,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -30,8 +29,6 @@ import { describeError } from "./errors";
 import { useLocale } from "./i18n";
 import { PageHeader } from "./PageHeader";
 
-type Accounts = { google: boolean; googleEnabled: boolean };
-
 function otpError(error: { code?: string }, fallback: string) {
   if (error.code === "OTP_EXPIRED") return "認証コードの有効期限が切れています。再送信してください。";
   if (error.code === "TOO_MANY_ATTEMPTS") return "試行回数が多すぎます。認証コードを再送信してください。";
@@ -53,35 +50,13 @@ export function PersonalSettingsPage({
   const [digestBusy, setDigestBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Google 連携のコールバック (?google=...) で戻ってきたときの通知
-  const [notice, setNotice] = useState<string | null>(() => {
-    const flag = new URLSearchParams(window.location.search).get("google");
-    if (flag === "linked") return "Google連携を更新しました。";
-    if (flag === "error") return "Google連携できませんでした。";
-    return null;
-  });
+  const [notice, setNotice] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
-  const [googleDialogOpen, setGoogleDialogOpen] = useState(false);
-  const [accounts, setAccounts] = useState<Accounts | null>(null);
   // 表示言語の切り替えはここだけ。ヘッダー等には置かない。
   const { locale, setLocale } = useLocale();
 
   const isOwner = user.role === "owner";
-
-  useEffect(() => {
-    let alive = true;
-    api<Accounts>("/me/accounts")
-      .then((data) => {
-        if (alive) setAccounts(data);
-      })
-      .catch(() => {
-        if (alive) setAccounts(null);
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   function resetFeedback() {
     setError(null);
@@ -243,27 +218,6 @@ export function PersonalSettingsPage({
           </TextField>
         </Card>
 
-        {accounts?.googleEnabled && (
-          <Card sx={{ p: 2 }}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-              <Typography sx={{ fontSize: 16, fontWeight: 600, flexGrow: 1 }}>Google連携</Typography>
-              <Chip
-                size="small"
-                variant="outlined"
-                label={accounts.google ? "連携済み" : "未連携"}
-                color={accounts.google ? "success" : "default"}
-              />
-            </Stack>
-            <Typography variant="body2" color="text.secondary" sx={{ my: 1 }}>
-              Google アカウントでログインできます。別の Google アカウントに変えるときは、
-              新しいメールアドレスに届く認証コードで本人確認が必要です。
-            </Typography>
-            <Button variant="outlined" onClick={() => setGoogleDialogOpen(true)}>
-              {accounts.google ? "Google連携を変更" : "Googleと連携する"}
-            </Button>
-          </Card>
-        )}
-
         <Card sx={{ p: 2 }}>
           <FormControlLabel
             sx={{ m: 0, alignItems: "flex-start", gap: 1 }}
@@ -393,40 +347,28 @@ export function PersonalSettingsPage({
       <AccountEmailDialog
         open={emailDialogOpen}
         currentEmail={user.email}
-        linkGoogle={false}
         onClose={() => setEmailDialogOpen(false)}
         onEmailChanged={async () => {
           await refreshUser();
           setNotice("メールアドレスを変更しました");
         }}
       />
-
-      <AccountEmailDialog
-        open={googleDialogOpen}
-        currentEmail={user.email}
-        linkGoogle
-        onClose={() => setGoogleDialogOpen(false)}
-        onEmailChanged={refreshUser}
-      />
     </Box>
   );
 }
 
 /**
- * メールアドレス変更 (と Google連携変更) のダイアログ。
+ * メールアドレス変更のダイアログ。
  * 新しいメールアドレスに認証コード (OTP) を送り、認証してはじめて変更される。
- * linkGoogle が true のときは認証後に Google OAuth で連携を差し替える。
  */
 function AccountEmailDialog({
   open,
   currentEmail,
-  linkGoogle,
   onClose,
   onEmailChanged,
 }: {
   open: boolean;
   currentEmail: string;
-  linkGoogle: boolean;
   onClose: () => void;
   onEmailChanged: () => Promise<void> | void;
 }) {
@@ -456,21 +398,7 @@ function AccountEmailDialog({
   }, [open]);
 
   const normalized = newEmail.trim().toLowerCase();
-  const sameAsCurrent = normalized === currentEmail.toLowerCase();
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized);
-
-  async function linkSocial() {
-    setBusy(true);
-    setError(null);
-    const result = await authClient.linkSocial({
-      provider: "google",
-      callbackURL: `${window.location.origin}/home?tab=personal&google=linked`,
-      errorCallbackURL: `${window.location.origin}/home?tab=personal&google=error`,
-    });
-    setBusy(false);
-    if (result.error) setError("Google の認証画面に移動できませんでした。時間をおいて再試行してください。");
-    // 成功時はブラウザ全体が Google へ遷移する
-  }
 
   async function sendCode() {
     setBusy(true);
@@ -489,13 +417,8 @@ function AccountEmailDialog({
 
   async function submitEmailStep() {
     if (!emailValid) return;
-    if (sameAsCurrent) {
-      // 現在のメールアドレスは認証済み。Google 連携ならそのまま OAuth へ。
-      if (linkGoogle) {
-        await linkSocial();
-      } else {
-        setError("現在のメールアドレスと同じです。");
-      }
+    if (normalized === currentEmail.toLowerCase()) {
+      setError("現在のメールアドレスと同じです。");
       return;
     }
     await sendCode();
@@ -511,19 +434,13 @@ function AccountEmailDialog({
       return;
     }
     await onEmailChanged();
-    if (linkGoogle) {
-      await linkSocial();
-      return;
-    }
     setBusy(false);
     onClose();
   }
 
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>
-        {linkGoogle ? "Google連携" : "メールアドレスを変更"}
-      </DialogTitle>
+      <DialogTitle>メールアドレスを変更</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 0.5 }}>
           {error && <Alert severity="error">{error}</Alert>}
@@ -531,12 +448,11 @@ function AccountEmailDialog({
           {step === "email" ? (
             <>
               <Typography variant="body2" color="text.secondary">
-                {linkGoogle
-                  ? "連携する Google アカウントのメールアドレスを入力してください。現在のメールアドレスと異なる場合は、新しいアドレスに認証コードを送って本人確認します。"
-                  : "新しいメールアドレスを入力してください。そのアドレスに認証コードを送り、認証してはじめて変更されます。"}
+                新しいメールアドレスを入力してください。そのアドレスに認証コードを送り、
+                認証してはじめて変更されます。
               </Typography>
               <TextField
-                label={linkGoogle ? "Google アカウントのメールアドレス" : "新しいメールアドレス"}
+                label="新しいメールアドレス"
                 type="email"
                 value={newEmail}
                 onChange={(event) => setNewEmail(event.target.value)}
@@ -594,7 +510,7 @@ function AccountEmailDialog({
             disabled={busy || !emailValid}
             onClick={() => void submitEmailStep()}
           >
-            {linkGoogle && sameAsCurrent ? "Googleで認証する" : "認証コードを送信"}
+            認証コードを送信
           </Button>
         ) : (
           <Button
@@ -602,7 +518,7 @@ function AccountEmailDialog({
             disabled={busy || code.length !== 6}
             onClick={() => void verifyCode()}
           >
-            {linkGoogle ? "認証して連携" : "認証して変更"}
+            認証して変更
           </Button>
         )}
       </DialogActions>

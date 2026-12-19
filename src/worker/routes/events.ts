@@ -2,7 +2,6 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { currentRow, recordAudit } from "../audit";
-import { scheduleCalendarSync } from "../calendar";
 import { getDb } from "../db/client";
 import { attendance, events } from "../db/schema";
 import {
@@ -125,7 +124,6 @@ export async function createEventResponse(
   await recordAudit(db, current.id, "create", "event", created!.id, null, created);
   await broadcast(c.env, { entity: "event", id: created!.id, action: "create" });
   scheduleFunnel(c, recordFirstUseSafe(db, current.id, created?.orgId ?? null));
-  scheduleCalendarSync(c, null);
   return Response.json({ event: toEvent(created!, null) }, { status: 201 });
 }
 
@@ -162,7 +160,6 @@ export async function updateEventResponse(
 
   await recordAudit(db, current.id, "update", "event", id, before, updated);
   await broadcast(c.env, { entity: "event", id, action: "update" });
-  scheduleCalendarSync(c, null);
   const visible = await visibleUserIdSet(db, current);
   return Response.json({ event: toEvent(updated, visible) });
 }
@@ -219,8 +216,6 @@ export async function attendEventResponse(
     saved,
   );
   await broadcast(c.env, { entity: "attendance", id: eventId, action: "update" });
-  // 出欠は自分のカレンダーにだけ反映する
-  scheduleCalendarSync(c, [userId]);
   return Response.json({ attendance: saved });
 }
 
@@ -248,7 +243,6 @@ eventRoutes.delete("/:id", async (c) => {
   await db.update(events).set({ deletedAt: new Date(), updatedAt: new Date() }).where(eq(events.id, id));
   await recordAudit(db, c.get("user").id, "delete", "event", id, before, null);
   await broadcast(c.env, { entity: "event", id, action: "delete" });
-  scheduleCalendarSync(c, null);
   return c.body(null, 204);
 });
 

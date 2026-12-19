@@ -67,7 +67,7 @@ async function removeGroupMembership(db: AppDb, groupId: string, userId: string)
     db.delete(taskAssignees).where(
       and(eq(taskAssignees.userId, userId), inArray(taskAssignees.taskId, groupTaskIds)),
     ),
-    // 出欠を残すと ICS フィード・Google 同期が脱退後もイベントの中身を出し続けるため消す。
+    // 出欠を残すと脱退後もイベントの回答者として残り続けるため消す。
     db.delete(attendance).where(
       and(eq(attendance.userId, userId), inArray(attendance.eventId, groupEventIds)),
     ),

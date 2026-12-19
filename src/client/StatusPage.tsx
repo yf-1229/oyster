@@ -28,7 +28,7 @@ export function StatusPage({
     ? {
         icon: <MarkEmailReadOutlinedIcon sx={{ fontSize: 30 }} />,
         title: "メールを確認してください",
-        body: "このアカウントはメール未確認です。Google でログインし直すか、確認メールを再送してください。",
+        body: "このアカウントはメール未確認です。確認メールを再送してください。",
       }
     : {
         icon: <BlockOutlinedIcon sx={{ fontSize: 30 }} />,

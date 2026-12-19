@@ -3,7 +3,8 @@ import { Box } from "@mui/material";
 import { useState } from "react";
 import { hostOf } from "../shared/files";
 
-/** 共有リンクのファビコン。取得できなければリンクアイコンを出す。 */
+/** 共有リンクのファビコン。サイト自身の /favicon.ico を直接取得し、
+ *  取得できなければリンクアイコンを出す (外部の favicon サービスは使わない)。 */
 export function LinkFavicon({ url, size = 16 }: { url: string; size?: number }) {
   const [failed, setFailed] = useState(false);
   const host = hostOf(url);
@@ -15,7 +16,7 @@ export function LinkFavicon({ url, size = 16 }: { url: string; size?: number }) 
   return (
     <Box
       component="img"
-      src={`https://www.google.com/s2/favicons?sz=32&domain=${encodeURIComponent(host)}`}
+      src={`https://${host}/favicon.ico`}
       alt=""
       onError={() => setFailed(true)}
       sx={{ width: size, height: size, border: "1px solid", borderRadius: "16px", borderColor: "divider", flexShrink: 0 }}

@@ -10,8 +10,6 @@ export type Bindings = {
   BETTER_AUTH_SECRET: string;
   OWNER_EMAIL: string;
   GUEST_EMAIL?: string;
-  GOOGLE_CLIENT_ID?: string;
-  GOOGLE_CLIENT_SECRET?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
   LLM_API_URL?: string;
