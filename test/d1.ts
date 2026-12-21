@@ -18,16 +18,16 @@ class TestStatement {
     return this;
   }
 
-  all() {
+  async all() {
     const results = this.db.prepare(this.sql).all(...(this.params as never[])) as Row[];
     return { success: true, results };
   }
 
-  raw() {
-    return this.all().results.map((row) => Object.values(row));
+  async raw() {
+    return (await this.all()).results.map((row) => Object.values(row));
   }
 
-  run() {
+  async run() {
     const result = this.db.prepare(this.sql).run(...(this.params as never[]));
     return {
       success: true,
@@ -42,7 +42,7 @@ export class TestD1 {
     return new TestStatement(this.db, sql);
   }
   async batch(statements: TestStatement[]) {
-    return statements.map((statement) => statement.all());
+    return Promise.all(statements.map((statement) => statement.all()));
   }
 }
 

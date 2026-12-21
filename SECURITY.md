@@ -41,8 +41,8 @@ Sentry (`is:unresolved`, 直近 30 日) は **0 件** だった。
 1. **チーム内の信頼モデル**: active なメンバーはタスク・決定事項・イベント・ファイルを相互に編集・削除できる。
    プランが owner 限定としているのはメンバー管理・設定・ロールバックのみ。監査ログで追跡可能。
    必要なら「作成者または owner のみ削除」に絞る。
-2. **レート制限はアイソレート単位のメモリ**。Cloudflare の複数アイソレートに分散すると実効値が緩む。
-   本格運用では D1 / KV / DO ベースの制限に置き換える。クライアント IP は
+2. **認証レート制限は `migrations/0043_auth_rate_limits.sql` で D1 共有化済み** (詳細は末尾の
+   「認証基盤の強化 (2026-12-21)」)。GUEST / UPLOAD / join は DO ベースの制限を使う。クライアント IP は
    `advanced.ipAddress.ipAddressHeaders = ["cf-connecting-ip", "x-forwarded-for"]` で解決する
    (未設定だと全ユーザーが 1 バケットを共有し、OTP 送信 5 回/5 分を奪い合って実質ログイン不能になる)。
 3. **mutation と監査ログは同一トランザクションではない**。D1 の障害時に片方だけ残る可能性がある。
@@ -108,13 +108,10 @@ Sentry (`is:unresolved`, 直近 30 日) は **0 件** だった。
   CJK PDF の抽出を通した cMap ループバックの実測は未実施 (cMap 取得失敗時は従来どおり本文なしで保存される)。
 - `npm run typecheck` / `npm test` (135 件) / `npm run build` はすべて成功。
 
-### 残存リスク (2026-11-09 時点)
+### 当時の残存リスク (2026-11-09。2026-12-21 の認証基盤の強化で解消)
 
-- better-auth のレート制限は引き続きアイソレート単位のメモリ。本格運用では Platform 側
-  `ratelimits` (GUEST/UPLOAD と同じ仕組み) を `/api/auth/*` にも適用する。
-- `sendOtpEmail` の失敗はログには出るが、better-auth がバックグラウンドタスクとして握るため
-  クライアントは「送信成功」と同じ応答になる。運用で `otp_email_failed` / `otp_email_error`
-  を監視すること。
+- 【解消済み】当時の better-auth のレート制限はアイソレート単位のメモリだった。現在は migration 0043 の D1 storage と宛先別カウンタを使う。
+- 【解消済み】当時は `sendOtpEmail` の失敗をクライアントが成功と同一に受け取れた。現在は `handleAuthRequest` が 502 を返す。
 - 公開グループ (`isPublic`) の所属者データ・アンケート CSV は全アクティブメンバーが取得できる仕様のまま。
   回答者の生データを扱うなら要件レビューを推奨。
 
@@ -256,8 +253,7 @@ Web Push・WebSocket・自動化) に集中した。以下を修正した。
   乗らないが、他テナントのオブジェクト ID と活動パターンが (接続中のクライアントに) 見える。
 - SELECT → 権限判定 → UPDATE が別クエリの箇所 (tasks など) は、同一リクエスト内の並行変更で
   判定後の行が動く競合が理論上残る。D1 は書き込みが実質直列で実害は限定的と判断。
-- レート制限は引き続きアイソレート単位のメモリ (Platform の ratelimits は DO ベースなので
-  GUEST/UPLOAD/join は大丈夫、better-auth 分は従前どおり)。
+- 【2026-12-21 で解消】当時の better-auth 分はアイソレート単位のメモリだった。現在は migration 0043 で D1 共有化済み。GUEST/UPLOAD/join は DO ベースのまま。
 
 ## オーナー権限の再設計 (2026-12-06)
 
@@ -319,3 +315,29 @@ Google ログイン・Google カレンダー連携 (OAuth 同期)・ICS フィ�
 (追加レビュー #6、一般公開前レビュー #1・#2、オーナー権限の再設計 #6 の ICS 関連部分) は、
 対象の機能ごと消滅した。リンクのファビコンも Google の favicon サービス (`google.com/s2/favicons`)
 から各サイトの `/favicon.ico` 直接取得に変え、外部サービスへのドメイン送信を無くした。
+
+## 認証基盤の強化 (2026-12-21)
+
+ログインインターフェイスから OTP・セッション・D1 保存・認可までを通しで見直した。上のレビューにある
+認証関連の「残存リスク」のうち、レート制限とメール送信失敗の記述はこの節で置き換える。
+
+| 問題 | 対応 | 回帰確認 |
+|---|---|---|
+| better-auth のレート制限が isolate 内メモリで、分散 IP では宛先単位の制限もなかった | `migrations/0043_auth_rate_limits.sql` を追加し、D1 の atomic な更新で IP + path と正規化した宛先を制限。送信 5 回 / 5 分、照合 10 回 / 5 分。超過後の窓は延長せず、カウンタは上限 + 1 で止める | `test/auth-rate-limit.test.ts`、`test/auth-http.test.ts` で分散 IP の 429 と同時更新を確認 |
+| OTP の保存形式と期限行の retention を明示していなかった | `storeOTP: "encrypted"`、5 分、誤照合 3 回を明示。毎時の cleanup で expired session / verification と 24 時間更新のない rate-limit 行を削除 | 保存値が平文・無塩 SHA-256 でないことと retention をテスト |
+| guest と owner のメール衝突、停止 guest、メール変更の認可・宛先制限が弱かった | 衝突は fail closed。共有 guest は active かつメール確認済みのときだけセッションを発行。メール変更は active かつ共有 guest 以外に限定し、現在と新規の両方の OTP と、新規宛先の送信 / 照合レート制限を必須化。制限キーは用途とユーザー ID で分離 | 衝突時は user を作らず、停止 guest はセッションを増やさず、guest は 403、分散 IP の新規宛先 6 回目は 429、片方だけの OTP は拒否 |
+| Resend の拒否や本番のメール未設定を成功応答にしうる | 送信失敗を 502 `otp_email_send_failed` へ伝搬。開発用 OTP ログは loopback の http だけに限定 | Resend 500 と未設定を 502 として確認 |
+| 未使用の auth API、制限を迂回する長いメールアドレス、大きな JSON body が露出していた | 画面が使う route だけを allowlist 公開。有効化していない汎用確認メールリンクは廃止し、旧未確認アカウントも OTP の `verify-email` に統一。正規化できないメールアドレスは 400。body は 4 KiB・JSON のみで、Content-Length が無くても streaming reader の途中で打ち切る。`get-session` は GET のみ、sign-out は空 body を許して同じ上限を適用 | 未使用 API は 404、長いメールアドレスは送信 0 件のまま 400、chunked body / type / normalize のテストを追加 |
+| 退会後も未使用 OTP が残り、旧コードで同じメールアドレスを再登録できた | 退会時の batch で sign-in / email-verification / forget-password / change-email の verification 行も lowercase の identifier で削除 | 大文字小文字が混在した旧データで未使用 OTP を発行して退会し、行が 0 件・旧コードが 400・再登録されないことを確認 |
+| 認証エラーと前ユーザーの cache を混ぜうる | 誤り・期限切れ・ロック・429・送信失敗・通信失敗を分類。401 と認証切り替えで GET cache を破棄。ログインでは古い招待 cookie を消す | `test/auth-error.test.ts` とクライアントの型検査 |
+
+受容事項: `/login` の OTP sign-in から未登録アドレスのアカウントを作れる既存仕様は、
+`docs/auth-group-redesign-plan.md` で v1 の許容事項として明示されている。招待コード cookie を載せて
+グループ参加へ進めるのは `/signup` だけに限定する。厳密な登録画面分離は別途、メール列挙耐性を含めて設計する。
+
+`npm run typecheck`、`npm test` (48 files / 462 tests)、`npm run build` は成功。Fresh DB のテストは
+`migrations/` を 0043 まで適用する。既存のローカル D1 への `npm run db:migrate` は、その前の既存
+`0035_org_scope.sql` が `tasks.org_id` の NOT NULL 制約で停止したため、`.wrangler` を削除せず未適用のまま残した。
+既存ローカルデータへの適用には別途データ修復が必要。本番 D1 への migration と deploy はここでは実行しない。
+中央 SSO / Cloudflare Access / OIDC のハイブリッド構成は
+[`../branchead/series/AUTH-HYBRID-PROPOSAL.md`](../branchead/series/AUTH-HYBRID-PROPOSAL.md) の設計提案であり、実装済みの基盤ではない。

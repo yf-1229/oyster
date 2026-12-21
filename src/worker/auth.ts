@@ -19,6 +19,10 @@ import type { Bindings } from "./types";
 const INVITE_COOKIE = "__Host-oclabo_group_invite";
 const DEV_INVITE_COOKIE = "oclabo_group_invite";
 
+// better-auth は送信コールバックの例外をログに留めるため、HTTP 経路へだけ伝搬する。
+// Request オブジェクトをキーにすることで、同時リクエスト同士の失敗を混ぜない。
+const otpSendFailures = new WeakMap<Request, unknown>();
+
 function cookieValue(headers: Headers | undefined, name: string): string | null {
   const raw = headers?.get("cookie");
   if (!raw) return null;
@@ -48,7 +52,16 @@ function escapeHtml(value: string) {
   );
 }
 
-/** ログイン・メールアドレス変更用ワンタイムコード (OTP) を送る。RESEND_API_KEY が無いときは dev ログに出す。 */
+function isLoopbackDevelopment(url: string | undefined): boolean {
+  try {
+    const parsed = new URL(url ?? "");
+    return parsed.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]", "::1"].includes(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** ログイン・メールアドレス変更用ワンタイムコード (OTP) を送る。OTP の dev ログは loopback の http だけに限定する。 */
 async function sendOtpEmail(
   env: Bindings,
   to: string,
@@ -57,6 +70,7 @@ async function sendOtpEmail(
   locale: Locale = "ja",
 ) {
   if (!env.RESEND_API_KEY) {
+    if (!isLoopbackDevelopment(env.BETTER_AUTH_URL)) throw new Error("otp_email_not_configured");
     console.log(JSON.stringify({ event: "verification_otp_dev", to, code, type }));
     return;
   }
@@ -74,8 +88,9 @@ async function sendOtpEmail(
     `<p>${translate(locale, "email.otp.disregard")}</p>`,
   ];
 
+  let res: Response;
   try {
-    const res = await fetch("https://api.resend.com/emails", {
+    res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         authorization: `Bearer ${env.RESEND_API_KEY}`,
@@ -90,20 +105,19 @@ async function sendOtpEmail(
         html: body.join(""),
       }),
     });
-
-    if (!res.ok) {
-      console.error(JSON.stringify({
-        event: "otp_email_failed",
-        status: res.status,
-        body: await res.text(),
-      }));
-    }
   } catch (error) {
     console.error(JSON.stringify({ event: "otp_email_error", message: String(error) }));
+    throw new Error("otp_email_send_failed", { cause: error });
   }
-  // 送信に失敗したことを握り潰さない。クライアントにはエラーが返り、
-  // ログには otp_email_failed / otp_email_error が残る。
-  throw new Error("otp_email_send_failed");
+
+  if (!res.ok) {
+    console.error(JSON.stringify({
+      event: "otp_email_failed",
+      status: res.status,
+      body: await res.text(),
+    }));
+    throw new Error("otp_email_send_failed");
+  }
 }
 
 function build(env: Bindings) {
@@ -124,20 +138,27 @@ function build(env: Bindings) {
       emailOTP({
         otpLength: 6,
         expiresIn: 300,
-        storeOTP: "hashed",
+        // 6 桁の OTP を無塩 SHA-256 で保存すると D1 読み取りからオフライン復元できる。
+        // BETTER_AUTH_SECRET で暗号化し、保存域だけを読んでも OTP を復元できないようにする。
+        storeOTP: "encrypted",
         // 誤照合 3 回で OTP を無効化する (better-auth 既定値を明示)。
         allowedAttempts: 3,
-        // マイ設定からのメールアドレス変更。新しいアドレスに OTP を送り、
-        // 認証してはじめて user.email を書き換える。
-        changeEmail: { enabled: true },
-        sendVerificationOTP: async ({ email, otp, type }) => {
-          // 保存済みの言語設定を使う。未登録のメール (初回) は ja。
-          const [row] = await getDb(env.DB)
-            .select({ locale: schema.user.locale })
-            .from(schema.user)
-            .where(eq(schema.user.email, email))
-            .limit(1);
-          await sendOtpEmail(env, email, otp, type, row?.locale === "en" ? "en" : "ja");
+        // マイ設定からのメールアドレス変更。現在と新しい両方のアドレスを確認し、
+        // 盗まれたセッションだけでは恒久的な乗っ取りへ昇格できないようにする。
+        changeEmail: { enabled: true, verifyCurrentEmail: true },
+        sendVerificationOTP: async ({ email, otp, type }, ctx) => {
+          try {
+            // 保存済みの言語設定を使う。未登録のメール (初回) は ja。
+            const [row] = await getDb(env.DB)
+              .select({ locale: schema.user.locale })
+              .from(schema.user)
+              .where(eq(schema.user.email, email))
+              .limit(1);
+            await sendOtpEmail(env, email, otp, type, row?.locale === "en" ? "en" : "ja");
+          } catch (error) {
+            if (ctx?.request) otpSendFailures.set(ctx.request, error);
+            throw error;
+          }
         },
       }),
     ],
@@ -156,12 +177,16 @@ function build(env: Bindings) {
     },
     rateLimit: {
       enabled: true,
+      // Workers の isolate 内 Map では分散攻撃時に上限を共有できない。
+      // migrations/0043_auth_rate_limits.sql の D1 表を全 isolate で共有する。
+      storage: "database",
       window: 60,
       max: 120,
       customRules: {
         "/email-otp/send-verification-otp": { window: 300, max: 5 },
         // OTP 照合の総当たり。allowedAttempts=3 が主防御だが、IP 単位でも絞る。
         "/sign-in/email-otp": { window: 300, max: 10 },
+        "/email-otp/verify-email": { window: 300, max: 10 },
         "/email-otp/request-email-change": { window: 300, max: 5 },
         "/email-otp/change-email": { window: 300, max: 10 },
       },
@@ -247,6 +272,20 @@ export function getAuth(env: Bindings): Auth {
   return auth;
 }
 
+/** better-auth の HTTP 応答へ、メールで握り潰された送信失敗だけを 502 として返す。 */
+export async function handleAuthRequest(env: Bindings, request: Request): Promise<Response> {
+  const response = await getAuth(env).handler(request);
+  const failed = otpSendFailures.has(request);
+  otpSendFailures.delete(request);
+  if (failed && response.status < 400) {
+    return new Response(JSON.stringify({ error: "otp_email_send_failed" }), {
+      status: 502,
+      headers: { "content-type": "application/json" },
+    });
+  }
+  return response;
+}
+
 /**
  * Password-less guest sign-in. Provisions (once) a `guest@example.com` account
  * with role `guest`, then signs in through the email-otp plugin with a
@@ -255,6 +294,9 @@ export function getAuth(env: Bindings): Auth {
 export async function signInGuest(env: Bindings): Promise<Response> {
   const auth = getAuth(env);
   const email = (env.GUEST_EMAIL ?? "guest@example.com").trim().toLowerCase();
+  const ownerEmail = env.OWNER_EMAIL?.trim().toLowerCase();
+  // 同一アドレスなら匿名 guest 経路が owner セッションを発行してしまう。設定ミスは fail closed。
+  if (ownerEmail && email === ownerEmail) throw new Error("guest_owner_email_conflict");
 
   const ctx = await auth.$context;
   let found = await ctx.internalAdapter.findUserByEmail(email);
@@ -272,6 +314,10 @@ export async function signInGuest(env: Bindings): Promise<Response> {
     found = await ctx.internalAdapter.findUserByEmail(email);
   }
   if (!found) throw new Error("guest_user_create_failed");
+  const guestUser = found.user as unknown as { emailVerified: boolean; status: string };
+  if (!guestUser.emailVerified || guestUser.status !== "active") {
+    throw new Error("guest_user_unavailable");
+  }
 
   const otp = await auth.api.createVerificationOTP({ body: { email, type: "sign-in" } });
   return auth.api.signInEmailOTP({ body: { email, otp }, asResponse: true });

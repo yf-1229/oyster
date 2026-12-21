@@ -67,9 +67,16 @@ export function App() {
       if (saved) setLocale(saved);
       setState({ kind: "user", user });
     } catch (error) {
+      if (error instanceof ApiError && error.status === 401) clearCache();
       setState(error instanceof ApiError && error.status === 401 ? { kind: "anon" } : { kind: "error" });
     }
   }, [setLocale]);
+
+  // 別アカウントの GET レスポンスを新しいセッションへ持ち越さない。
+  const onAuthenticated = useCallback(() => {
+    clearCache();
+    void load();
+  }, [load]);
 
   useEffect(() => {
     void load();
@@ -157,8 +164,8 @@ export function App() {
     if (route.name === "terms") return <LegalPage doc="terms" />;
     if (route.name === "privacy") return <LegalPage doc="privacy" />;
     if (route.name === "licenses") return <LegalPage doc="licenses" />;
-    if (route.name === "signup") return <SignupPage onAuthenticated={load} />;
-    return <LoginPage onAuthenticated={load} />;
+    if (route.name === "signup") return <SignupPage onAuthenticated={onAuthenticated} />;
+    return <LoginPage onAuthenticated={onAuthenticated} />;
   }
 
   const currentUser = state.user;

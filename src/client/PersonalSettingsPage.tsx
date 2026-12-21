@@ -14,7 +14,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import {
   DIGEST_FREQUENCIES,
   DIGEST_LABELS,
@@ -25,14 +25,19 @@ import type { SessionUser } from "../shared/tasks";
 import type { Locale } from "../shared/i18n";
 import { api } from "./api";
 import { authClient } from "./auth-client";
+import { authErrorKind } from "./auth/error";
 import { describeError } from "./errors";
 import { useLocale } from "./i18n";
 import { PageHeader } from "./PageHeader";
 
-function otpError(error: { code?: string }, fallback: string) {
-  if (error.code === "OTP_EXPIRED") return "認証コードの有効期限が切れています。再送信してください。";
-  if (error.code === "TOO_MANY_ATTEMPTS") return "試行回数が多すぎます。認証コードを再送信してください。";
-  return fallback;
+function otpError(error: { code?: string; status?: number }, fallback: string) {
+  switch (authErrorKind(error)) {
+    case "expired": return "認証コードの有効期限が切れています。再送信してください。";
+    case "tooMany": return "試行回数が多すぎます。認証コードを再送信してください。";
+    case "rateLimited": return "試行回数が上限に達しました。時間をおいてから再試行してください。";
+    case "connection": return "サーバーと通信できませんでした。接続を確認して再試行してください。";
+    default: return fallback;
+  }
 }
 
 export function PersonalSettingsPage({
@@ -359,7 +364,7 @@ export function PersonalSettingsPage({
 
 /**
  * メールアドレス変更のダイアログ。
- * 新しいメールアドレスに認証コード (OTP) を送り、認証してはじめて変更される。
+ * 現在と新しい両方のメールアドレスで OTP を確認してはじめて変更される。
  */
 function AccountEmailDialog({
   open,
@@ -372,13 +377,16 @@ function AccountEmailDialog({
   onClose: () => void;
   onEmailChanged: () => Promise<void> | void;
 }) {
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [step, setStep] = useState<"email" | "current" | "code">("email");
   const [newEmail, setNewEmail] = useState("");
+  const [currentCode, setCurrentCode] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
+  const titleId = useId();
+  const errorId = useId();
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -391,6 +399,7 @@ function AccountEmailDialog({
     if (!open) return;
     setStep("email");
     setNewEmail("");
+    setCurrentCode("");
     setCode("");
     setError(null);
     setNotice(null);
@@ -400,19 +409,28 @@ function AccountEmailDialog({
   const normalized = newEmail.trim().toLowerCase();
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized);
 
-  async function sendCode() {
+  async function sendCurrentCode() {
     setBusy(true);
     setError(null);
-    const result = await authClient.emailOtp.requestEmailChange({ newEmail: normalized });
-    setBusy(false);
-    if (result.error) {
-      setError("認証コードを送信できませんでした。時間をおいて再試行してください。");
-      return;
+    setNotice(null);
+    try {
+      const result = await authClient.emailOtp.sendVerificationOtp({
+        email: currentEmail,
+        type: "email-verification",
+      });
+      if (result.error) {
+        setError(otpError(result.error, "認証コードを送信できませんでした。時間をおいて再試行してください。"));
+        return;
+      }
+      setStep("current");
+      setCurrentCode("");
+      setResendIn(60);
+      setNotice(`${currentEmail} に認証コードを送信しました。5分以内に入力してください。`);
+    } catch {
+      setError("サーバーと通信できませんでした。接続を確認して再試行してください。");
+    } finally {
+      setBusy(false);
     }
-    setStep("code");
-    setCode("");
-    setResendIn(60);
-    setNotice(`${normalized} に認証コードを送信しました。5分以内に入力してください。`);
   }
 
   async function submitEmailStep() {
@@ -421,107 +439,182 @@ function AccountEmailDialog({
       setError("現在のメールアドレスと同じです。");
       return;
     }
-    await sendCode();
+    await sendCurrentCode();
+  }
+
+  async function requestNewCode() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await authClient.emailOtp.requestEmailChange({
+        newEmail: normalized,
+        otp: currentCode.trim(),
+      });
+      if (result.error) {
+        setError(otpError(result.error, "現在のアドレスを確認できませんでした。認証コードを確認してください。"));
+        return;
+      }
+      setStep("code");
+      setCode("");
+      setResendIn(60);
+      setNotice(`${normalized} に認証コードを送信しました。5分以内に入力してください。`);
+    } catch {
+      setError("サーバーと通信できませんでした。接続を確認して再試行してください。");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function verifyCode() {
     setBusy(true);
     setError(null);
-    const result = await authClient.emailOtp.changeEmail({ newEmail: normalized, otp: code.trim() });
-    if (result.error) {
+    setNotice(null);
+    try {
+      const result = await authClient.emailOtp.changeEmail({ newEmail: normalized, otp: code.trim() });
+      if (result.error) {
+        setError(otpError(result.error, "変更できませんでした。認証コードを確認してください。"));
+        return;
+      }
+      await onEmailChanged();
+      onClose();
+    } catch {
+      setError("変更を確認できませんでした。時間をおいて再試行してください。");
+    } finally {
       setBusy(false);
-      setError(otpError(result.error, "変更できませんでした。認証コードを確認してください。"));
-      return;
     }
-    await onEmailChanged();
-    setBusy(false);
-    onClose();
   }
 
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (step === "email") void submitEmailStep();
+    else if (step === "current") void requestNewCode();
+    else void verifyCode();
+  }
+
+  const stepNumber = step === "email" ? 1 : step === "current" ? 2 : 3;
   return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>メールアドレスを変更</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 0.5 }}>
-          {error && <Alert severity="error">{error}</Alert>}
-          {notice && <Alert severity="success">{notice}</Alert>}
-          {step === "email" ? (
-            <>
-              <Typography variant="body2" color="text.secondary">
-                新しいメールアドレスを入力してください。そのアドレスに認証コードを送り、
-                認証してはじめて変更されます。
-              </Typography>
-              <TextField
-                label="新しいメールアドレス"
-                type="email"
-                value={newEmail}
-                onChange={(event) => setNewEmail(event.target.value)}
-                autoFocus
-                fullWidth
-                error={newEmail.length > 0 && !emailValid}
-                helperText={
-                  newEmail.length > 0 && !emailValid ? "メールアドレスの形式が正しくありません" : ""
-                }
-              />
-            </>
-          ) : (
-            <>
-              <Typography variant="body2" color="text.secondary">
-                {normalized} 宛に送信した認証コードを入力してください。
-              </Typography>
-              <TextField
-                label="認証コード (6桁)"
-                value={code}
-                onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                autoFocus
-                fullWidth
-                slotProps={{ htmlInput: { pattern: "[0-9]*", inputMode: "numeric" } }}
-              />
-              <Button
-                onClick={() => void sendCode()}
-                disabled={busy || resendIn > 0}
-                sx={{ color: "text.secondary", alignSelf: "flex-start" }}
-              >
-                {resendIn > 0 ? `認証コードを再送信 (${resendIn}秒)` : "認証コードを再送信"}
-              </Button>
-              <Button
-                onClick={() => {
-                  setStep("email");
-                  setError(null);
-                  setNotice(null);
-                }}
-                sx={{ color: "text.secondary", alignSelf: "flex-start" }}
-              >
-                メールアドレスを入力し直す
-              </Button>
-            </>
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={busy} sx={{ color: "text.secondary" }}>
-          キャンセル
-        </Button>
-        {step === "email" ? (
-          <Button
-            variant="contained"
-            disabled={busy || !emailValid}
-            onClick={() => void submitEmailStep()}
-          >
-            認証コードを送信
+    <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="sm" aria-labelledby={titleId}>
+      <Box component="form" onSubmit={submit}>
+        <DialogTitle id={titleId}>メールアドレスを変更</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 0.5 }}>
+            <Typography variant="caption" color="text.secondary" role="status">
+              手順 {stepNumber} / 3
+            </Typography>
+            {error && <Alert id={errorId} severity="error" role="alert">{error}</Alert>}
+            {notice && <Alert severity="success" role="status" aria-live="polite">{notice}</Alert>}
+            {step === "email" && (
+              <>
+                <Typography variant="body2" color="text.secondary">
+                  新しいメールアドレスを入力してください。次に、現在のアドレスで本人確認します。
+                </Typography>
+                <TextField
+                  label="新しいメールアドレス"
+                  name="new-email"
+                  type="email"
+                  value={newEmail}
+                  onChange={(event) => setNewEmail(event.target.value)}
+                  autoComplete="email"
+                  autoFocus
+                  required
+                  fullWidth
+                  error={newEmail.length > 0 && !emailValid}
+                  helperText={newEmail.length > 0 && !emailValid ? "メールアドレスの形式が正しくありません" : ""}
+                  slotProps={{
+                    htmlInput: {
+                      spellCheck: false,
+                      autoCapitalize: "none",
+                      enterKeyHint: "next",
+                      "aria-invalid": Boolean(error),
+                      "aria-describedby": error ? errorId : undefined,
+                    },
+                  }}
+                />
+              </>
+            )}
+            {step === "current" && (
+              <>
+                <Typography variant="body2" color="text.secondary">
+                  {currentEmail} 宛に送信した認証コードを入力してください。
+                </Typography>
+                <TextField
+                  label="現在のアドレスの認証コード (6桁)"
+                  name="current-otp"
+                  value={currentCode}
+                  onChange={(event) => setCurrentCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  required
+                  fullWidth
+                  slotProps={{
+                    htmlInput: {
+                      pattern: "[0-9]{6}",
+                      inputMode: "numeric",
+                      enterKeyHint: "next",
+                      "aria-invalid": Boolean(error),
+                      "aria-describedby": error ? errorId : undefined,
+                    },
+                  }}
+                />
+                <Button
+                  type="button"
+                  onClick={() => void sendCurrentCode()}
+                  disabled={busy || resendIn > 0}
+                  sx={{ color: "text.secondary", alignSelf: "flex-start" }}
+                >
+                  {resendIn > 0 ? `認証コードを再送信 (${resendIn}秒)` : "認証コードを再送信"}
+                </Button>
+              </>
+            )}
+            {step === "code" && (
+              <>
+                <Typography variant="body2" color="text.secondary">
+                  {normalized} 宛に送信した認証コードを入力してください。
+                </Typography>
+                <TextField
+                  label="新しいアドレスの認証コード (6桁)"
+                  name="new-otp"
+                  value={code}
+                  onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  required
+                  fullWidth
+                  slotProps={{
+                    htmlInput: {
+                      pattern: "[0-9]{6}",
+                      inputMode: "numeric",
+                      enterKeyHint: "done",
+                      "aria-invalid": Boolean(error),
+                      "aria-describedby": error ? errorId : undefined,
+                    },
+                  }}
+                />
+                <Button
+                  type="button"
+                  onClick={() => void sendCurrentCode()}
+                  disabled={busy}
+                  sx={{ color: "text.secondary", alignSelf: "flex-start" }}
+                >
+                  現在のアドレスの確認からやり直す
+                </Button>
+              </>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button type="button" onClick={onClose} disabled={busy} sx={{ color: "text.secondary" }}>
+            キャンセル
           </Button>
-        ) : (
-          <Button
-            variant="contained"
-            disabled={busy || code.length !== 6}
-            onClick={() => void verifyCode()}
-          >
-            認証して変更
+          <Button type="submit" variant="contained" disabled={busy}>
+            {step === "email" ? "現在のアドレスにコードを送信" : step === "current" ? "新しいアドレスにコードを送信" : "認証して変更"}
           </Button>
-        )}
-      </DialogActions>
+        </DialogActions>
+      </Box>
     </Dialog>
   );
 }

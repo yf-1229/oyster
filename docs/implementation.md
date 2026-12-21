@@ -4,17 +4,28 @@
 仕様は [`../plan.md`](../plan.md)、振る舞いの保証は [`features.md`](./features.md)、
 使い方は [`guide/`](./guide/README.md) が正。ここは開発者が実装を読むときの索引。
 
-## 登録と承認
+## 登録と参加
 
-1. メールアドレス (OTP) で登録する。届いたコードで本人確認する。
-2. 初回ログイン後、オンボーディングで「組織を作成」または「招待コードで参加」を選ぶ。
-   作成した人は Admin 役職で `active` になる。コード参加は `pending` になり、Admin の承認後に `active`。
-3. Admin はメンバータブから承認・停止・役職の割当ができる。停止中は API が 403。
-4. マイ設定からメールアドレスの変更ができる。新しいメールアドレスに届く
-   認証コード (OTP) での本人確認が必要。
+1. `/signup` と `/login` はどちらもメールアドレスと 6 桁の OTP だけを使う。パスワードとソーシャルログインはない。
+2. 新規登録は `guest` / `active` で、個人組織は作らない。グループ 0 件の `/home` から「グループを作成」か「招待コードで参加」で始める。
+3. 招待コードで参加すると `group_members.status=pending` になり、グループの `manage` が承認すると `active` になる。
+4. マイ設定のメールアドレス変更は、現在のアドレスと新しいアドレスの両方への OTP を必須にする。
+5. 旧データのメール未確認アカウントは、状態画面から `email-verification` OTP を送信し、`/email-otp/verify-email` で再確認できる。
+
+v1 では、better-auth の OTP sign-in が登録を兼ねるため、`/login` から未登録アドレスのアカウントが作られる既存仕様を許容する
+([`auth-group-redesign-plan.md`](./auth-group-redesign-plan.md) の保留事項)。招待コードを cookie に載せるのは `/signup` だけに限定する。
 
 `OWNER_EMAIL` のアカウントは初回ログイン時に `owner` / `active` になる。
 セッションは 30 日間保持され、利用のたびに延長される。共有端末ではログアウトすること。
+
+### 認証の防御
+
+- OTP は 5 分で失効し、誤照合 3 回で無効化する。D1 には平文や無塩 SHA-256 ではなく、`BETTER_AUTH_SECRET` で暗号化して保存する。
+- `migrations/0043_auth_rate_limits.sql` の `rateLimit` を better-auth とアプリ前段で共有する。IP + path に加えて、OTP 送信は正規化した宛先 + type で 5 回 / 5 分、ログインとメール確認の照合は宛先で 10 回 / 5 分に制限する。メール変更も、現在のアドレスの照合、新規宛先への送信 5 回 / 5 分、新規宛先の照合 10 回 / 5 分をそれぞれ制限する。キーは用途とユーザー ID で分け、公開ログインや他ユーザーのカウンタと衝突させない。分散 IP でも宛先別のカウンタは共有される。
+- 公開する auth route は画面が使うものだけに限定する。password reset や汎用の account API、有効化していない確認メールリンクは公開しない。正規化できないメールアドレスは制限をスキップせず 400 にする。JSON body は 4 KiB までで、Content-Length が無い chunked request も読み取り途中で打ち切る。`get-session` は GET のみ、sign-out は空 body を許しつつ同じ上限を適用する。
+- Resend の拒否・例外・本番のメール未設定は 502 とし、送信成功と偽らない。開発用 OTP のログは loopback の http 開発サーバーだけに出す。
+- 毎時の scheduled handler で、期限切れの session / verification と、24 時間更新されていない rate-limit 行を削除する。退会時にも未使用の OTP / メール変更 verification を lowercase の identifier で削除し、旧データの大文字小文字があっても旧コードでの再登録を防ぐ。共有 guest は `active` かつメール確認済みのときだけセッションを発行する。
+- 401 と認証状態の切り替えでは、前ユーザーの GET cache と画面状態を破棄する。OTP の誤り・期限切れ・ロック・429・送信失敗・通信失敗は別々に表示する。
 
 ## ロールと画面構成
 

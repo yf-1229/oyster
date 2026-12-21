@@ -82,6 +82,15 @@ export const verification = sqliteTable("verification", {
   updatedAt: integer("updated_at", { mode: "timestamp" }),
 });
 
+/** better-auth とアプリ前段の認証レート制限で共有する、D1 上の原子的カウンタ。 */
+export const rateLimit = sqliteTable("rateLimit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  /** Unix time (ms)。better-auth の database storage と同じ列名・単位。 */
+  lastRequest: integer("lastRequest").notNull(),
+});
+
 /**
  * 内部のテナント境界。UI / API には出さず、1 グループ 1 組織で自動的に作る。
  * 行単位の org_id フィルタとテナント分離だけに使う。

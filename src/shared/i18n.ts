@@ -56,6 +56,14 @@ export const MESSAGES = {
     en: "Too many attempts. Please send a new verification code.",
   },
   "auth.wrongCode": { ja: "認証コードが違います。", en: "The verification code is incorrect." },
+  "auth.rateLimited": {
+    ja: "試行回数が上限に達しました。時間をおいてから再試行してください。",
+    en: "Too many requests. Please wait before trying again.",
+  },
+  "auth.connectionFailed": {
+    ja: "サーバーと通信できませんでした。接続を確認して再試行してください。",
+    en: "Couldn't reach the server. Check your connection and try again.",
+  },
   "auth.codeLabel": { ja: "認証コード (6桁)", en: "Verification code (6 digits)" },
   "auth.codeSentTo": { ja: "{email} 宛に送信しました", en: "Sent to {email}" },
   "auth.login": { ja: "ログイン", en: "Log in" },

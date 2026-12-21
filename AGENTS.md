@@ -17,6 +17,7 @@ Cloudflare Workers + React (Vite) + D1 の単一アプリ。仕様は `plan.md`�
 - `compatibility_date` を上げると workerd が未対応で dev が起動しない。現在は `2026-11-03`。
 - ローカル D1 の実体は `.wrangler/state/v3/d1`。リセットは `.wrangler` 削除後に `npm run db:migrate`。
 - better-auth のテーブル名は単数 (`user` / `session` / `account` / `verification`)。スキーマ変更時は `src/worker/db/schema.ts` と `migrations/` を同時に更新する。
+- 認証レート制限は `migrations/0043_auth_rate_limits.sql` の D1 `rateLimit` を使う (better-auth は `storage: "database"`、アプリ前段も宛先別に制限)。isolate 内メモリへ戻さない。OTP は暗号化保存、5 分・誤照合 3 回。詳細は `docs/implementation.md`「認証の防御」。
 - 認証はメール OTP (ワンタイムコード) のみ。パスワードもソーシャルログインも廃止。取得はメールのみ（名前はメールのローカル部）。ログインは `/login`、新規登録は `/signup` に分かれ、招待コードを cookie (`oclabo_group_invite`) に載せるのは `/signup` だけ。`emailVerified` かつ `user.status=active` なら誰でもアプリ API を使える (グループ未所属でも可)。
 - 担当者・メンション候補は `GET /api/members`。`groupId` でそのグループ、省略で参加中グループの和集合
   (`MemberSummary`)。ボード / 予定 / 自動化の候補はここから取る。

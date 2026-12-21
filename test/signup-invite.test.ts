@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, test, vi } from "vitest";
 import { getAuth } from "../src/worker/auth";
 import type { Bindings } from "../src/worker/types";
@@ -28,24 +29,43 @@ async function signUp({
     BETTER_AUTH_URL: baseUrl,
     BETTER_AUTH_SECRET: "x".repeat(32),
     OWNER_EMAIL: OWNER,
+    RESEND_API_KEY: "test-resend-key",
+    EMAIL_FROM: "Oyster <otp@example.com>",
   } as unknown as Bindings;
   const auth = getAuth(env);
 
-  const logs: string[] = [];
-  const log = vi.spyOn(console, "log").mockImplementation((value) => {
-    logs.push(String(value));
-  });
-  await auth.api.sendVerificationOTP({ body: { email: "new@example.com", type: "sign-in" } });
-  log.mockRestore();
-  const otp = JSON.parse(logs.find((line) => line.includes("verification_otp_dev"))!).code as string;
+  let otp = "";
+  vi.stubGlobal("fetch", vi.fn(async (_input: unknown, init?: RequestInit) => {
+    const payload = JSON.parse(String(init?.body)) as { html?: string };
+    const code = payload.html?.match(/letter-spacing: 0\.2em;">(\d{6})</)?.[1];
+    if (!code) throw new Error("otp_not_found_in_mail");
+    otp = code;
+    return new Response(JSON.stringify({ id: "test-email" }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  }));
 
-  const headers = new Headers();
-  if (code) headers.set("cookie", `${cookieName}=${code}`);
-  await auth.api.signInEmailOTP({
-    body: { email: "new@example.com", otp },
-    headers,
-  });
-  return raw;
+  try {
+    await auth.api.sendVerificationOTP({ body: { email: "new@example.com", type: "sign-in" } });
+    if (!otp) throw new Error("otp_mail_not_sent");
+    const stored = raw
+      .prepare("SELECT value FROM verification WHERE identifier = ?")
+      .get("sign-in-otp-new@example.com") as { value: string };
+    const unsaltedSha256 = createHash("sha256").update(otp).digest("base64url");
+    expect(stored.value).not.toContain(otp);
+    expect(stored.value).not.toBe(`${unsaltedSha256}:0`);
+
+    const headers = new Headers();
+    if (code) headers.set("cookie", `${cookieName}=${code}`);
+    await auth.api.signInEmailOTP({
+      body: { email: "new@example.com", otp },
+      headers,
+    });
+    return raw;
+  } finally {
+    vi.unstubAllGlobals();
+  }
 }
 
 function newUser(raw: ReturnType<typeof newDatabase>) {

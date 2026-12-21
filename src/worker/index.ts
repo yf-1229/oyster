@@ -1,7 +1,16 @@
-import { eq, sql } from "drizzle-orm";
-import { Hono } from "hono";
+import { eq, like, or, sql } from "drizzle-orm";
+import { Hono, type Context } from "hono";
 import { getCookie } from "hono/cookie";
-import { getAuth, signInGuest } from "./auth";
+import { getAuth, handleAuthRequest, signInGuest } from "./auth";
+import { cleanupAuthRows } from "./auth-cleanup";
+import { consumeAuthRateLimit } from "./auth-rate-limit";
+import {
+  authRequestErrorResponse,
+  normalizedAuthEmail,
+  parseAuthRequest,
+  publicOtpType,
+  type ParsedAuthRequest,
+} from "./auth-request";
 import { recordAudit } from "./audit";
 import { getDb } from "./db/client";
 import {
@@ -14,6 +23,7 @@ import {
   taskAssignees,
   user,
   userApiTokens,
+  verification,
 } from "./db/schema";
 import { requireSession, requireUser } from "./middleware";
 import { broadcast } from "./realtime";
@@ -63,6 +73,20 @@ export { TeamRoom } from "./room";
 
 const app = new Hono<App>();
 
+async function withAuthBody(
+  c: Context<App>,
+  handler: (parsed: ParsedAuthRequest) => Promise<Response>,
+  options: { allowEmpty?: boolean } = {},
+): Promise<Response> {
+  try {
+    return await handler(await parseAuthRequest(c.req.raw, options));
+  } catch (error) {
+    const response = authRequestErrorResponse(error);
+    if (response) return response;
+    throw error;
+  }
+}
+
 app.use("/api/*", securityHeaders, verifyOrigin);
 
 app.get("/api/health", (c) =>
@@ -82,23 +106,54 @@ for (const path of [
   "/api/auth/email-otp/request-email-change",
   "/api/auth/email-otp/change-email",
 ]) {
-  app.on("POST", path, async (c) => {
-    const session = await getAuth(c.env).api.getSession({ headers: c.req.raw.headers });
-    if (!session) return c.json({ error: "unauthorized" }, 401);
-    const user = session.user as unknown as { emailVerified: boolean; status: string };
-    if (!user.emailVerified || user.status === "suspended") {
-      return c.json({ error: "forbidden" }, 403);
-    }
-    return getAuth(c.env).handler(c.req.raw);
-  });
+  app.on("POST", path, async (c) =>
+    withAuthBody(c, async ({ request, body }) => {
+      const session = await getAuth(c.env).api.getSession({ headers: request.headers });
+      if (!session) return c.json({ error: "unauthorized" }, 401);
+      const user = session.user as unknown as { email: string; emailVerified: boolean; status: string };
+      const guestEmail = (c.env.GUEST_EMAIL ?? "guest@example.com").trim().toLowerCase();
+      const preview = user.email.trim().toLowerCase() === guestEmail;
+      if (!user.emailVerified || user.status !== "active" || preview) {
+        return c.json({ error: "forbidden" }, 403);
+      }
+      const newEmail = normalizedAuthEmail(body, "newEmail");
+      if (!newEmail) return c.json({ error: "invalid_email" }, 400);
+      const check = async (key: string, max: number) => {
+        const limit = await consumeAuthRateLimit(getDb(c.env.DB), key, 300, max);
+        return limit.allowed
+          ? null
+          : c.json({ error: "rate_limited" }, 429, { "Retry-After": String(limit.retryAfter) });
+      };
+      if (path.endsWith("request-email-change")) {
+        const currentEmail = user.email.trim().toLowerCase();
+        const currentLimited = await check(`otp-verify:email-change-current:${session.user.id}:${currentEmail}`, 10);
+        if (currentLimited) return currentLimited;
+        const sendLimited = await check(`otp-send:change-email:${session.user.id}:${newEmail}`, 5);
+        if (sendLimited) return sendLimited;
+      } else {
+        const verifyLimited = await check(`otp-verify:change-email:${session.user.id}:${newEmail}`, 10);
+        if (verifyLimited) return verifyLimited;
+      }
+      return handleAuthRequest(c.env, request);
+    }),
+  );
 }
 
-// OTP の認証開始をファネルに記録する。記録はレスポンス後 (waitUntil) で、
-// 認証自体の成否には影響させない。匿名 id は site-visit が置いた短命 cookie だけ。
-for (const path of ["/api/auth/email-otp/send-verification-otp"]) {
-  app.post(path, async (c) => {
-    const response = await getAuth(c.env).handler(c.req.raw);
-    if (response.status < 400) {
+// OTP 送信は宛先別にも D1 で制限する。IP を分散しても同じ宛先への連打を止める。
+// 公開する type はパスワードを復活させない sign-in / email-verification だけ。
+app.post("/api/auth/email-otp/send-verification-otp", async (c) =>
+  withAuthBody(c, async ({ request, body }) => {
+    const type = publicOtpType(body);
+    if (!type) return c.json({ error: "invalid_otp_type" }, 400);
+    const email = normalizedAuthEmail(body);
+    if (!email) return c.json({ error: "invalid_email" }, 400);
+    const limit = await consumeAuthRateLimit(getDb(c.env.DB), `otp-send:${type}:${email}`, 300, 5);
+    if (!limit.allowed) {
+      return c.json({ error: "rate_limited" }, 429, { "Retry-After": String(limit.retryAfter) });
+    }
+    const response = await handleAuthRequest(c.env, request);
+    // 認証開始をファネルに記録する。記録はレスポンス後 (waitUntil) で、認証自体の成否には影響させない。
+    if (type === "sign-in" && response.status < 400) {
       scheduleFunnel(
         c,
         recordFunnelEventSafe(getDb(c.env.DB), {
@@ -108,10 +163,30 @@ for (const path of ["/api/auth/email-otp/send-verification-otp"]) {
       );
     }
     return response;
-  });
+  }),
+);
+
+// 照合も宛先別に制限し、分散 IP でも同じアカウントへ 10 回 / 5 分を超えさせない。
+// verify-email は旧データの未確認アカウントが StatusPage で使う。sign-in とは OTP の type が違う。
+for (const path of ["/api/auth/sign-in/email-otp", "/api/auth/email-otp/verify-email"]) {
+  app.post(path, async (c) =>
+    withAuthBody(c, async ({ request, body }) => {
+      const email = normalizedAuthEmail(body);
+      if (!email) return c.json({ error: "invalid_email" }, 400);
+      const limit = await consumeAuthRateLimit(getDb(c.env.DB), `otp-verify:${email}`, 300, 10);
+      if (!limit.allowed) {
+        return c.json({ error: "rate_limited" }, 429, { "Retry-After": String(limit.retryAfter) });
+      }
+      return handleAuthRequest(c.env, request);
+    }),
+  );
 }
 
-app.on(["GET", "POST"], "/api/auth/*", (c) => getAuth(c.env).handler(c.req.raw));
+// 画面が使う経路だけを公開し、未使用の password reset / 汎用 account API を露出しない。
+app.get("/api/auth/get-session", (c) => handleAuthRequest(c.env, c.req.raw));
+app.post("/api/auth/sign-out", (c) =>
+  withAuthBody(c, ({ request }) => handleAuthRequest(c.env, request), { allowEmpty: true }),
+);
 
 app.get("/api/me", requireSession, (c) => c.json({ user: c.get("user") }));
 
@@ -172,8 +247,16 @@ app.delete("/api/me", requireUser, async (c) => {
     .returning();
   if (!updated) return c.json({ error: "not_found" }, 404);
 
+  // OTP identifier は依頼時の lowercase email で作られる。旧データの大文字小文字にも合わせる。
+  const otpEmail = current.email.trim().toLowerCase();
   await db.batch([
     db.delete(session).where(eq(session.userId, me.id)),
+    db.delete(verification).where(or(
+      eq(verification.identifier, `sign-in-otp-${otpEmail}`),
+      eq(verification.identifier, `email-verification-otp-${otpEmail}`),
+      eq(verification.identifier, `forget-password-otp-${otpEmail}`),
+      like(verification.identifier, `change-email-otp-${me.id}:%`),
+    )),
     db.delete(account).where(eq(account.userId, me.id)),
     db.delete(notifications).where(eq(notifications.userId, me.id)),
     db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, me.id)),
@@ -284,6 +367,13 @@ export default {
         .then(() => console.log(JSON.stringify({ event: "funnel_cleanup" })))
         .catch((error) =>
           console.error(JSON.stringify({ event: "funnel_cleanup_failed", message: String(error) })),
+        ),
+    );
+    ctx.waitUntil(
+      cleanupAuthRows(getDb(env.DB))
+        .then(() => console.log(JSON.stringify({ event: "auth_cleanup" })))
+        .catch((error) =>
+          console.error(JSON.stringify({ event: "auth_cleanup_failed", message: String(error) })),
         ),
     );
   },

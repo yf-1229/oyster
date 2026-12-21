@@ -1,7 +1,8 @@
 import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { authClient } from "../auth-client";
 import { useLocale } from "../i18n";
+import { authErrorMessageKey } from "./error";
 
 /**
  * グループ招待コードはアカウント作成時 (better-auth の hook) にだけ読む。
@@ -37,6 +38,7 @@ export function EmailOtpForm({
   onAuthenticated: () => void;
 }) {
   const { t } = useLocale();
+  const errorId = useId();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   // ?invite=<code> の紹介リンクと手入力の両方を受ける (新規登録のみ)。
@@ -49,7 +51,9 @@ export function EmailOtpForm({
 
   const isSignup = mode === "signup";
   const remember = () => {
+    // ログイン経路で前の登録の招待 cookie を消費しない。
     if (isSignup) rememberInvite(invite);
+    else rememberInvite("");
   };
 
   useEffect(() => {
@@ -71,7 +75,7 @@ export function EmailOtpForm({
     });
     setBusy(false);
     if (result.error) {
-      setError(t("auth.sendFailed"));
+      setError(t(authErrorMessageKey(result.error, "sendFailed")));
       return;
     }
     setCode("");
@@ -92,13 +96,7 @@ export function EmailOtpForm({
     });
     setBusy(false);
     if (result.error) {
-      if (result.error.code === "OTP_EXPIRED") {
-        setError(t("auth.expired"));
-      } else if (result.error.code === "TOO_MANY_ATTEMPTS") {
-        setError(t("auth.tooMany"));
-      } else {
-        setError(t("auth.wrongCode"));
-      }
+      setError(t(authErrorMessageKey(result.error)));
       return;
     }
     // 使い終わったコードは消す (次の新規登録に持ち越さない)。
@@ -109,12 +107,12 @@ export function EmailOtpForm({
   return (
     <>
       {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
+        <Alert id={errorId} severity="error" role="alert" sx={{ mb: 2 }}>
           {error}
         </Alert>
       )}
       {notice && (
-        <Alert severity="success" sx={{ mb: 2 }}>
+        <Alert severity="success" role="status" aria-live="polite" sx={{ mb: 2 }}>
           {notice}
         </Alert>
       )}
@@ -124,6 +122,7 @@ export function EmailOtpForm({
           <Stack spacing={2}>
             <TextField
               label={t("auth.codeLabel")}
+              name="otp"
               value={code}
               onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
               inputMode="numeric"
@@ -131,7 +130,15 @@ export function EmailOtpForm({
               autoFocus
               required
               fullWidth
-              slotProps={{ htmlInput: { pattern: "[0-9]*", inputMode: "numeric" } }}
+              slotProps={{
+                htmlInput: {
+                  pattern: "[0-9]*",
+                  inputMode: "numeric",
+                  enterKeyHint: "done",
+                  "aria-invalid": Boolean(error),
+                  "aria-describedby": error ? errorId : undefined,
+                },
+              }}
               helperText={t("auth.codeSentTo", { email })}
             />
             <Button
@@ -144,6 +151,7 @@ export function EmailOtpForm({
               {isSignup ? t("auth.signup") : t("auth.login")}
             </Button>
             <Button
+              type="button"
               onClick={() => void sendCode()}
               disabled={busy || resendIn > 0}
               sx={{ color: "text.secondary" }}
@@ -151,6 +159,7 @@ export function EmailOtpForm({
               {resendIn > 0 ? t("auth.resendIn", { seconds: resendIn }) : t("auth.resend")}
             </Button>
             <Button
+              type="button"
               onClick={() => {
                 setSent(false);
                 setCode("");
@@ -168,17 +177,28 @@ export function EmailOtpForm({
           <Stack spacing={2}>
             <TextField
               label={t("auth.emailLabel")}
+              name="email"
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              autoComplete="email"
+              autoComplete={isSignup ? "email" : "username"}
               autoFocus
               required
               fullWidth
+              slotProps={{
+                htmlInput: {
+                  spellCheck: false,
+                  autoCapitalize: "none",
+                  enterKeyHint: "next",
+                  "aria-invalid": Boolean(error),
+                  "aria-describedby": error ? errorId : undefined,
+                },
+              }}
             />
             {isSignup && (
               <TextField
                 label={t("auth.inviteLabel")}
+                name="invite"
                 value={invite}
                 onChange={(event) => setInvite(event.target.value.toUpperCase())}
                 autoComplete="off"

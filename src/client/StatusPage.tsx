@@ -1,9 +1,11 @@
 import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
 import MarkEmailReadOutlinedIcon from "@mui/icons-material/MarkEmailReadOutlined";
-import { Alert, Box, Button, Stack, Typography } from "@mui/material";
-import { useState } from "react";
+import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
+import { useId, useState, type FormEvent } from "react";
 import type { SessionUser } from "../shared/tasks";
 import { authClient } from "./auth-client";
+import { authErrorMessageKey } from "./auth/error";
+import { useLocale } from "./i18n";
 
 /**
  * メール未確認 / アカウント停止中 / 承認待ち (旧データ) のときに表示する。
@@ -18,9 +20,13 @@ export function StatusPage({
   onLogout: () => void;
   onRefresh: () => void;
 }) {
+  const { t } = useLocale();
+  const errorId = useId();
   const [notice, setNotice] = useState<string | null>(null);
   const [noticeKind, setNoticeKind] = useState<"ok" | "error">("ok");
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [code, setCode] = useState("");
 
   const unverified = !user.emailVerified;
 
@@ -28,7 +34,7 @@ export function StatusPage({
     ? {
         icon: <MarkEmailReadOutlinedIcon sx={{ fontSize: 30 }} />,
         title: "メールを確認してください",
-        body: "このアカウントはメール未確認です。確認メールを再送してください。",
+        body: "このアカウントはメール未確認です。確認コードを送信して本人確認してください。",
       }
     : {
         icon: <BlockOutlinedIcon sx={{ fontSize: 30 }} />,
@@ -38,15 +44,35 @@ export function StatusPage({
 
   async function resend() {
     setBusy(true);
-    const result = await authClient.sendVerificationEmail({
+    setNotice(null);
+    const result = await authClient.emailOtp.sendVerificationOtp({
       email: user.email,
-      callbackURL: window.location.origin,
+      type: "email-verification",
     });
     setBusy(false);
-    setNotice(
-      result.error ? "送信できませんでした。時間をおいて再試行してください。" : "確認メールを送信しました。",
-    );
-    setNoticeKind(result.error ? "error" : "ok");
+    if (result.error) {
+      setNotice(t(authErrorMessageKey(result.error, "sendFailed")));
+      setNoticeKind("error");
+      return;
+    }
+    setCode("");
+    setSent(true);
+    setNotice(t("auth.sentNotice", { email: user.email }));
+    setNoticeKind("ok");
+  }
+
+  async function verify(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setNotice(null);
+    const result = await authClient.emailOtp.verifyEmail({ email: user.email, otp: code.trim() });
+    setBusy(false);
+    if (result.error) {
+      setNotice(t(authErrorMessageKey(result.error)));
+      setNoticeKind("error");
+      return;
+    }
+    onRefresh();
   }
 
   return (
@@ -77,24 +103,67 @@ export function StatusPage({
         </Typography>
 
         {notice && (
-          <Alert severity={noticeKind === "error" ? "error" : "success"} sx={{ mb: 2, textAlign: "left" }}>
+          <Alert
+            id={noticeKind === "error" ? errorId : undefined}
+            severity={noticeKind === "error" ? "error" : "success"}
+            role={noticeKind === "error" ? "alert" : "status"}
+            aria-live={noticeKind === "error" ? "assertive" : "polite"}
+            sx={{ mb: 2, textAlign: "left" }}
+          >
             {notice}
           </Alert>
         )}
 
-        <Stack spacing={1.5}>
-          <Button variant="contained" size="large" onClick={onRefresh} sx={{ height: 44 }}>
-            状態を再確認
-          </Button>
-          {unverified && (
-            <Button onClick={resend} disabled={busy} sx={{ color: "text.secondary" }}>
-              確認メールを再送
+        {unverified && sent ? (
+          <Box component="form" onSubmit={verify}>
+            <Stack spacing={1.5}>
+              <TextField
+                label={t("auth.codeLabel")}
+                name="otp"
+                value={code}
+                onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                autoFocus
+                required
+                fullWidth
+                slotProps={{
+                  htmlInput: {
+                    pattern: "[0-9]*",
+                    inputMode: "numeric",
+                    enterKeyHint: "done",
+                    "aria-invalid": noticeKind === "error",
+                    "aria-describedby": noticeKind === "error" && notice ? errorId : undefined,
+                  },
+                }}
+                helperText={t("auth.codeSentTo", { email: user.email })}
+              />
+              <Button type="submit" variant="contained" disabled={busy || code.length !== 6}>
+                メールを確認
+              </Button>
+              <Button type="button" onClick={() => void resend()} disabled={busy} sx={{ color: "text.secondary" }}>
+                {t("auth.resend")}
+              </Button>
+              <Button type="button" onClick={onLogout} sx={{ color: "text.secondary" }}>
+                ログアウト
+              </Button>
+            </Stack>
+          </Box>
+        ) : (
+          <Stack spacing={1.5}>
+            <Button variant="contained" size="large" onClick={onRefresh} sx={{ height: 44 }}>
+              状態を再確認
             </Button>
-          )}
-          <Button onClick={onLogout} sx={{ color: "text.secondary" }}>
-            ログアウト
-          </Button>
-        </Stack>
+            {unverified && (
+              <Button onClick={() => void resend()} disabled={busy} sx={{ color: "text.secondary" }}>
+                確認コードを送信
+              </Button>
+            )}
+            <Button onClick={onLogout} sx={{ color: "text.secondary" }}>
+              ログアウト
+            </Button>
+          </Stack>
+        )}
       </Box>
     </Box>
   );

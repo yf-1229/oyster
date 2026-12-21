@@ -4,7 +4,7 @@ import { navigate } from "./router";
 import { AuthShell } from "./auth/AuthShell";
 import { EmailOtpForm } from "./auth/EmailOtpForm";
 
-/** 既存ユーザーのログイン。アカウント作成は /signup でだけ行う。 */
+/** 既存ユーザー向けのログイン。v1 は OTP sign-in の登録兼用を許容し、招待 cookie だけを /signup に限定する。 */
 export function LoginPage({ onAuthenticated }: { onAuthenticated: () => void }) {
   const { t } = useLocale();
   return (
