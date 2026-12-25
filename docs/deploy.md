@@ -16,6 +16,24 @@
   `RESEND_API_KEY` 未設定時は、コードが dev サーバーのログに出る (`verification_otp_dev`)。
 - メールダイジェストも同じ `RESEND_API_KEY` を使う。未設定時は `digest_dev` ログに内容を出す。
 
+#### 送信ドメインの DNS 設定 (Resend ドメイン認証)
+
+`EMAIL_FROM` のドメイン (例: `mail.branchead.com`) に対して、Resend ダッシュボードが発行する
+以下の DNS レコードを追加する。**DMARC が無いと Google / Yahoo / Microsoft 宛ての送信が拒否される**。
+
+| レコード | 種類 | 名前 (例) | 値 |
+| --- | --- | --- | --- |
+| SPF | TXT | `send.mail.branchead.com` | Resend が発行する値 |
+| DKIM | TXT | `resend._domainkey.mail.branchead.com` | Resend が発行する値 |
+| MX | MX | `send.mail.branchead.com` | Resend が発行する値 (bounce 受信) |
+| DMARC | TXT | `_dmarc.mail.branchead.com` | `v=DMARC1; p=none; rua=mailto:dmarc@branchead.com` |
+
+DMARC は最初 `p=none` (モニタリングのみ) で始め、問題なければ `p=quarantine` → `p=reject` と
+段階的に強化する。親ドメイン (`_dmarc.branchead.com`) に置くと全サブドメインに継承される。
+
+DNS 反映後 (数分〜48時間)、Resend ダッシュボードで「Verify」を実行し、
+SPF / DKIM / DMARC の全てが緑になることを確認する。
+
 ### Cloudflare (デプロイ時に作成)
 
 - D1 (`oclabo`)、R2 バケット (`oclabo-files`)、`TEAM_ROOM` Durable Object。
