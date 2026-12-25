@@ -53,3 +53,24 @@ export function parseRoute(pathname: string): Route {
   if (match?.[1]) return { name: "group", id: decodeURIComponent(match[1]) };
   return { name: "notfound" };
 }
+
+/**
+ * 未ログインでも /login へリダイレクトせずそのまま見せるルート。
+ * notfound (未知のパス) を含めるのがポイントで、404 画面を見せるために飛ばさない。
+ */
+const ANON_PUBLIC_ROUTES: ReadonlySet<Route["name"]> = new Set([
+  "home",
+  "preview",
+  "pricing",
+  "terms",
+  "privacy",
+  "licenses",
+  "login",
+  "signup",
+  "docs",
+  "notfound",
+]);
+
+export function isAnonPublicRoute(route: Route): boolean {
+  return ANON_PUBLIC_ROUTES.has(route.name);
+}
