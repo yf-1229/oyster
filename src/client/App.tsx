@@ -20,7 +20,7 @@ import {
 import { useColorScheme } from "@mui/material/styles";
 import { useCallback, useEffect, useState } from "react";
 import { PRODUCT_NAME } from "../shared/brand";
-import { parseLocale, type MessageKey } from "../shared/i18n";
+import { appShellLocale, parseLocale, translate, type MessageKey } from "../shared/i18n";
 import type { SessionUser } from "../shared/tasks";
 import { api, ApiError, clearCache } from "./api";
 import { authClient } from "./auth-client";
@@ -74,7 +74,11 @@ export function App() {
   const [version, setVersion] = useState(0);
   const [unread, setUnread] = useState(0);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const { setLocale, t } = useLocale();
+  const { locale, setLocale, t } = useLocale();
+  // ログイン後の画面は日本語のみ。タイトルとヘッダーも表示言語に揃えて ja にする。
+  const shellLocale = appShellLocale(locale, state.kind === "user");
+  const shellT = (key: MessageKey, vars?: Record<string, string | number>) =>
+    translate(shellLocale, key, vars);
 
   const load = useCallback(async () => {
     try {
@@ -114,8 +118,8 @@ export function App() {
   // ルートごとに document.title を設定する (タブ・履歴・ブックマークでページを区別できるように)。
   useEffect(() => {
     const key = PAGE_TITLE_KEYS[route.name] ?? "page.title.home";
-    document.title = `${t(key)} | ${PRODUCT_NAME}`;
-  }, [route.name, t]);
+    document.title = `${shellT(key)} | ${PRODUCT_NAME}`;
+  }, [route.name, shellLocale]);
 
   useEffect(() => {
     if (authenticated) void refreshUnread();
@@ -212,6 +216,7 @@ export function App() {
   return (
     <AppShell
       user={currentUser}
+      t={shellT}
       route={route}
       version={version}
       unread={unread}
@@ -253,6 +258,7 @@ function NotFoundPage() {
 
 function AppShell({
   user,
+  t,
   route,
   version,
   unread,
@@ -265,6 +271,7 @@ function AppShell({
   onLogout,
 }: {
   user: SessionUser;
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string;
   route: ReturnType<typeof parseRoute>;
   version: number;
   unread: number;
@@ -279,7 +286,6 @@ function AppShell({
   const [accountMenu, setAccountMenu] = useState<HTMLElement | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const { mode, setMode } = useColorScheme();
-  const { t } = useLocale();
 
   // ⌘K / Ctrl+K で横断検索を開く。入力中でも奪わないよう preventDefault する。
   useEffect(() => {

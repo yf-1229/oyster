@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  detectLocale,
-  parseLocale,
+  resolveInitialLocale,
   translate,
   type Locale,
   type MessageKey,
@@ -19,13 +18,13 @@ type LocaleContextValue = {
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 
 function initialLocale(): Locale {
+  let saved: unknown = null;
   try {
-    const saved = parseLocale(localStorage.getItem(LOCALE_STORAGE_KEY));
-    if (saved) return saved;
+    saved = localStorage.getItem(LOCALE_STORAGE_KEY);
   } catch {
     // プライベートモード等で localStorage が使えない場合はブラウザ設定へ。
   }
-  return detectLocale(navigator.languages?.[0] ?? navigator.language);
+  return resolveInitialLocale(saved, navigator.languages?.[0] ?? navigator.language);
 }
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
