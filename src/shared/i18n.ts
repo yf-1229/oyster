@@ -12,6 +12,10 @@ export const MESSAGES = {
   "common.retry": { ja: "再試行", en: "Retry" },
   "common.connectionFailed": { ja: "接続に失敗しました。", en: "Failed to connect." },
   "common.notFound": { ja: "ページが見つかりません", en: "Page not found" },
+  "common.notFoundDescription": {
+    ja: "お探しのページは存在しないか、移動した可能性があります。URL をご確認ください。",
+    en: "The page you are looking for does not exist or may have been moved. Check the URL.",
+  },
   "common.goHome": { ja: "ホームへ", en: "Go to home" },
   "common.backOverview": { ja: "概要に戻る", en: "Back to overview" },
   "common.backHome": { ja: "ホームに戻る", en: "Back to home" },
@@ -35,6 +39,23 @@ export const MESSAGES = {
   "nav.themeSystem": { ja: "端末の設定に合わせる", en: "Match system" },
   "nav.themeLight": { ja: "ライト", en: "Light" },
   "nav.themeDark": { ja: "ダーク", en: "Dark" },
+
+  // ルートごとの document.title。"{page} | {product}" の形で組み立てる。
+  "page.title.home": { ja: "概要", en: "Overview" },
+  "page.title.login": { ja: "ログイン", en: "Log in" },
+  "page.title.signup": { ja: "新規登録", en: "Sign up" },
+  "page.title.docs": { ja: "使い方", en: "Guide" },
+  "page.title.pricing": { ja: "無料β", en: "Free beta" },
+  "page.title.preview": { ja: "プレビュー", en: "Preview" },
+  "page.title.terms": { ja: "利用規約", en: "Terms of service" },
+  "page.title.privacy": { ja: "プライバシーポリシー", en: "Privacy policy" },
+  "page.title.licenses": { ja: "ライセンス", en: "Licenses" },
+  "page.title.groups": { ja: "グループ", en: "Groups" },
+  "page.title.notFound": { ja: "ページが見つかりません", en: "Page not found" },
+
+  // シリーズ共通フッター。
+  "footer.github": { ja: "GitHub (issues)", en: "GitHub (issues)" },
+  "footer.contact": { ja: "お問い合わせ", en: "Contact" },
 
   "auth.titleLogin": { ja: "ログイン", en: "Log in" },
   "auth.titleSignup": { ja: "新規登録", en: "Create account" },
@@ -63,6 +84,22 @@ export const MESSAGES = {
   "auth.connectionFailed": {
     ja: "サーバーと通信できませんでした。接続を確認して再試行してください。",
     en: "Couldn't reach the server. Check your connection and try again.",
+  },
+  "auth.serverError": {
+    ja: "サーバー側でエラーが発生しました。時間をおいて再試行してください。改善しない場合はお問い合わせください。",
+    en: "A server error occurred. Please wait and try again. If it persists, please contact us.",
+  },
+  "auth.validation.emailRequired": {
+    ja: "メールアドレスを入力してください。",
+    en: "Please enter your email address.",
+  },
+  "auth.validation.emailInvalid": {
+    ja: "メールアドレスの形式が正しくありません。",
+    en: "Please enter a valid email address.",
+  },
+  "auth.validation.codeRequired": {
+    ja: "認証コード (6桁) を入力してください。",
+    en: "Please enter the 6-digit verification code.",
   },
   "auth.codeLabel": { ja: "認証コード (6桁)", en: "Verification code (6 digits)" },
   "auth.codeSentTo": { ja: "{email} 宛に送信しました", en: "Sent to {email}" },
@@ -261,6 +298,11 @@ export const MESSAGES = {
   },
   "pricing.contactEmail": { ja: "メールで相談", en: "Email us" },
   "pricing.contactX": { ja: "X の DM", en: "X DM" },
+  "pricing.ctaSignup": { ja: "まず登録する", en: "Sign up now" },
+  "pricing.ctaNote": {
+    ja: "無料β期間中はすべての機能を無料で利用できます。登録はメールアドレスだけで完了します。",
+    en: "All features are free during the beta. Sign up with just your email address.",
+  },
 
   "docs.title": { ja: "使い方", en: "Guide" },
   "docs.intro": {
@@ -616,6 +658,29 @@ export const MESSAGES = {
     en: "The external LLM operations API uses tokens issued at /api/me/api-tokens.",
   },
 
+  "docs.org.title": { ja: "グループとメンバー", en: "Groups and members" },
+  "docs.org.summary": {
+    ja: "グループはチームのワークスペースです。招待コードでメンバーを集め、段階 (閲覧 / 編集 / 管理) で権限を分けられます。",
+    en: "A group is a team workspace. Gather members with an invite code and separate permissions by level (view / edit / manage).",
+  },
+  "docs.org.p1": {
+    ja: "グループの作成は /home の「グループを作成」から行います。作成すると自動でそのグループの管理 (manage) 権限が付きます。",
+    en: "Create a group from 'Create a group' on /home. You automatically get manage permission for the group you create.",
+  },
+  "docs.org.p2": {
+    ja: "メンバーの参加はグループの招待コードだけで行います。コードはグループ設定 (管理権限) で表示・再発行できます。",
+    en: "Members join with the group's invite code only. The code can be viewed and regenerated in group settings (manage permission).",
+  },
+  "docs.org.p3": {
+    ja: "コードで参加すると「承認待ち (pending)」になり、グループの管理者が承認すると「有効 (active)」になって中身を利用できます。",
+    en: "Joining with a code sets you to 'pending'. A group admin approves you to 'active' and you can use the group.",
+  },
+  "docs.org.p4": {
+    ja: "権限はグループごとに 閲覧 (view) / 編集 (edit) / 管理 (manage) の 3 段階です。管理だけがメンバーの承認・招待コードの発行・設定変更を行えます。",
+    en: "Permissions are per group: view / edit / manage. Only manage can approve members, issue invite codes, and change settings.",
+  },
+  "docs.org.link": { ja: "グループ設定", en: "Group settings" },
+
   "legal.established": { ja: "{date} 制定", en: "Established {date}" },
   "legal.terms.title": { ja: "利用規約", en: "Terms of service" },
   "legal.terms.s0h": { ja: "第1条 (適用)", en: "Article 1 (Scope)" },
@@ -730,6 +795,19 @@ export const MESSAGES = {
     ja: "心当たりがない場合は、このメールを破棄してください。",
     en: "If you did not request this, please discard this email.",
   },
+  "email.approved.subject": {
+    ja: "[{product}] アカウントが承認されました",
+    en: "[{product}] Your account has been approved",
+  },
+  "email.approved.lead": {
+    ja: "{product} のアカウントが管理者に承認され、利用できるようになりました。",
+    en: "Your {product} account has been approved by an administrator and is now available.",
+  },
+  "email.approved.body": {
+    ja: "ログインして、グループの作成または招待コードでの参加から始めてください。",
+    en: "Log in to get started by creating a group or joining with an invite code.",
+  },
+  "email.approved.open": { ja: "{product} を開く", en: "Open {product}" },
 
   "digest.subject": { ja: "[{product}] 今週のサマリー ({date})", en: "[{product}] Weekly summary ({date})" },
   "digest.tasks": { ja: "期限が近いタスク", en: "Tasks due soon" },

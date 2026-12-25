@@ -55,7 +55,7 @@ export function PreviewPage({ onLogout }: { onLogout?: () => void } = {}) {
           これはゲスト用のプレビューです。データはサンプルで、閲覧のみ可能です。編集・保存はできません。
         </Alert>
 
-        <Typography variant="h3" sx={{ mb: 0.5 }}>
+        <Typography variant="h3" component="h1" sx={{ mb: 0.5 }}>
           ボード
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
@@ -133,7 +133,7 @@ export function PreviewPage({ onLogout }: { onLogout?: () => void } = {}) {
           ))}
         </Box>
 
-        <Typography variant="h5" sx={{ mt: 4, mb: 1.5 }}>
+        <Typography variant="h5" component="h2" sx={{ mt: 4, mb: 1.5 }}>
           決定事項
         </Typography>
         <Card sx={{ p: 2, maxWidth: 560 }}>
@@ -149,7 +149,7 @@ export function PreviewPage({ onLogout }: { onLogout?: () => void } = {}) {
           </Typography>
         </Card>
 
-        <Typography variant="h5" sx={{ mt: 4, mb: 1.5 }}>
+        <Typography variant="h5" component="h2" sx={{ mt: 4, mb: 1.5 }}>
           出欠
         </Typography>
         <Card sx={{ p: 2, maxWidth: 560 }}>

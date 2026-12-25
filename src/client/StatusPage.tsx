@@ -29,6 +29,7 @@ export function StatusPage({
   const [code, setCode] = useState("");
 
   const unverified = !user.emailVerified;
+  const pending = user.status === "pending";
 
   const content = unverified
     ? {
@@ -36,11 +37,17 @@ export function StatusPage({
         title: "メールを確認してください",
         body: "このアカウントはメール未確認です。確認コードを送信して本人確認してください。",
       }
-    : {
-        icon: <BlockOutlinedIcon sx={{ fontSize: 30 }} />,
-        title: "このアカウントは利用できません",
-        body: "アカウントが停止中か、承認待ちのままです。再開はオーナーにご依頼ください。",
-      };
+    : pending
+      ? {
+          icon: <MarkEmailReadOutlinedIcon sx={{ fontSize: 30 }} />,
+          title: "承認待ちです",
+          body: "アカウントは管理者の承認待ちです。承認されるとメールでお知らせします。メールを待つか、しばらくしてから「状態を再確認」を押してください。",
+        }
+      : {
+          icon: <BlockOutlinedIcon sx={{ fontSize: 30 }} />,
+          title: "このアカウントは利用できません",
+          body: "アカウントが停止中です。再開はオーナーにご依頼ください。",
+        };
 
   async function resend() {
     setBusy(true);

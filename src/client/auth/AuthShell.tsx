@@ -17,7 +17,10 @@ export function AuthShell({
     <Box sx={{ minHeight: "100dvh", display: "grid", placeItems: "center", p: 3 }}>
       <Box sx={{ width: "100%", maxWidth: 400 }}>
         <Box sx={{ textAlign: "center", mb: 4 }}>
-          <Typography variant="h3" sx={{ fontSize: 30, color: "primary.main" }}>
+          <Typography
+            component="div"
+            sx={{ fontSize: 30, fontWeight: 700, color: "primary.main", letterSpacing: "-0.02em" }}
+          >
             {PRODUCT_NAME}
           </Typography>
         </Box>
@@ -31,7 +34,7 @@ export function AuthShell({
             bgcolor: "background.paper",
           }}
         >
-          <Typography variant="h5" sx={{ mb: 2 }}>
+          <Typography variant="h5" component="h1" sx={{ mb: 2 }}>
             {title}
           </Typography>
           {children}

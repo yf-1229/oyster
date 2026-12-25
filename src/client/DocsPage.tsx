@@ -32,7 +32,7 @@ export function DocsPage({ authenticated }: { authenticated: boolean }) {
         >
           {authenticated ? t("common.backHome") : t("common.backOverview")}
         </Button>
-        <Typography variant="h4" sx={{ mb: 1 }}>
+        <Typography variant="h4" component="h1" sx={{ mb: 1 }}>
           {t("docs.title")}
         </Typography>
         <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 720 }}>
@@ -94,7 +94,7 @@ export function DocsPage({ authenticated }: { authenticated: boolean }) {
                     >
                       {String(index + 1).padStart(2, "0")}
                     </Typography>
-                    <Typography variant="h6">{section.title}</Typography>
+                    <Typography variant="h6" component="h2">{section.title}</Typography>
                   </Stack>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 1.25 }}>
                     {section.summary}

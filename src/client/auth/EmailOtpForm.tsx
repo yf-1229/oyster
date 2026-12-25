@@ -64,13 +64,22 @@ export function EmailOtpForm({
 
   async function sendCode(event?: FormEvent) {
     event?.preventDefault();
-    if (!email.trim()) return;
+    const trimmed = email.trim();
+    if (!trimmed) {
+      setError(t("auth.validation.emailRequired"));
+      return;
+    }
+    // ブラウザ標準の英語ツールチップではなく、サイト側の多言語メッセージで検証する。
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setError(t("auth.validation.emailInvalid"));
+      return;
+    }
     remember();
     setBusy(true);
     setError(null);
     setNotice(null);
     const result = await authClient.emailOtp.sendVerificationOtp({
-      email: email.trim(),
+      email: trimmed,
       type: "sign-in",
     });
     setBusy(false);
@@ -81,18 +90,23 @@ export function EmailOtpForm({
     setCode("");
     setSent(true);
     setResendIn(60);
-    setNotice(t("auth.sentNotice", { email: email.trim() }));
+    setNotice(t("auth.sentNotice", { email: trimmed }));
   }
 
   async function verify(event: FormEvent) {
     event.preventDefault();
+    const trimmedCode = code.trim();
+    if (trimmedCode.length !== 6) {
+      setError(t("auth.validation.codeRequired"));
+      return;
+    }
     remember();
     setBusy(true);
     setError(null);
     setNotice(null);
     const result = await authClient.signIn.emailOtp({
       email: email.trim(),
-      otp: code.trim(),
+      otp: trimmedCode,
     });
     setBusy(false);
     if (result.error) {
@@ -118,7 +132,7 @@ export function EmailOtpForm({
       )}
 
       {sent ? (
-        <Box component="form" onSubmit={verify}>
+        <Box component="form" onSubmit={verify} noValidate>
           <Stack spacing={2}>
             <TextField
               label={t("auth.codeLabel")}
@@ -173,7 +187,7 @@ export function EmailOtpForm({
           </Stack>
         </Box>
       ) : (
-        <Box component="form" onSubmit={sendCode}>
+        <Box component="form" onSubmit={sendCode} noValidate>
           <Stack spacing={2}>
             <TextField
               label={t("auth.emailLabel")}

@@ -20,7 +20,7 @@ import {
 import { useColorScheme } from "@mui/material/styles";
 import { useCallback, useEffect, useState } from "react";
 import { PRODUCT_NAME } from "../shared/brand";
-import { parseLocale } from "../shared/i18n";
+import { parseLocale, type MessageKey } from "../shared/i18n";
 import type { SessionUser } from "../shared/tasks";
 import { api, ApiError, clearCache } from "./api";
 import { authClient } from "./auth-client";
@@ -43,6 +43,23 @@ import { StatusPage } from "./StatusPage";
 import { Sunameri } from "./Sunameri";
 import { glassSurface } from "./theme";
 import { useRealtime } from "./useRealtime";
+
+/** ルートに対応する document.title の i18n キー。 */
+const PAGE_TITLE_KEYS: Record<string, MessageKey> = {
+  home: "page.title.home",
+  login: "page.title.login",
+  signup: "page.title.signup",
+  docs: "page.title.docs",
+  pricing: "page.title.pricing",
+  preview: "page.title.preview",
+  terms: "page.title.terms",
+  privacy: "page.title.privacy",
+  licenses: "page.title.licenses",
+  groups: "page.title.groups",
+  group: "page.title.groups",
+  announcements: "page.title.home",
+  notfound: "page.title.notFound",
+};
 
 type State =
   | { kind: "loading" }
@@ -94,6 +111,12 @@ export function App() {
   const user = state.kind === "user" ? state.user : null;
   const authenticated = !!user && user.emailVerified && user.status === "active" && !user.preview;
 
+  // ルートごとに document.title を設定する (タブ・履歴・ブックマークでページを区別できるように)。
+  useEffect(() => {
+    const key = PAGE_TITLE_KEYS[route.name] ?? "page.title.home";
+    document.title = `${t(key)} | ${PRODUCT_NAME}`;
+  }, [route.name, t]);
+
   useEffect(() => {
     if (authenticated) void refreshUnread();
   }, [authenticated, refreshUnread, version]);
@@ -101,8 +124,9 @@ export function App() {
   useRealtime(() => setVersion((value) => value + 1), authenticated);
 
   // 未ログインは概要とプレビュー以外にアクセスできない。/home などは /login へ。
+  // ただし notfound (未知のパス) は 404 画面を見せるため /login へ飛ばさない。
   useEffect(() => {
-    if (state.kind === "anon" && route.name !== "home" && route.name !== "preview" && route.name !== "pricing" && route.name !== "terms" && route.name !== "privacy" && route.name !== "licenses" && route.name !== "login" && route.name !== "signup" && route.name !== "docs") {
+    if (state.kind === "anon" && route.name !== "home" && route.name !== "preview" && route.name !== "pricing" && route.name !== "terms" && route.name !== "privacy" && route.name !== "licenses" && route.name !== "login" && route.name !== "signup" && route.name !== "docs" && route.name !== "notfound") {
       navigate("/login");
     }
   }, [state, route.name]);
@@ -165,6 +189,7 @@ export function App() {
     if (route.name === "privacy") return <LegalPage doc="privacy" />;
     if (route.name === "licenses") return <LegalPage doc="licenses" />;
     if (route.name === "signup") return <SignupPage onAuthenticated={onAuthenticated} />;
+    if (route.name === "notfound") return <NotFoundPage />;
     return <LoginPage onAuthenticated={onAuthenticated} />;
   }
 
@@ -198,6 +223,31 @@ export function App() {
       onUserChanged={(next) => setState({ kind: "user", user: next })}
       onLogout={logout}
     />
+  );
+}
+
+/** 未知のパス用の 404 画面。ログイン前後で共通に使う。 */
+function NotFoundPage() {
+  const { t } = useLocale();
+  return (
+    <Box sx={{ minHeight: "100dvh", display: "grid", placeItems: "center", p: 3 }}>
+      <Box sx={{ textAlign: "center", maxWidth: 400 }}>
+        <Typography variant="h4" component="h1" gutterBottom>
+          {t("common.notFound")}
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 3, lineHeight: 1.7 }}>
+          {t("common.notFoundDescription")}
+        </Typography>
+        <Stack direction="row" spacing={1.5} sx={{ justifyContent: "center" }}>
+          <Button variant="contained" onClick={() => navigate("/")}>
+            {t("common.backOverview")}
+          </Button>
+          <Button variant="outlined" onClick={() => navigate("/home")}>
+            {t("common.goHome")}
+          </Button>
+        </Stack>
+      </Box>
+    </Box>
   );
 }
 
@@ -269,11 +319,14 @@ function AppShell({
       break;
     case "notfound":
       content = (
-        <Box>
-          <Typography variant="h5" gutterBottom>
+        <Box sx={{ textAlign: "center", py: 8 }}>
+          <Typography variant="h5" component="h1" gutterBottom>
             {t("common.notFound")}
           </Typography>
-          <Button onClick={() => navigate("/home")}>{t("common.goHome")}</Button>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            {t("common.notFoundDescription")}
+          </Typography>
+          <Button variant="contained" onClick={() => navigate("/home")}>{t("common.goHome")}</Button>
         </Box>
       );
       break;

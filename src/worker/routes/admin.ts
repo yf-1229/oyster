@@ -1,13 +1,15 @@
 import { and, eq, ne, notLike } from "drizzle-orm";
 import { Hono } from "hono";
+import { PRODUCT_NAME } from "../../shared/brand";
 import { DELETED_USER_EMAIL_SUFFIX } from "../../shared/domain";
+import { translate } from "../../shared/i18n";
 import { recordAudit } from "../audit";
 import { getDb } from "../db/client";
 import { user as users } from "../db/schema";
 import { recordUserApprovedSafe, scheduleFunnel, weeklyFunnel } from "../funnel";
 import { requireOwner, requireUser } from "../middleware";
 import { broadcast } from "../realtime";
-import type { App } from "../types";
+import type { App, Bindings } from "../types";
 
 export const adminRoutes = new Hono<App>();
 
@@ -22,6 +24,50 @@ const userColumns = {
   emailVerified: users.emailVerified,
   createdAt: users.createdAt,
 };
+
+/** 承認完了の通知メールを本人へ送る。送信失敗しても承認自体は成功として扱う。 */
+async function sendApprovalEmail(env: Bindings, to: string, locale: string | null): Promise<void> {
+  const lang = locale === "en" ? "en" : "ja";
+  const subject = translate(lang, "email.approved.subject", { product: PRODUCT_NAME });
+  const lead = translate(lang, "email.approved.lead", { product: PRODUCT_NAME });
+  const body = translate(lang, "email.approved.body");
+  const openLabel = translate(lang, "email.approved.open", { product: PRODUCT_NAME });
+  const base = env.BETTER_AUTH_URL?.startsWith("http") ? env.BETTER_AUTH_URL : "";
+  const html = [
+    `<p>${lead}</p>`,
+    `<p>${body}</p>`,
+    `<p><a href="${base}/home">${openLabel}</a></p>`,
+  ].join("");
+
+  if (!env.RESEND_API_KEY) {
+    console.log(JSON.stringify({ event: "approval_email_dev", to, subject }));
+    return;
+  }
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${env.RESEND_API_KEY}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        from: env.EMAIL_FROM ?? `${PRODUCT_NAME} <onboarding@resend.dev>`,
+        to,
+        subject,
+        html,
+      }),
+    });
+    if (!res.ok) {
+      console.error(JSON.stringify({
+        event: "approval_email_failed",
+        status: res.status,
+        body: await res.text(),
+      }));
+    }
+  } catch (error) {
+    console.error(JSON.stringify({ event: "approval_email_error", message: String(error) }));
+  }
+}
 
 adminRoutes.get("/users", async (c) => {
   const db = getDb(c.env.DB);
@@ -46,7 +92,7 @@ adminRoutes.post("/users/:id/approve", async (c) => {
   const id = c.req.param("id");
 
   const [target] = await db
-    .select({ emailVerified: users.emailVerified, status: users.status })
+    .select({ email: users.email, emailVerified: users.emailVerified, status: users.status, locale: users.locale })
     .from(users)
     .where(eq(users.id, id))
     .limit(1);
@@ -66,6 +112,8 @@ adminRoutes.post("/users/:id/approve", async (c) => {
   await broadcast(c.env, { entity: "user", id, action: "update" });
   if (target.status !== "active") {
     scheduleFunnel(c, recordUserApprovedSafe(db, id, null));
+    // pending → active のときだけ本人へ承認完了メールを送る。送信失敗は承認を妨げない。
+    c.executionCtx.waitUntil(sendApprovalEmail(c.env, target.email, target.locale));
   }
   return c.json({ user: updated });
 });

@@ -2,6 +2,7 @@ import { Box, Button, Container, Stack, Typography } from "@mui/material";
 import { PRODUCT_NAME } from "../shared/brand";
 import { useLocale } from "./i18n";
 import { PublicNav } from "./PublicNav";
+import { navigate } from "./router";
 import { glassSurface } from "./theme";
 
 /**
@@ -80,7 +81,7 @@ export function PricingPage() {
             bgcolor: "background.paper",
           }}
         >
-          <Typography variant="h6" sx={{ mb: 1 }}>
+          <Typography variant="h6" component="h2" sx={{ mb: 1 }}>
             {t("pricing.officialTitle")}
           </Typography>
           <Typography variant="body2" color="text.secondary">
@@ -98,14 +99,17 @@ export function PricingPage() {
             bgcolor: "background.paper",
           }}
         >
-          <Typography variant="h6" sx={{ mb: 0.5 }}>
+          <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>
             {t("pricing.joinTitle")}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {t("pricing.joinBody")}
           </Typography>
           <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", rowGap: 1 }}>
-            <Button variant="contained" href="mailto:branchead@zohomail.jp">
+            <Button variant="contained" onClick={() => navigate("/signup")}>
+              {t("pricing.ctaSignup")}
+            </Button>
+            <Button variant="outlined" href="mailto:branchead@zohomail.jp">
               {t("pricing.contactEmail")}
             </Button>
             <Button variant="outlined" href="https://x.com/branc_head" target="_blank" rel="noreferrer">
@@ -113,7 +117,7 @@ export function PricingPage() {
             </Button>
           </Stack>
           <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
-            branchead@zohomail.jp / @branc_head
+            {t("pricing.ctaNote")}
           </Typography>
         </Box>
       </Container>

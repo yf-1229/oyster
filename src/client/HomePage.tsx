@@ -115,7 +115,7 @@ function PageBody({ authenticated }: { authenticated: boolean }) {
               <Typography sx={{ fontSize: 13, fontWeight: 700, color: "text.secondary", letterSpacing: "0.08em" }}>
                 {section.num}
               </Typography>
-              <Typography variant="h5">
+              <Typography variant="h5" component="h2">
                 {t(`home.sections.${SECTION_KEYS[section.id]}.title` as const)}
               </Typography>
             </Stack>
@@ -150,7 +150,7 @@ function PageBody({ authenticated }: { authenticated: boolean }) {
             sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}
           >
             <Box>
-              <Typography variant="h6" sx={{ mb: 0.5 }}>
+              <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>
                 {t("home.latestTitle")}
               </Typography>
               <Typography variant="body2" color="text.secondary">
@@ -216,7 +216,7 @@ function Hero({ authenticated }: { authenticated: boolean }) {
           {t("home.tagline")}
         </Typography>
       </Stack>
-      <Typography variant="h3" sx={{ mb: 1 }}>
+      <Typography variant="h3" component="h1" sx={{ mb: 1 }}>
         {PRODUCT_NAME}
       </Typography>
       <Typography variant="body1" color="text.secondary">
