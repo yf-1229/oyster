@@ -29,6 +29,13 @@ pushRoutes.post("/subscribe", async (c) => {
     return c.json({ error: "invalid_body", issues: parsed.error.issues }, 400);
   }
 
+  // Worker が実際に POST する URL なので登録時にも検証する (SSRF 対策)。
+  // https のみ・内部/プライベートアドレスは拒否。
+  const endpointCheck = checkPushEndpoint(parsed.data.endpoint);
+  if (!endpointCheck.ok) {
+    return c.json({ error: "invalid_endpoint", reason: endpointCheck.reason }, 400);
+  }
+
   const db = getDb(c.env.DB);
   const userId = c.get("user").id;
   const { endpoint, keys: subscriptionKeys } = parsed.data;

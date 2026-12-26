@@ -15,7 +15,7 @@ import {
 } from "../db/schema";
 import { scheduleFunnel, recordUserApprovedSafe } from "../funnel";
 import { assignedGroupIds, canAccessGroup } from "../groups";
-import { newInviteCode, newTenantOrg, normalizeInviteCode } from "../orgs";
+import { maskInviteCode, newInviteCode, newTenantOrg, normalizeInviteCode } from "../orgs";
 import { requireUser } from "../middleware";
 import { notify } from "../notify";
 import { canManageGroup } from "../permissions";
@@ -419,9 +419,10 @@ groupRoutes.post("/:id/invite-code/rotate", async (c) => {
     .where(eq(groups.id, groupId))
     .returning();
   if (!updated) return c.json({ error: "not_found" }, 404);
+  // 監査ログには新コードを平文で残さずマスクして記録する (閲覧は manage のみだが念のため)。
   await recordAudit(db, me.id, "update", "group", groupId, { ...before, inviteCode: null }, {
     ...before,
-    inviteCode,
+    inviteCode: maskInviteCode(inviteCode),
   });
   await broadcast(c.env, { entity: "group", id: groupId, action: "update" });
   return c.json({ inviteCode });

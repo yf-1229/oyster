@@ -232,6 +232,32 @@ describe("グループ招待コード", () => {
     expect((await call("POST", "/groups/join", "joiner", { inviteCode: code })).status).toBe(201);
   });
 
+  test("コード再発行の監査ログには平文コードが残らずマスクされている", async () => {
+    const { db, call } = setup();
+    const rotated = await call("POST", "/groups/g2/invite-code/rotate", "manager");
+    expect(rotated.status).toBe(200);
+    const code = ((await rotated.json()) as { inviteCode: string }).inviteCode;
+    expect(code).toHaveLength(10);
+
+    const logs = db
+      .prepare(
+        `SELECT "before", "after" FROM "audit_logs" WHERE "entity_type" = 'group' AND "action" = 'update'`,
+      )
+      .all() as Array<{ before: string | null; after: string | null }>;
+    expect(logs.length).toBeGreaterThan(0);
+    for (const log of logs) {
+      for (const column of [log.before, log.after]) {
+        if (!column) continue;
+        expect(column).not.toContain(code);
+        const parsed = JSON.parse(column) as { inviteCode?: string | null };
+        if (parsed.inviteCode != null) {
+          // 先頭 2 文字 + マスク (10 桁コードなら "AB********")
+          expect(parsed.inviteCode).toBe(`${code.slice(0, 2)}${"*".repeat(code.length - 2)}`);
+        }
+      }
+    }
+  });
+
   test("一般メンバーはコードを再発行できない", async () => {
     const { call } = setup();
     expect((await call("POST", "/groups/g2/invite-code/rotate", "member")).status).toBe(403);

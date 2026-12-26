@@ -11,16 +11,17 @@ function clip(text: string): ExtractedBody {
 /**
  * アップロードされたファイルから Markdown 本文を取り出す。
  * 取り出せない形式 (画像・スプレッドシート・Office 等) は null。
- * cMapUrl には自配信の cmaps (public/cmaps) を指定する。外部 CDN には依存しない。
+ * cMapUrl は必須。自配信の cmaps (public/cmaps) を指定すること。外部 CDN への
+ * フォールバックは持たない (外部依存・改ざんリスクを残さないため)。
  */
-export async function extractBody(file: File, cMapUrl?: string): Promise<ExtractedBody> {
+export async function extractBody(file: File, cMapUrl: string): Promise<ExtractedBody> {
   const none: ExtractedBody = { bodyMarkdown: null, truncated: false };
   if (isSpreadsheetFile(file.name, file.type) || file.type.startsWith("image/")) return none;
   try {
     if (file.type === "application/pdf") {
       const { extractText, getDocumentProxy } = await import("unpdf");
       const document = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()), {
-        cMapUrl: cMapUrl ?? "https://unpkg.com/pdfjs-dist@6.4.299/cmaps/",
+        cMapUrl,
         cMapPacked: true,
         useWorkerFetch: true,
       });
