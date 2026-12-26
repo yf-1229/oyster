@@ -2,12 +2,14 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import {
   Box,
   Button,
+  Chip,
   Container,
   Stack,
   Typography,
 } from "@mui/material";
 import { PRODUCT_NAME } from "../shared/brand";
 import { docsSections } from "../shared/docs";
+import { appShellLocale, translate, type MessageKey } from "../shared/i18n";
 import { BorderLegend } from "./borders";
 import { useLocale } from "./i18n";
 import { PublicNav } from "./PublicNav";
@@ -16,10 +18,15 @@ import { navigate } from "./router";
 /**
  * 機能ガイド。/docs で公開し、ログイン前は公開ナビ、ログイン後はアプリの
  * ヘッダー付きで表示する。内容は shared/docs.ts が正。
+ * ログイン後の画面は日本語のみ (AGENTS.md) なので、シェルと同じく
+ * appShellLocale 経由で ja に揃える。未ログインの公開ページは locale のまま。
  */
 export function DocsPage({ authenticated }: { authenticated: boolean }) {
-  const { locale, t } = useLocale();
-  const sections = docsSections(locale);
+  const { locale } = useLocale();
+  const docsLocale = appShellLocale(locale, authenticated);
+  const t = (key: MessageKey, vars?: Record<string, string | number>) =>
+    translate(docsLocale, key, vars);
+  const sections = docsSections(docsLocale);
   return (
     <Box sx={{ minHeight: "100dvh" }}>
       {!authenticated && <PublicNav current="docs" />}
@@ -40,6 +47,32 @@ export function DocsPage({ authenticated }: { authenticated: boolean }) {
         </Typography>
 
         <Box sx={{ display: { xs: "block", md: "flex" }, gap: 5, alignItems: "flex-start", mt: 3 }}>
+          {/* モバイルではデスクトップの目次が消えるので、本文の前に横スクロールできる
+              チップ列で代替する。アンカーはデスクトップと同じ #section.id。 */}
+          <Box
+            component="nav"
+            aria-label={t("docs.toc")}
+            sx={{
+              display: { xs: "flex", md: "none" },
+              gap: 1,
+              mb: 3,
+              overflowX: "auto",
+              scrollbarWidth: "none",
+            }}
+          >
+            {sections.map((section, index) => (
+              <Chip
+                key={section.id}
+                component="a"
+                href={`#${section.id}`}
+                clickable
+                size="small"
+                label={`${String(index + 1).padStart(2, "0")} ${section.title}`}
+                sx={{ flexShrink: 0 }}
+              />
+            ))}
+          </Box>
+
           <Box
             component="nav"
             aria-label={t("docs.toc")}
