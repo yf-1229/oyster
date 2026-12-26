@@ -1,4 +1,5 @@
 import AddIcon from "@mui/icons-material/Add";
+import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
@@ -8,10 +9,13 @@ import {
   Box,
   Button,
   Card,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
+  FormGroup,
   MenuItem,
   Stack,
   TextField,
@@ -20,7 +24,12 @@ import {
 } from "@mui/material";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { CommentTargetType } from "../shared/comments";
-import type { Event as CalendarEvent, Minute } from "../shared/domain";
+import type { Event as CalendarEvent, MemberSummary, Minute } from "../shared/domain";
+import type {
+  ExtractedDecisionCandidate,
+  ExtractedTaskCandidate,
+  MinuteExtraction,
+} from "../shared/minute-extract";
 import { TEXT_LIMITS } from "../shared/limits";
 import { api, cacheGet } from "./api";
 import { CommentsDialog } from "./Comments";
@@ -83,6 +92,7 @@ function MinutesPanel({
     id: string;
     title: string;
   } | null>(null);
+  const [extractTarget, setExtractTarget] = useState<Minute | null>(null);
   const { can } = usePermissions();
 
   const load = useCallback(async () => {
@@ -210,6 +220,18 @@ function MinutesPanel({
                   </Tooltip>
                 </Button>
               )}
+              {can("minute.extract") && (
+                <Button
+                  size="small"
+                  aria-label={`${minute.title} から決定事項・タスクを抽出`}
+                  onClick={() => setExtractTarget(minute)}
+                  sx={{ color: "text.secondary", minWidth: 0 }}
+                >
+                  <Tooltip title="決定事項・タスクを抽出">
+                    <AutoAwesomeOutlinedIcon fontSize="small" />
+                  </Tooltip>
+                </Button>
+              )}
               <Button
                 size="small"
                 aria-label="コメント"
@@ -241,6 +263,11 @@ function MinutesPanel({
         target={commentTarget}
         version={version}
         onClose={() => setCommentTarget(null)}
+      />
+
+      <MinuteExtractDialog
+        minute={extractTarget}
+        onClose={() => setExtractTarget(null)}
       />
 
       <MinuteDialog
@@ -408,6 +435,304 @@ function MinuteDialog({
           </Button>
         </DialogActions>
       </Box>
+    </Dialog>
+  );
+}
+
+type EditableDecision = { selected: boolean; title: string; body: string };
+type EditableTask = {
+  selected: boolean;
+  title: string;
+  description: string;
+  assigneeIds: string[];
+  /** JST の日付のみ (YYYY-MM-DD)。なしは空文字。 */
+  dueDate: string;
+};
+
+/**
+ * 議事録から抽出した決定事項・タスク候補を人が確認・編集してから登録するダイアログ。
+ * ここでは自動登録せず、登録ボタンが押された候補だけを既存の POST /api/decisions と
+ * POST /api/tasks に送る (サーバー側でも権限を検査する)。
+ */
+function MinuteExtractDialog({
+  minute,
+  onClose,
+}: {
+  minute: Minute | null;
+  onClose: () => void;
+}) {
+  const open = minute !== null;
+  const [loading, setLoading] = useState(false);
+  const [registering, setRegistering] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [source, setSource] = useState<MinuteExtraction["source"] | null>(null);
+  const [decisions, setDecisions] = useState<EditableDecision[]>([]);
+  const [tasks, setTasks] = useState<EditableTask[]>([]);
+  const [members, setMembers] = useState<MemberSummary[]>([]);
+
+  useEffect(() => {
+    if (!open || !minute) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    setSource(null);
+    setDecisions([]);
+    setTasks([]);
+    setMembers([]);
+    const gid = minute.groupId ?? "";
+    Promise.all([
+      api<{ members: MemberSummary[] }>(
+        `/members${gid ? `?groupId=${encodeURIComponent(gid)}` : ""}`,
+      ).catch(() => ({ members: [] as MemberSummary[] })),
+      api<MinuteExtraction & { minuteId: string; groupId: string | null }>(
+        `/logs/minutes/${minute.id}/extract`,
+        { method: "POST" },
+      ),
+    ])
+      .then(([memberData, extraction]) => {
+        if (cancelled) return;
+        setMembers(memberData.members);
+        setSource(extraction.source);
+        setDecisions(
+          extraction.decisions.map((d: ExtractedDecisionCandidate) => ({
+            selected: true,
+            title: d.title,
+            body: d.body,
+          })),
+        );
+        setTasks(
+          extraction.tasks.map((t: ExtractedTaskCandidate) => ({
+            selected: true,
+            title: t.title,
+            description: t.description,
+            assigneeIds: t.assigneeIds,
+            dueDate: t.dueDate ?? "",
+          })),
+        );
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(describeError(err, "抽出できませんでした"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, minute]);
+
+  const selectedCount =
+    decisions.filter((d) => d.selected && d.title.trim()).length +
+    tasks.filter((t) => t.selected && t.title.trim()).length;
+
+  async function register() {
+    if (!minute?.groupId) return;
+    setRegistering(true);
+    setError(null);
+    const groupId = minute.groupId;
+    try {
+      for (const decision of decisions) {
+        if (!decision.selected || !decision.title.trim()) continue;
+        await api("/decisions", {
+          method: "POST",
+          body: JSON.stringify({
+            title: decision.title.trim(),
+            body: decision.body,
+            decidedAt: minute.heldAt.slice(0, 10),
+            pinned: false,
+            labels: [],
+            groupId,
+          }),
+        });
+      }
+      for (const task of tasks) {
+        if (!task.selected || !task.title.trim()) continue;
+        await api("/tasks", {
+          method: "POST",
+          body: JSON.stringify({
+            title: task.title.trim(),
+            description: task.description || null,
+            priority: "medium",
+            status: "todo",
+            dueDate: task.dueDate || null,
+            assigneeIds: task.assigneeIds,
+            assigneeSelectors: [],
+            labels: [],
+            recurrence: "none",
+            recurrenceUntil: null,
+            groupId,
+          }),
+        });
+      }
+      onClose();
+    } catch (err) {
+      setError(describeError(err, "登録できませんでした。権限を確認してください。"));
+    } finally {
+      setRegistering(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onClose={registering ? undefined : onClose} fullWidth maxWidth="md">
+      <DialogTitle sx={{ fontWeight: 600 }}>
+        決定事項・タスクの抽出{minute ? ` — ${minute.title}` : ""}
+      </DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ mt: 1 }}>
+          {error && <Alert severity="error">{error}</Alert>}
+          {source === "keyword" && (
+            <Alert severity="info">
+              AI が利用できないためキーワードで候補を出しました。登録前に内容をよく確認してください。
+            </Alert>
+          )}
+          {loading && <Typography variant="body2">議事録から抽出しています...</Typography>}
+          {!loading && decisions.length === 0 && tasks.length === 0 && !error && (
+            <Typography variant="body2" color="text.secondary">
+              登録できそうな決定事項・タスクは見つかりませんでした。
+            </Typography>
+          )}
+          {decisions.length > 0 && (
+            <Box>
+              <Typography sx={{ fontWeight: 600, mb: 1 }}>
+                決定事項の候補 ({decisions.length})
+              </Typography>
+              <Stack spacing={1}>
+                {decisions.map((decision, index) => (
+                  <Stack key={index} direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                    <Checkbox
+                      size="small"
+                      checked={decision.selected}
+                      onChange={(event) =>
+                        setDecisions((prev) =>
+                          prev.map((d, i) =>
+                            i === index ? { ...d, selected: event.target.checked } : d,
+                          ),
+                        )
+                      }
+                      slotProps={{ input: { "aria-label": `決定事項候補 ${index + 1} を登録対象にする` } }}
+                    />
+                    <TextField
+                      size="small"
+                      fullWidth
+                      value={decision.title}
+                      onChange={(event) =>
+                        setDecisions((prev) =>
+                          prev.map((d, i) =>
+                            i === index ? { ...d, title: event.target.value } : d,
+                          ),
+                        )
+                      }
+                      slotProps={{ htmlInput: { "aria-label": `決定事項候補 ${index + 1} のタイトル` } }}
+                    />
+                  </Stack>
+                ))}
+              </Stack>
+            </Box>
+          )}
+          {tasks.length > 0 && (
+            <Box>
+              <Typography sx={{ fontWeight: 600, mb: 1 }}>タスクの候補 ({tasks.length})</Typography>
+              <Stack spacing={2}>
+                {tasks.map((task, index) => (
+                  <Box
+                    key={index}
+                    sx={{ border: "1px solid", borderColor: "divider", borderRadius: "12px", p: 1.5 }}
+                  >
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                      <Checkbox
+                        size="small"
+                        checked={task.selected}
+                        onChange={(event) =>
+                          setTasks((prev) =>
+                            prev.map((t, i) =>
+                              i === index ? { ...t, selected: event.target.checked } : t,
+                            ),
+                          )
+                        }
+                        slotProps={{ input: { "aria-label": `タスク候補 ${index + 1} を登録対象にする` } }}
+                      />
+                      <TextField
+                        size="small"
+                        fullWidth
+                        label="タスク"
+                        value={task.title}
+                        onChange={(event) =>
+                          setTasks((prev) =>
+                            prev.map((t, i) =>
+                              i === index ? { ...t, title: event.target.value } : t,
+                            ),
+                          )
+                        }
+                        slotProps={{ htmlInput: { "aria-label": `タスク候補 ${index + 1} のタイトル` } }}
+                      />
+                    </Stack>
+                    <Stack direction="row" spacing={2} sx={{ mt: 1, flexWrap: "wrap" }}>
+                      <Box>
+                        <Typography variant="caption" color="text.secondary">
+                          担当
+                        </Typography>
+                        <FormGroup row>
+                          {members.map((member) => (
+                            <FormControlLabel
+                              key={member.id}
+                              sx={{ ml: 0 }}
+                              control={
+                                <Checkbox
+                                  size="small"
+                                  checked={task.assigneeIds.includes(member.id)}
+                                  onChange={(event) =>
+                                    setTasks((prev) =>
+                                      prev.map((t, i) =>
+                                        i === index
+                                          ? {
+                                              ...t,
+                                              assigneeIds: event.target.checked
+                                                ? [...t.assigneeIds, member.id]
+                                                : t.assigneeIds.filter((id) => id !== member.id),
+                                            }
+                                          : t,
+                                      ),
+                                    )
+                                  }
+                                />
+                              }
+                              label={member.name}
+                            />
+                          ))}
+                        </FormGroup>
+                      </Box>
+                      <DateTimeField
+                        label="期限"
+                        value={task.dueDate}
+                        onChange={(value) =>
+                          setTasks((prev) =>
+                            prev.map((t, i) => (i === index ? { ...t, dueDate: value } : t)),
+                          )
+                        }
+                        dateOnly
+                        quick
+                      />
+                    </Stack>
+                  </Box>
+                ))}
+              </Stack>
+            </Box>
+          )}
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onClose} disabled={registering} sx={{ color: "text.secondary" }}>
+          閉じる
+        </Button>
+        <Button
+          variant="contained"
+          onClick={() => void register()}
+          disabled={registering || loading || selectedCount === 0}
+        >
+          {registering ? "登録中..." : `選択した ${selectedCount} 件を登録`}
+        </Button>
+      </DialogActions>
     </Dialog>
   );
 }

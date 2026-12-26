@@ -6,7 +6,7 @@ type ClefQuestion = {
   criteria: { true: string; false: string };
 };
 
-type ClefRequest = {
+export type ClefRequest = {
   model: "clef-flash";
   state: Record<string, unknown>;
   questions: Record<string, ClefQuestion>;
@@ -24,7 +24,7 @@ function hasAnswers(answers: Record<string, ClefAnswer> | undefined): answers is
   return answers !== undefined && Object.keys(answers).length > 0;
 }
 
-async function runClef(
+export async function runClef(
   env: Bindings,
   request: ClefRequest,
 ): Promise<Record<string, ClefAnswer>> {

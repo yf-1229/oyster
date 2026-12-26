@@ -5,6 +5,7 @@ import { minutes, events } from "../db/schema";
 import {
   activeGroupIds,
   canAccessGroup,
+  groupMemberSummaries,
   groupOrgId,
   inOrg,
   orgScope,
@@ -12,6 +13,7 @@ import {
   scrubUserId,
   visibleUserIdSet,
 } from "../groups";
+import { extractMinuteCandidates } from "../ai/extract";
 import { requireUser } from "../middleware";
 import { can } from "../permissions";
 import { broadcast } from "../realtime";
@@ -158,6 +160,32 @@ logRoutes.patch("/minutes/:id", async (c) => {
   await broadcast(c.env, { entity: "minute", id, action: "update" });
   const visible = await visibleUserIdSet(db, c.get("user"));
   return c.json({ minute: { ...updated, createdBy: scrubUserId(updated.createdBy, visible) } });
+});
+
+/**
+ * 議事録本文から決定事項・タスク候補を抽出する (Issue #56)。
+ * 結果の登録は行わず候補を返すだけ。人の確認を経て、登録は既存の
+ * POST /api/decisions と POST /api/tasks が権限を検査したうえで行う。
+ * 閲覧のみ (view) や他グループのメンバーは minute.extract を持たないため 403。
+ */
+logRoutes.post("/minutes/:id/extract", async (c) => {
+  const db = getDb(c.env.DB);
+  const id = c.req.param("id");
+  const [minute] = await db
+    .select()
+    .from(minutes)
+    .where(and(eq(minutes.id, id), isNull(minutes.deletedAt)))
+    .limit(1);
+  if (!minute || !inOrg(c.get("orgIds"), minute.orgId)) {
+    return c.json({ error: "not_found" }, 404);
+  }
+  if (!minute.groupId || !(await can(db, c.get("user"), minute.groupId, "minute.extract"))) {
+    return c.json({ error: "forbidden" }, 403);
+  }
+
+  const members = (await groupMemberSummaries(db, c.get("user"), minute.groupId)) ?? [];
+  const extraction = await extractMinuteCandidates(c.env, c.get("user"), minute, members);
+  return c.json({ minuteId: minute.id, groupId: minute.groupId, ...extraction });
 });
 
 logRoutes.delete("/minutes/:id", async (c) => {
