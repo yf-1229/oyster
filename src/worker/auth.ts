@@ -167,6 +167,16 @@ function build(env: Bindings) {
       updateAge: 60 * 60 * 24,
     },
     advanced: {
+      // セッションクッキーの属性をコードに明示する。Secure は baseURL が https のときだけ
+      // 付ける (http のローカル開発では Secure cookie をブラウザが拒否してログインできないため)。
+      // useSecureCookies は better-auth の既定値 (baseURL が https なら true) と同じ値を明示している。
+      useSecureCookies: env.BETTER_AUTH_URL?.startsWith("https://") ?? false,
+      defaultCookieAttributes: {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: env.BETTER_AUTH_URL?.startsWith("https://") ?? false,
+        path: "/",
+      },
       ipAddress: {
         // Cloudflare Workers では `cf-connecting-ip` がクライアント IP。
         // 既定の `x-forwarded-for` だけだと本番で IP を解決できず、レート制限が

@@ -24,6 +24,12 @@ export function normalizeInviteCode(value: string | null | undefined): string {
   return (value ?? "").trim().toUpperCase();
 }
 
+/** 監査ログ等に記録するときの招待コードのマスク。先頭 2 文字以外を伏せる。 */
+export function maskInviteCode(code: string): string {
+  if (code.length <= 2) return "*".repeat(code.length);
+  return `${code.slice(0, 2)}${"*".repeat(code.length - 2)}`;
+}
+
 /**
  * グループのテナント境界になる内部組織の行。UI / API には出さない。
  * 1 グループ 1 組織で作り、group.org_id に紐付ける。
