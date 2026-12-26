@@ -30,7 +30,7 @@ const SECTION_SPECS: DocsSectionSpec[] = [
   { id: "templates", points: 4, link: { href: "/home" } },
   { id: "automation", points: 6, link: { href: "/home" } },
   { id: "digest", points: 3, link: { href: "/home" } },
-  { id: "decisions-logs", points: 3 },
+  { id: "decisions-logs", points: 4 },
   { id: "events", points: 2 },
   { id: "files", points: 3 },
   { id: "org", points: 4, link: { href: "/home?tab=settings" } },
