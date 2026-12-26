@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { docsSections } from "../src/shared/docs";
-import { detectLocale, LOCALES, translate } from "../src/shared/i18n";
+import { appShellLocale, detectLocale, LOCALES, resolveInitialLocale, translate } from "../src/shared/i18n";
 import { renderDigest } from "../src/shared/digest";
 import { meSettingsInput } from "../src/worker/validation";
 import { ASSIGNEE_SELECTOR_LABELS, TASK_STATUS_LABELS } from "../src/shared/tasks";
@@ -11,6 +11,27 @@ describe("i18n", () => {
     expect(detectLocale("en-US,en;q=0.9")).toBe("en");
     expect(detectLocale("fr-FR")).toBe("en");
     expect(detectLocale(null)).toBe("en");
+  });
+
+  it("初期ロケールは保存設定 > ブラウザ言語で決まる", () => {
+    // 日本語ブラウザの訪問者は保存設定が無ければ日本語で公開ページを見る。
+    expect(resolveInitialLocale(null, "ja-JP,ja;q=0.9,en;q=0.8")).toBe("ja");
+    expect(resolveInitialLocale(null, "ja")).toBe("ja");
+    expect(resolveInitialLocale(null, "en-US,en;q=0.9")).toBe("en");
+    expect(resolveInitialLocale(undefined, undefined)).toBe("en");
+    // 英語を選んだユーザーの保存設定はブラウザ言語より優先され、維持される。
+    expect(resolveInitialLocale("en", "ja-JP")).toBe("en");
+    expect(resolveInitialLocale("ja", "en-US")).toBe("ja");
+    // 不正な保存値はブラウザ言語へフォールバックする。
+    expect(resolveInitialLocale("fr", "ja-JP")).toBe("ja");
+    expect(resolveInitialLocale("", "en-US")).toBe("en");
+  });
+
+  it("ログイン後のシェル (タイトル・ヘッダー) は日本語固定、ログイン前はロケールに従う", () => {
+    expect(appShellLocale("ja", true)).toBe("ja");
+    expect(appShellLocale("en", true)).toBe("ja");
+    expect(appShellLocale("ja", false)).toBe("ja");
+    expect(appShellLocale("en", false)).toBe("en");
   });
 
   it("補間する", () => {

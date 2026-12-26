@@ -846,3 +846,13 @@ export function detectLocale(language?: string | null): Locale {
 export function parseLocale(value: unknown): Locale | null {
   return value === "ja" || value === "en" ? value : null;
 }
+
+/** ログイン前の初期ロケール。保存設定 (localStorage) があればそれを優先し、無ければブラウザ言語。 */
+export function resolveInitialLocale(saved: unknown, language?: string | null): Locale {
+  return parseLocale(saved) ?? detectLocale(language);
+}
+
+/** シェル (document.title とヘッダー) のロケール。ログイン後の画面は日本語のみなので ja に揃える。 */
+export function appShellLocale(locale: Locale, loggedIn: boolean): Locale {
+  return loggedIn ? "ja" : locale;
+}
