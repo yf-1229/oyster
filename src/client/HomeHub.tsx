@@ -1,9 +1,10 @@
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ExtensionOutlinedIcon from "@mui/icons-material/ExtensionOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
-import { Alert, Box, Chip, Skeleton, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, Skeleton, Stack, Typography } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
 import {
   PRIORITY_LABELS,
@@ -155,7 +156,15 @@ export function HomeHub({
           </Alert>
         )}
 
-        {tab === "home" && <HomeDashboard user={user} tasks={tasks} loading={tasksLoading} onOpenGroups={() => selectTab("groups")} />}
+        {tab === "home" && (
+          <HomeDashboard
+            user={user}
+            tasks={tasks}
+            loading={tasksLoading}
+            loadError={error}
+            onOpenGroups={() => selectTab("groups")}
+          />
+        )}
         {tab === "groups" && <GroupSection />}
         {tab === "integrations" && <IntegrationsPage version={version} />}
         {tab === "settings" && (
@@ -191,11 +200,13 @@ function HomeDashboard({
   user,
   tasks,
   loading,
+  loadError,
   onOpenGroups,
 }: {
   user: SessionUser;
   tasks: Task[];
   loading: boolean;
+  loadError: string | null;
   onOpenGroups: () => void;
 }) {
   const [groups, setGroups] = useState<GroupHomeRow[]>([]);
@@ -264,6 +275,11 @@ function HomeDashboard({
           />
         ))}
       </Box>
+
+      {/* 全て 0 件のときだけ、次の一手への CTA を 1 つ出す。データがあるときは従来どおり。 */}
+      {!loading && !groupsLoading && !loadError && tasks.length === 0 && (
+        <NextStepCard groups={groups} onOpenGroups={onOpenGroups} />
+      )}
 
       <Box
         component="button"
@@ -470,6 +486,47 @@ function HomeDashboard({
       </Box>
 
       <NewsSection isOwner={user.role === "owner"} />
+    </Box>
+  );
+}
+
+/** 全て 0 件のときの次の一手。既存の作成・招待・タスク追加の導線へ案内するだけで、新しい導線は作らない。 */
+function NextStepCard({ groups, onOpenGroups }: { groups: GroupHomeRow[]; onOpenGroups: () => void }) {
+  const firstGroup = groups[0];
+  return (
+    <Box
+      sx={{
+        mb: 4,
+        p: { xs: 2.5, md: 3 },
+        ...glassSurface,
+        borderRadius: "24px",
+        bgcolor: "background.paper",
+      }}
+    >
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={2}
+        sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}
+      >
+        <Box sx={{ minWidth: 0 }}>
+          <Typography sx={{ fontSize: 16, fontWeight: 700 }}>
+            {firstGroup ? "最初のタスクを作成しましょう" : "まずはグループを作成しましょう"}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            {firstGroup
+              ? "グループのボードから最初のタスクを追加できます。"
+              : "グループを作成すると、招待コードでメンバーを招待できます。コードを持っている場合は招待コードで参加してください。"}
+          </Typography>
+        </Box>
+        <Button
+          variant="contained"
+          endIcon={<ArrowForwardIcon />}
+          onClick={() => (firstGroup ? navigate(`/groups/${firstGroup.id}`) : onOpenGroups())}
+          sx={{ flexShrink: 0 }}
+        >
+          {firstGroup ? "最初のタスクを作成" : "グループを作成する"}
+        </Button>
+      </Stack>
     </Box>
   );
 }
