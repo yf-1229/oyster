@@ -38,7 +38,7 @@ import { NotificationsDrawer } from "./NotificationsDrawer";
 import { PermissionsProvider } from "./permissions";
 import { PreviewPage } from "./PreviewPage";
 import { PricingPage } from "./PricingPage";
-import { navigate, parseRoute, usePathname } from "./router";
+import { isAnonPublicRoute, navigate, parseRoute, usePathname } from "./router";
 import { StatusPage } from "./StatusPage";
 import { Sunameri } from "./Sunameri";
 import { glassSurface } from "./theme";
@@ -130,7 +130,7 @@ export function App() {
   // 未ログインは概要とプレビュー以外にアクセスできない。/home などは /login へ。
   // ただし notfound (未知のパス) は 404 画面を見せるため /login へ飛ばさない。
   useEffect(() => {
-    if (state.kind === "anon" && route.name !== "home" && route.name !== "preview" && route.name !== "pricing" && route.name !== "terms" && route.name !== "privacy" && route.name !== "licenses" && route.name !== "login" && route.name !== "signup" && route.name !== "docs" && route.name !== "notfound") {
+    if (state.kind === "anon" && !isAnonPublicRoute(route)) {
       navigate("/login");
     }
   }, [state, route.name]);
