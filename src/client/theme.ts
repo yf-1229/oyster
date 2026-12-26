@@ -280,6 +280,8 @@ export const theme = createTheme({
           minHeight: 38,
           paddingInline: 16,
           borderRadius: "999px",
+          // モバイルでボタンが狭まったとき、ラベルが 1 文字ずつ縦に折り返されないようにする。
+          whiteSpace: "nowrap",
           border: "1px solid",
           borderColor: "divider",
           backgroundColor: alpha("#ffffff", 0.42),
@@ -547,6 +549,8 @@ export const theme = createTheme({
           paddingInline: 14,
           fontSize: 13.5,
           fontWeight: 500,
+          // タブ名が縦に折り返されて切れるのを防ぐ (はみ出しはタブ側のスクロールで吸収)。
+          whiteSpace: "nowrap",
           borderRadius: "999px",
           color: "var(--mui-palette-text-secondary)",
           "&.Mui-selected": {

@@ -528,8 +528,8 @@ export const MESSAGES = {
     en: "Send test sends a confirmation email to yourself right away.",
   },
   "docs.digest.p3": {
-    ja: "RESEND_API_KEY が未設定の環境では、開発サーバーのログに内容が出ます。",
-    en: "When RESEND_API_KEY is not set, the content appears in the dev server log.",
+    ja: "メールが届かない場合は、迷惑メールフォルダもご確認ください。",
+    en: "If the email does not arrive, please also check your spam folder.",
   },
   "docs.digest.link": { ja: "マイ設定", en: "Personal settings" },
 
@@ -543,6 +543,10 @@ export const MESSAGES = {
   "docs.decisions-logs.p3": {
     ja: "どちらもコメントとリアクションに対応します。",
     en: "Both support comments and reactions.",
+  },
+  "docs.decisions-logs.p4": {
+    ja: "決定事項を削除できるのは、グループを管理できるメンバーだけです。削除した記録は履歴に残ります。",
+    en: "Only members who can manage the group can delete a decision. Deletion is kept in the history.",
   },
 
   "docs.events.title": { ja: "出欠とカレンダー", en: "Attendance and calendar" },
@@ -591,16 +595,16 @@ export const MESSAGES = {
     en: "A group is the workspace itself. Join as many groups as you need and switch from the group list on Home.",
   },
   "docs.permissions.p3": {
-    ja: "グループの管理可 (manage) の人は、設定から招待コードの再発行・メンバーの段階変更・参加の承認と却下ができます。",
-    en: "People with Can manage in a group can reissue the invite code, change member levels, and approve or reject joins from Settings.",
+    ja: "グループの管理ができる人は、設定から招待コードの再発行・メンバーの段階変更・参加の承認と却下ができます。",
+    en: "People who can manage a group can reissue the invite code, change member levels, and approve or reject joins from Settings.",
   },
   "docs.permissions.p4": {
     ja: "参加は承認制です。招待コードで参加すると承認待ちになり、グループの管理者が承認すると中身を利用できます。",
     en: "Joining requires approval. An invite code puts you in the waiting list; a group manager approves before you can open it.",
   },
   "docs.permissions.p5": {
-    ja: "アカウント自体はメール確認済みで active なら使えます。グループ未所属でもホーム・グループ・設定・連携は開けます。",
-    en: "An account works once the email is verified and active. Home, Groups, Settings and Integrations are available even with zero groups.",
+    ja: "アカウントはメール認証が完了すれば使えます。グループ未所属でもホーム・グループ・設定・連携は開けます。",
+    en: "An account works once email verification is complete. Home, Groups, Settings and Integrations are available even with zero groups.",
   },
   "docs.permissions.p6": {
     ja: "お知らせの投稿と全ユーザーへの配信はオーナー (運営) だけが行えます。閲覧は誰でもできます。",
@@ -632,8 +636,8 @@ export const MESSAGES = {
     en: "Open the notification list from the bell in the header.",
   },
   "docs.notifications.p2": {
-    ja: "VAPID 鍵が設定された環境では Web Push が有効になります。",
-    en: "Web Push is enabled in environments with VAPID keys configured.",
+    ja: "ブラウザ通知が有効な環境では、Web Push でも通知が届きます。",
+    en: "Where browser notifications are enabled, notifications are also delivered via Web Push.",
   },
   "docs.notifications.p3": {
     ja: "期限に関する通知は通知一覧を開いたときに生成されます。",
@@ -650,34 +654,34 @@ export const MESSAGES = {
     en: "Add connections to each service from the integrations tab.",
   },
   "docs.integrations.p2": {
-    ja: "Tally 連携と外部 LLM 操作 API は環境変数で有効化します。",
-    en: "Tally and the external LLM operations API are enabled with environment variables.",
+    ja: "Tally 連携と外部 LLM 操作 API は、運営側で有効化されている場合に利用できます。",
+    en: "Tally integration and the external LLM operations API are available when enabled by the operator.",
   },
   "docs.integrations.p3": {
-    ja: "外部 LLM 操作 API は /api/me/api-tokens で発行したトークンを使います。",
-    en: "The external LLM operations API uses tokens issued at /api/me/api-tokens.",
+    ja: "外部 LLM 操作 API は連携タブで発行した API トークンを使います。",
+    en: "The external LLM operations API uses the API token issued from the Integrations tab.",
   },
 
   "docs.org.title": { ja: "グループとメンバー", en: "Groups and members" },
   "docs.org.summary": {
     ja: "グループはチームのワークスペースです。招待コードでメンバーを集め、段階 (閲覧 / 編集 / 管理) で権限を分けられます。",
-    en: "A group is a team workspace. Gather members with an invite code and separate permissions by level (view / edit / manage).",
+    en: "A group is a team workspace. Gather members with an invite code and separate permissions by level (view only / can edit / can manage).",
   },
   "docs.org.p1": {
-    ja: "グループの作成は /home の「グループを作成」から行います。作成すると自動でそのグループの管理 (manage) 権限が付きます。",
-    en: "Create a group from 'Create a group' on /home. You automatically get manage permission for the group you create.",
+    ja: "グループの作成はホームの「グループを作成」から行います。作成すると自動でそのグループの管理権限が付きます。",
+    en: "Create a group from 'Create a group' on Home. You automatically get permission to manage the group you create.",
   },
   "docs.org.p2": {
     ja: "メンバーの参加はグループの招待コードだけで行います。コードはグループ設定 (管理権限) で表示・再発行できます。",
-    en: "Members join with the group's invite code only. The code can be viewed and regenerated in group settings (manage permission).",
+    en: "Members join with the group's invite code only. The code can be viewed and regenerated in group settings (only for members who can manage the group).",
   },
   "docs.org.p3": {
-    ja: "コードで参加すると「承認待ち (pending)」になり、グループの管理者が承認すると「有効 (active)」になって中身を利用できます。",
-    en: "Joining with a code sets you to 'pending'. A group admin approves you to 'active' and you can use the group.",
+    ja: "コードで参加すると「承認待ち」になり、グループの管理者が承認すると「参加中」になって中身を利用できます。",
+    en: "Joining with a code puts you on the approval waitlist. A group admin approves you and you can then use the group.",
   },
   "docs.org.p4": {
-    ja: "権限はグループごとに 閲覧 (view) / 編集 (edit) / 管理 (manage) の 3 段階です。管理だけがメンバーの承認・招待コードの発行・設定変更を行えます。",
-    en: "Permissions are per group: view / edit / manage. Only manage can approve members, issue invite codes, and change settings.",
+    ja: "権限はグループごとに「閲覧のみ」「編集可」「管理可」の 3 段階です。管理可の人だけがメンバーの承認・招待コードの発行・設定変更を行えます。",
+    en: "Permissions are per group, in three levels: view only / can edit / can manage. Only those who can manage a group can approve members, issue invite codes, and change settings.",
   },
   "docs.org.link": { ja: "グループ設定", en: "Group settings" },
 
