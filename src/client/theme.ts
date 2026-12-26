@@ -229,6 +229,14 @@ export const theme = createTheme({
           outlineOffset: "2px !important",
         },
         ".dark :focus-visible": { outlineColor: "#ffffff !important" },
+        // MUI の入力欄 (TextField / セレクト) は内側の input や select 表示部に
+        // :focus-visible が当たる。ここで四角い輪郭を出すと 999px の
+        // notchedOutline と二重になるので、入力要素では輪を消し、
+        // MuiOutlinedInput の Mui-focused 枠 (下記) をフォーカスの指標にする。
+        ".MuiInputBase-root :focus-visible": {
+          outline: "none !important",
+          outlineOffset: "0 !important",
+        },
         // glass のナビは自前のリング (box-shadow) を持つので、輪を重ねない。
         ".oc-nav [role='radio']:focus-visible": { outline: "none !important" },
         // サイドバーの非選択項目は text-neutral-500 (#737373) で、ガラス面の上では
@@ -492,9 +500,11 @@ export const theme = createTheme({
           "&:hover .MuiOutlinedInput-notchedOutline": {
             borderColor: "var(--mui-palette-divider)",
           },
+          // キーボードフォーカスの指標はこの枠。グローバルの :focus-visible 輪郭は
+          // 内側の input には出さない (二重枠防止) ので、こちらを 2px にして確実に見えるようにする。
           "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-            border: "1px solid",
-            borderColor: "var(--mui-palette-text-primary)",
+            border: "2px solid",
+            borderColor: "var(--mui-palette-primary-main)",
           },
           "& .MuiOutlinedInput-notchedOutline legend": { display: "none" },
         },

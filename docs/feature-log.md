@@ -25,3 +25,11 @@
 - **機能概要**: 議事録の詳細画面に「AIで抽出」を追加し、`POST /api/logs/minutes/:id/extract` が議事録本文から決定事項とタスクの候補を抽出して返す。LLM (Workers AI clef-flash) は行の分類 (決定かタスクか) だけを担い、期限日・担当者の特定は `src/shared/minute-extract.ts` の純粋関数が行の文字列から決定的に行う。抽出結果は登録されず候補一覧のダイアログに表示され、人が確認・取捨選択してから既存の決定事項/タスク登録に進む。LLM が使えない場合やユーザーが AI 利用を無効にしている場合はキーワード一致のフォールバック候補を返す (`source: "keyword"`)。
 - **変更箇所**: `src/worker/routes/logs.ts` に抽出エンドポイントを追加し、権限キー `minute.extract` を `src/shared/permissions.ts` に追加 (edit 段階以上に付与、閲覧のみのメンバーと他グループには 403/404)。LLM 呼び出しは `src/worker/ai/extract.ts` (新規) と `src/worker/ai/clef.ts` の `runClef` を export 化して実現し、候補整形の純粋関数は `src/shared/minute-extract.ts` (新規)、ダイアログ UI は `src/client/LogsPage.tsx`。テストは `test/minute-extract.test.ts` (純粋関数) と `test/minute-extract-api.test.ts` (権限・LLM モック) に追加。
 - **利用理由への効果**: 手書きの議事録から決定事項とタスクを起こす手間が減り、「議事録を残すだけでタスク化まで進む」体験が導入理由の「会議の成果を次につなげる」に直結する。抽出は必ず人の確認を挟むため、AI の誤抽出がそのまま登録されるリスクを抑えつつ時短できる。
+
+---
+
+## 2026-12-26 — Issue #63・#60・#54 残件・#64 とスクリーンショット指摘への UI 改善
+
+- **機能概要**: (1) /home の「自分のタスク」の各行をボタン化し、クリックでそのタスクのグループのボード (`/groups/:groupId?task=:id`) をタスク詳細ダイアログ付きで開くようにした (行末に Chevron を追加)。あわせて NextStepCard にグループの価値を 1 文で説明する一文を追加した。(2) /docs はログイン後はアプリシェルと同じく日本語 (`appShellLocale`) で統一し、モバイルで消えるデスクトップ目次を横スクロールのチップ列で代替した。(3) タスク詳細ダイアログの「依存先のタスク」セレクトが未選択でもプレースホルダ「選択してください」を表示するようにした (スクリーンショット指摘: ダーク表示でセレクトがグレー一色に見えた件)。ダーク/ライト両方のコントラストは theme の試算で本文 AA を満たすことを確認済み (ダーク約 4.5:1、ライト約 16:1)。 (4) 入力欄でキーボードフォーカス時にグローバルの `:focus-visible` 輪郭と MUI の notchedOutline が二重に出る問題 (スクリーンショット指摘: プロフィール名前欄の二重フォーカス枠) を解消し、フォーカスの指標を MuiOutlinedInput の 2px primary 色の枠に一本化した。
+- **変更箇所**: `src/client/HomeHub.tsx` (タスク行の button 化と遷移・Chevron・NextStepCard の説明文)、`src/client/DocsPage.tsx` (appShellLocale によるログイン後 ja 化・モバイル用目次チップ)、`src/client/Board.tsx` の `TaskDependencies` (select に displayEmpty と renderValue で「選択してください」を表示)、`src/client/theme.ts` (`.MuiInputBase-root :focus-visible` の輪郭を無効化し、`&.Mui-focused` の notchedOutline を 2px primary 色に変更)。認証・権限まわりのコードと `src/client/liquid-glass/` には未変更。新規依存・スキーマ変更なし。
+- **利用理由への効果**: /home に居ながらタスクの詳細へ一発で飛べるため、「いま何をすべきか」から「そのタスクの文脈」への遷移が減り、見落としが減る。ログイン後の /docs が日本語で統一され、モバイルでも目的のセクションに迷わず届く。依存先セレクトにプレースホルダが出ることで「未選択なのか空なのか」が一目でわかり、二重フォーカス枠が消えることで入力中の視線のノイズが減る。

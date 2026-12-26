@@ -2218,6 +2218,18 @@ function TaskDependencies({
             onChange={(event) => setPick(event.target.value)}
             disabled={busy || options.length === 0}
             helperText={options.length === 0 ? "追加できるタスクがありません" : undefined}
+            slotProps={{
+              select: {
+                // 未選択でもプレースホルダが読めるようにする (ボード上部の絞り込みと同じ作法)。
+                displayEmpty: true,
+                renderValue: (value: unknown) =>
+                  value === ""
+                    ? "選択してください"
+                    : (options.find((candidate) => candidate.id === value)?.title ??
+                      "選択してください"),
+                inputProps: { "aria-label": "依存先のタスク" },
+              },
+            }}
           >
             <MenuItem value="" disabled>
               選択してください

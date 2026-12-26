@@ -440,15 +440,35 @@ function HomeDashboard({
           return (
             <Box
               key={task.id}
+              component="button"
+              type="button"
+              // グループのボードでタスク詳細を開く (通知ドロワーと同じ遷移)。
+              // groupId を持たないタスク (型上 null の場合) は遷移しない。
+              onClick={() => {
+                if (task.groupId) {
+                  navigate(`/groups/${task.groupId}?task=${encodeURIComponent(task.id)}`);
+                }
+              }}
               sx={{
+                all: "unset",
+                display: "block",
+                width: "100%",
+                boxSizing: "border-box",
                 px: 2,
                 py: 1.5,
+                textAlign: "left",
+                cursor: "pointer",
                 ...glassSurface,
                 borderRadius: "20px",
                 bgcolor: "background.paper",
                 transition: "background-color 140ms ease",
                 animation: `ocFadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(index, 8) * 40}ms both`,
                 "&:hover": { bgcolor: "action.hover" },
+                "&:focus-visible": {
+                  outline: "2px solid",
+                  outlineColor: "primary.main",
+                  outlineOffset: -2,
+                },
               }}
             >
               <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", columnGap: 1, rowGap: 0.75 }}>
@@ -469,6 +489,7 @@ function HomeDashboard({
                     }}
                   />
                 )}
+                <ChevronRightIcon fontSize="small" sx={{ color: "text.secondary" }} />
               </Stack>
               {task.labels.length > 0 && (
                 <Box sx={{ mt: 1 }}>
@@ -511,6 +532,9 @@ function NextStepCard({ groups, onOpenGroups }: { groups: GroupHomeRow[]; onOpen
         <Box sx={{ minWidth: 0 }}>
           <Typography sx={{ fontSize: 16, fontWeight: 700 }}>
             {firstGroup ? "最初のタスクを作成しましょう" : "まずはグループを作成しましょう"}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            タスク・予定 (出欠)・決定事項・ファイルをグループで 1 か所にまとめ、期限や担当の見落としを減らせます。
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
             {firstGroup
