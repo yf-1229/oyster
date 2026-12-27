@@ -46,10 +46,13 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function DecisionsPage({
   version,
   groupId,
+  currentUserId,
   onOpenHistory,
 }: {
   version: number;
   groupId?: string | null;
+  /** ログイン中のユーザー ID (作成者本人の削除判定に使う)。 */
+  currentUserId?: string;
   /** この項目の履歴を開く (グループの manage だけに渡される)。 */
   onOpenHistory?: (entityType: string, entityId: string) => void;
 }) {
@@ -227,7 +230,10 @@ export function DecisionsPage({
                   <EditOutlinedIcon fontSize="small" />
                 </IconButton>
               )}
-              {can("decision.delete") && (
+              {(can("decision.delete") ||
+                (decision.createdBy != null &&
+                  decision.createdBy === currentUserId &&
+                  can("decision.edit"))) && (
                 <IconButton
                   size="small"
                   aria-label={`${decision.title} を削除`}

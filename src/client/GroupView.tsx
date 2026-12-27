@@ -734,6 +734,7 @@ export function GroupView({
                 <DecisionsPage
                   version={version}
                   groupId={groupId}
+                  currentUserId={userId}
                   onOpenHistory={canManageGroup ? openHistoryFor : undefined}
                 />
               )}

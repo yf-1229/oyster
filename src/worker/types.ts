@@ -24,6 +24,13 @@ export type Bindings = {
   VAPID_PRIVATE_KEY?: string;
   /** VAPID JWT の sub (mailto: から始まる連絡先)。未設定ならnoreply@<ホスト名>。 */
   VAPID_SUBJECT?: string;
+  /** コスト上限 (src/worker/cost-limits.ts)。未設定・不正値は既定値、0 はキルスイッチ。 */
+  COST_LIMIT_AI_REQUESTS_PER_USER_PER_DAY?: string;
+  COST_LIMIT_AI_REQUESTS_GLOBAL_PER_DAY?: string;
+  COST_LIMIT_OTP_EMAILS_GLOBAL_PER_DAY?: string;
+  COST_LIMIT_UPLOAD_BYTES_PER_USER_PER_DAY?: string;
+  COST_LIMIT_GROUPS_PER_USER?: string;
+  COST_LIMIT_DIGEST_TEST_EMAILS_PER_USER_PER_DAY?: string;
 };
 
 export type Variables = {

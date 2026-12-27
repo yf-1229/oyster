@@ -53,6 +53,24 @@ SPF / DKIM / DMARC の全てが緑になることを確認する。
   有効にすると連携タブにカードが現れ、`/api/ext` 系と `/api/tally` 系が開く。
   変更後は `npm run types` で `worker-configuration.d.ts` を再生成する。
 
+### コスト上限 (任意)
+
+濫用・外部コストの上限。`wrangler.jsonc` の `vars` が既定値で、本番はそこを変えて
+`npm run deploy`、ローカルは `.dev.vars` で上書きする。詳細は README の「コスト上限」節。
+
+| 設定 | 既定値 | 超過時の挙動 |
+| --- | --- | --- |
+| `COST_LIMIT_AI_REQUESTS_PER_USER_PER_DAY` | 100 | AI を使わないキーワード候補にフォールバック |
+| `COST_LIMIT_AI_REQUESTS_GLOBAL_PER_DAY` | 1000 | 同上 |
+| `COST_LIMIT_OTP_EMAILS_GLOBAL_PER_DAY` | 300 | 429 `rate_limited` |
+| `COST_LIMIT_UPLOAD_BYTES_PER_USER_PER_DAY` | 262144000 (250MB) | 429 `upload_quota_exceeded` |
+| `COST_LIMIT_GROUPS_PER_USER` | 20 | 429 `group_limit_reached` |
+| `COST_LIMIT_DIGEST_TEST_EMAILS_PER_USER_PER_DAY` | 5 | 429 `rate_limited` |
+
+不正な値 (未設定・非数値・負数・小数) は既定値に落ちて上限は無効化されない。
+`0` は「全て止める」キルスイッチ。極端に大きい値は 1,000,000,000 でクランプ。
+窓は 24 時間固定 (グループ数のみ現在の manage 所属数)。
+
 ### ブラウザ通知 (任意)
 
 - `npm run gen:vapid` で VAPID 鍵ペアを生成し、`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`

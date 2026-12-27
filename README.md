@@ -81,6 +81,28 @@ npm run dev                      # http://localhost:5173
 `LLM_EXT_ENABLED` / `TALLY_ENABLED` は `wrangler.jsonc` の `vars` で管理する (現在は封鎖中)。
 `wrangler.jsonc` を変えたら `npm run types` で `worker-configuration.d.ts` を再生成する。
 
+### コスト上限
+
+濫用・外部コストを抑えるため、AI リクエスト・OTP メール・アップロード容量・
+グループ作成数・ダイジェストのテスト送信に上限を設けている。すべて環境変数で
+変えられ、`wrangler.jsonc` の `vars` が既定値 (本番はそれを変えてデプロイ、
+ローカルは `.dev.vars` で上書き)。
+
+| 設定 | 既定値 | 意味 | 超過時の挙動 |
+| --- | --- | --- | --- |
+| `COST_LIMIT_AI_REQUESTS_PER_USER_PER_DAY` | 100 | AI リクエスト数 (24時間・ユーザーごと) | キーワード候補など AI を使わないフォールバックに切替 |
+| `COST_LIMIT_AI_REQUESTS_GLOBAL_PER_DAY` | 1000 | AI リクエスト数 (24時間・全体) | 同上 |
+| `COST_LIMIT_OTP_EMAILS_GLOBAL_PER_DAY` | 300 | OTP メール送信数 (24時間・全体) | 429 `rate_limited` |
+| `COST_LIMIT_UPLOAD_BYTES_PER_USER_PER_DAY` | 262144000 (250MB) | アップロード容量 (24時間・ユーザーごと) | 429 `upload_quota_exceeded` |
+| `COST_LIMIT_GROUPS_PER_USER` | 20 | 作成できるグループ数 (現在の manage 所属数) | 429 `group_limit_reached` |
+| `COST_LIMIT_DIGEST_TEST_EMAILS_PER_USER_PER_DAY` | 5 | ダイジェストのテスト送信数 (24時間・ユーザーごと) | 429 `rate_limited` |
+
+- 不正な値 (未設定・非数値・負数・小数) は既定値に落ち、上限が無効化されることはない。
+- `0` は「全て止める」キルスイッチとして有効。
+- 極端に大きい値は 1,000,000,000 でクランプする。
+- 窓は 24 時間固定 (グループ数のみ現在の manage 所属数で判定)。
+- これとは別に、既存の IP 単位レート制限とファイル単体 25MB の上限は引き続き適用される。
+
 ## デプロイ
 
 D1 / R2 / Durable Object の作成、Resend の登録、`wrangler secret` の一覧、

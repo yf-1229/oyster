@@ -17,6 +17,7 @@ import {
   scrubUserId,
   visibleUserIdSet,
 } from "../groups";
+import { consumeAiRequest, consumeUploadBytes } from "../cost-limits";
 import { requireUser } from "../middleware";
 import { can } from "../permissions";
 import { uploadRateLimited } from "../ratelimit";
@@ -158,11 +159,27 @@ fileRoutes.post("/", async (c) => {
   if (!(await can(db, c.get("user"), groupId, "file.upload"))) {
     return c.json({ error: "forbidden" }, 403);
   }
+  // 容量枠は R2 put の前に予約消費する。予約方式のため、この後の処理が失敗しても
+  // 消費した枠は戻らない (成功時のみ課金したいなら消費を成功後にずらす必要があるが、
+  // そうすると連続失敗で実際には保存されていない容量を無制限に通せてしまう)。
+  const quota = await consumeUploadBytes(c.env, c.get("user").id, file.size);
+  if (!quota.allowed) {
+    return c.json({ error: "upload_quota_exceeded" }, 429, {
+      "Retry-After": String(quota.retryAfter),
+    });
+  }
   await c.env.FILES.put(r2Key, file.stream(), {
     httpMetadata: { contentType },
   });
 
-  const suggested = await suggestLabels(c.env, c.get("user").aiEnabled !== false, filename, contentType);
+  let aiEnabled = c.get("user").aiEnabled !== false;
+  // 外部 LLM に送るのは LLM_API_URL 設定時だけなので、そのときだけ AI コスト上限を
+  // 重み 1 で消費する。超過時はラベル提案なしで続行し、アップロード自体は成功させる。
+  if (aiEnabled && c.env.LLM_API_URL) {
+    const ai = await consumeAiRequest(c.env, c.get("user").id, 1);
+    if (!ai.allowed) aiEnabled = false;
+  }
+  const suggested = await suggestLabels(c.env, aiEnabled, filename, contentType);
   const extracted = await extractBody(file, `${new URL(c.req.url).origin}/cmaps/`);
   const bodyMarkdown = extracted.bodyMarkdown;
   const now = new Date();
@@ -207,6 +224,16 @@ fileRoutes.post("/document", async (c) => {
   if (!(await can(db, c.get("user"), parsed.data.groupId, "file.upload"))) {
     return c.json({ error: "forbidden" }, 403);
   }
+  const bodyBytes = new TextEncoder().encode(parsed.data.bodyMarkdown).length;
+  // 容量枠は R2 put の前に予約消費する。予約方式のため、この後の処理が失敗しても
+  // 消費した枠は戻らない。空文書 (bodyBytes=0) でも消費は 1 バイト以上必要なので
+  // Math.max で補正する (amount<=0 はエラーになるため)。
+  const quota = await consumeUploadBytes(c.env, c.get("user").id, Math.max(1, bodyBytes));
+  if (!quota.allowed) {
+    return c.json({ error: "upload_quota_exceeded" }, 429, {
+      "Retry-After": String(quota.retryAfter),
+    });
+  }
   await putBody(c.env, r2Key, parsed.data.bodyMarkdown);
   const [created] = await db
     .insert(attachments)
@@ -215,7 +242,7 @@ fileRoutes.post("/document", async (c) => {
       r2Key,
       filename: parsed.data.filename,
       contentType: "text/markdown",
-      size: new TextEncoder().encode(parsed.data.bodyMarkdown).length,
+      size: bodyBytes,
       labels: "[]",
       suggestedLabels: "[]",
       bodyMarkdown: parsed.data.bodyMarkdown,

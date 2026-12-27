@@ -4,6 +4,7 @@ import { getCookie } from "hono/cookie";
 import { getAuth, handleAuthRequest, signInGuest } from "./auth";
 import { cleanupAuthRows } from "./auth-cleanup";
 import { consumeAuthRateLimit } from "./auth-rate-limit";
+import { consumeOtpEmailGlobal } from "./cost-limits";
 import {
   authRequestErrorResponse,
   normalizedAuthEmail,
@@ -132,6 +133,11 @@ for (const path of [
         if (currentLimited) return currentLimited;
         const sendLimited = await check(`otp-send:change-email:${session.user.id}:${newEmail}`, 5);
         if (sendLimited) return sendLimited;
+        // 宛先別制限を通った後に、全体の OTP メール上限でも止める。
+        const global = await consumeOtpEmailGlobal(c.env);
+        if (!global.allowed) {
+          return c.json({ error: "rate_limited" }, 429, { "Retry-After": String(global.retryAfter) });
+        }
       } else {
         const verifyLimited = await check(`otp-verify:change-email:${session.user.id}:${newEmail}`, 10);
         if (verifyLimited) return verifyLimited;
@@ -152,6 +158,11 @@ app.post("/api/auth/email-otp/send-verification-otp", async (c) =>
     const limit = await consumeAuthRateLimit(getDb(c.env.DB), `otp-send:${type}:${email}`, 300, 5);
     if (!limit.allowed) {
       return c.json({ error: "rate_limited" }, 429, { "Retry-After": String(limit.retryAfter) });
+    }
+    // 宛先別制限を通った後に、全体の OTP メール上限でも止める。
+    const global = await consumeOtpEmailGlobal(c.env);
+    if (!global.allowed) {
+      return c.json({ error: "rate_limited" }, 429, { "Retry-After": String(global.retryAfter) });
     }
     const response = await handleAuthRequest(c.env, request);
     // 認証開始をファネルに記録する。記録はレスポンス後 (waitUntil) で、認証自体の成否には影響させない。
