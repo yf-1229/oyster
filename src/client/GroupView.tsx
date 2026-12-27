@@ -7,6 +7,8 @@ import ForumOutlinedIcon from "@mui/icons-material/ForumOutlined";
 import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import SwapHorizOutlinedIcon from "@mui/icons-material/SwapHorizOutlined";
+import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import {
   Alert,
   Avatar,
@@ -128,6 +130,8 @@ export function GroupView({
   const [unsaved, setUnsaved] = useState<{ resolve: (accepted: boolean) => void } | null>(null);
   const [codeCopied, setCodeCopied] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
+  // 招待コードは画面共有・スクリーンショットに写り込まないよう既定でマスクする。
+  const [codeVisible, setCodeVisible] = useState(false);
   const [switchAnchor, setSwitchAnchor] = useState<HTMLElement | null>(null);
   const saveNow = useRef<(() => Promise<void>) | null>(null);
 
@@ -496,8 +500,11 @@ export function GroupView({
             </Typography>
           </Box>
           <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ fontFamily: "monospace", fontSize: 15, fontWeight: 700, letterSpacing: 1 }}>
-              {group.inviteCode}
+            <Typography
+              sx={{ fontFamily: "monospace", fontSize: 15, fontWeight: 700, letterSpacing: 1 }}
+              aria-label={codeVisible ? undefined : "招待コード (マスク表示中)"}
+            >
+              {codeVisible ? group.inviteCode : "••••••••"}
             </Typography>
             {codeError && (
               <Typography variant="caption" sx={{ display: "block", color: "error.main" }}>
@@ -505,6 +512,14 @@ export function GroupView({
               </Typography>
             )}
           </Box>
+          <Button
+            size="small"
+            startIcon={codeVisible ? <VisibilityOffOutlinedIcon sx={{ fontSize: 16 }} /> : <VisibilityOutlinedIcon sx={{ fontSize: 16 }} />}
+            onClick={() => setCodeVisible((prev) => !prev)}
+            aria-pressed={codeVisible}
+          >
+            {codeVisible ? "隠す" : "表示"}
+          </Button>
           <Button size="small" onClick={() => void copyInviteCode()} disabled={codeCopied}>
             {codeCopied ? "コピーしました" : "コピー"}
           </Button>
