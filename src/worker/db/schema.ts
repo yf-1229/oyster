@@ -392,6 +392,19 @@ export const userApiTokens = sqliteTable(
   (table) => [index("user_api_tokens_user_idx").on(table.userId)],
 );
 
+/**
+ * iCal 購読フィード用の個人トークン。1 ユーザー 1 行 (user_id が PK)。
+ * token 列には SHA-256 ハッシュ (hex) のみを保存し、平文は発行時の応答で一度だけ返す。
+ */
+export const calendarFeedTokens = sqliteTable("calendar_feed_tokens", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+});
+
 /** Web Push の購読情報。端末ごとに 1 行。解除済み (404/410) は削除する。 */
 export const pushSubscriptions = sqliteTable(
   "push_subscriptions",

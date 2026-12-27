@@ -302,7 +302,14 @@ export function FilesPage({
             </Stack>
           </Card>
         ))}
-        {!loading && files.length === 0 && <Empty>ファイルはまだありません</Empty>}
+        {!loading && files.length === 0 && (
+          <Empty>
+            ファイルはまだありません
+            <Box component="span" sx={{ display: "block", mt: 0.5, fontSize: 12 }}>
+              資料をここに置いておけば、グループのメンバーと手軽に共有できます。
+            </Box>
+          </Empty>
+        )}
       </Stack>
 
       <LabelDialog

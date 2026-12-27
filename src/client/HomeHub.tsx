@@ -236,6 +236,8 @@ function HomeDashboard({
     .filter((task) => task.status !== "done")
     .sort(compareDuePriority);
   const overdue = myTasks.filter((task) => isOverdue(task.dueDate)).length;
+  // 自分のタスク行に添える所属グループ名。既取得のグループ一覧から引き、引けなければ非表示。
+  const groupNameById = new Map(groups.map((group) => [group.id, group.name]));
 
   const stats = [
     { label: "未対応", value: myTasks.filter((task) => task.status === "todo").length },
@@ -437,6 +439,7 @@ function HomeDashboard({
         {!loading &&
           myTasks.map((task, index) => {
           const late = isOverdue(task.dueDate);
+          const groupName = task.groupId ? groupNameById.get(task.groupId) : undefined;
           return (
             <Box
               key={task.id}
@@ -491,6 +494,11 @@ function HomeDashboard({
                 )}
                 <ChevronRightIcon fontSize="small" sx={{ color: "text.secondary" }} />
               </Stack>
+              {groupName && (
+                <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+                  {groupName}
+                </Typography>
+              )}
               {task.labels.length > 0 && (
                 <Box sx={{ mt: 1 }}>
                   <LabelChips labels={task.labels} />

@@ -19,8 +19,32 @@ export function isApiTokenFormat(value: string): boolean {
   return value.startsWith(API_TOKEN_PREFIX) && TOKEN_BODY.test(value.slice(API_TOKEN_PREFIX.length));
 }
 
+/** 任意の文字列を SHA-256 (hex) でハッシュ化する。トークン照合用に DB へ保存する値。 */
+export async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 /** トークンを SHA-256 (hex) でハッシュ化する。照合用に DB へ保存する値。 */
 export async function hashApiToken(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return sha256Hex(token);
+}
+
+/**
+ * iCal 購読フィード用トークン。32 バイトの乱数を base64url (43 桁) にしたもの。
+ * URL セーフで、DB には SHA-256 ハッシュのみを保存する。
+ */
+const FEED_TOKEN_BODY = /^[A-Za-z0-9_-]{43}$/;
+
+export function generateFeedToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** フィード URL のパスに載せる形 (末尾 .ics 込み) かを確認する。 */
+export function isFeedTokenFormat(value: string): boolean {
+  return FEED_TOKEN_BODY.test(value);
 }

@@ -15,7 +15,7 @@ import { clampInt } from "../../shared/limits";
 type Db = ReturnType<typeof getDb>;
 
 /** 全体操作のログ。owner (運営) だけが読める。 */
-const GLOBAL_AUDIT_TYPES = new Set(["user", "apiToken"]);
+const GLOBAL_AUDIT_TYPES = new Set(["user", "apiToken", "calendarFeedToken"]);
 
 async function attendanceRow(db: Db, entityId: string) {
   const [eventId, userId] = entityId.split(":");

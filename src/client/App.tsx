@@ -20,31 +20,44 @@ import {
   Typography,
 } from "@mui/material";
 import { useColorScheme } from "@mui/material/styles";
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { PRODUCT_NAME } from "../shared/brand";
 import { appShellLocale, parseLocale, translate, type MessageKey } from "../shared/i18n";
 import type { SessionUser } from "../shared/tasks";
 import { api, ApiError, clearCache } from "./api";
 import { authClient } from "./auth-client";
 import { CommandPalette } from "./CommandPalette";
-import { DocsPage } from "./DocsPage";
-import { GroupView } from "./GroupView";
-import { HomeHub } from "./HomeHub";
-import { LoginPage } from "./LoginPage";
-import { SignupPage } from "./SignupPage";
 import { HomePage } from "./HomePage";
 import { useLocale } from "./i18n";
 import { Loading, LoadingBar } from "./Loading";
-import { LegalPage } from "./LegalPage";
 import { NotificationsDrawer } from "./NotificationsDrawer";
 import { PermissionsProvider } from "./permissions";
-import { PreviewPage } from "./PreviewPage";
-import { PricingPage } from "./PricingPage";
 import { isAnonPublicRoute, navigate, parseRoute, usePathname } from "./router";
 import { StatusPage } from "./StatusPage";
 import { Sunameri } from "./Sunameri";
 import { glassSurface } from "./theme";
 import { useRealtime } from "./useRealtime";
+
+// 重い画面はルート単位で遅延読み込みし、初期バンドル (公開トップ) を軽くする。
+// 各ページは named export なので default に畳んでから React.lazy に渡す。
+// 公開トップの HomePage は初期バンドルに残す。
+const DocsPage = lazy(() => import("./DocsPage").then((m) => ({ default: m.DocsPage })));
+const GroupView = lazy(() => import("./GroupView").then((m) => ({ default: m.GroupView })));
+const HomeHub = lazy(() => import("./HomeHub").then((m) => ({ default: m.HomeHub })));
+const LegalPage = lazy(() => import("./LegalPage").then((m) => ({ default: m.LegalPage })));
+const LoginPage = lazy(() => import("./LoginPage").then((m) => ({ default: m.LoginPage })));
+const SignupPage = lazy(() => import("./SignupPage").then((m) => ({ default: m.SignupPage })));
+const PreviewPage = lazy(() => import("./PreviewPage").then((m) => ({ default: m.PreviewPage })));
+const PricingPage = lazy(() => import("./PricingPage").then((m) => ({ default: m.PricingPage })));
+
+/**
+ * 遅延チャンクの読み込み中は既存の Loading をフォールバックにする。
+ * チャンク取得に失敗した場合は render 中に例外が投げられ、Suspense の外にある
+ * main.tsx の ErrorBoundary がキャッチして復旧画面を表示する。
+ */
+function LazyPage({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<Loading />}>{children}</Suspense>;
+}
 
 /** ルートに対応する document.title の i18n キー。 */
 const PAGE_TITLE_KEYS: Record<string, MessageKey> = {
@@ -184,19 +197,49 @@ export function App() {
 
   // 料金ページはログイン状態に関係なく公開する。
   if (route.name === "pricing") {
-    return <PricingPage />;
+    return (
+      <LazyPage>
+        <PricingPage />
+      </LazyPage>
+    );
   }
 
   if (state.kind === "anon") {
     if (route.name === "home") return <HomePage authenticated={false} />;
-    if (route.name === "docs") return <DocsPage authenticated={false} />;
-    if (route.name === "preview") return <PreviewPage />;
-    if (route.name === "terms") return <LegalPage doc="terms" />;
-    if (route.name === "privacy") return <LegalPage doc="privacy" />;
-    if (route.name === "licenses") return <LegalPage doc="licenses" />;
-    if (route.name === "signup") return <SignupPage onAuthenticated={onAuthenticated} />;
+    if (route.name === "docs") {
+      return (
+        <LazyPage>
+          <DocsPage authenticated={false} />
+        </LazyPage>
+      );
+    }
+    if (route.name === "preview") {
+      return (
+        <LazyPage>
+          <PreviewPage />
+        </LazyPage>
+      );
+    }
+    if (route.name === "terms" || route.name === "privacy" || route.name === "licenses") {
+      return (
+        <LazyPage>
+          <LegalPage doc={route.name} />
+        </LazyPage>
+      );
+    }
+    if (route.name === "signup") {
+      return (
+        <LazyPage>
+          <SignupPage onAuthenticated={onAuthenticated} />
+        </LazyPage>
+      );
+    }
     if (route.name === "notfound") return <NotFoundPage />;
-    return <LoginPage onAuthenticated={onAuthenticated} />;
+    return (
+      <LazyPage>
+        <LoginPage onAuthenticated={onAuthenticated} />
+      </LazyPage>
+    );
   }
 
   const currentUser = state.user;
@@ -207,12 +250,20 @@ export function App() {
 
   // 共有プレビュー用アカウントはオンボーディングさせない。
   if (currentUser.preview) {
-    return <PreviewPage onLogout={logout} />;
+    return (
+      <LazyPage>
+        <PreviewPage onLogout={logout} />
+      </LazyPage>
+    );
   }
 
   // ログイン状態に関係なく、規約・ポリシー・ライセンスは専用ページで表示する。
   if (route.name === "terms" || route.name === "privacy" || route.name === "licenses") {
-    return <LegalPage doc={route.name} />;
+    return (
+      <LazyPage>
+        <LegalPage doc={route.name} />
+      </LazyPage>
+    );
   }
 
   return (
@@ -539,7 +590,7 @@ function AppShell({
         key={route.name === "group" ? `group-${route.id}` : route.name}
       >
         <PermissionsProvider groupId={route.name === "group" ? route.id : null} version={version}>
-          {content}
+          <LazyPage>{content}</LazyPage>
         </PermissionsProvider>
       </Container>
 
