@@ -6,6 +6,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { ConfirmProvider } from "./confirm";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { LocaleProvider } from "./i18n";
 import { SiteFooter } from "./SiteFooter";
 import { theme } from "./theme";
@@ -13,21 +14,23 @@ import { theme } from "./theme";
 const root = createRoot(document.getElementById("root")!);
 
 const tree = (
-  <StrictMode>
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <ConfirmProvider>
-        <LocaleProvider>
-          <Box sx={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
-            <Box sx={{ flexGrow: 1 }}>
-              <App />
+  <ErrorBoundary>
+    <StrictMode>
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <ConfirmProvider>
+          <LocaleProvider>
+            <Box sx={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
+              <Box sx={{ flexGrow: 1 }}>
+                <App />
+              </Box>
+              <SiteFooter />
             </Box>
-            <SiteFooter />
-          </Box>
-        </LocaleProvider>
-      </ConfirmProvider>
-    </ThemeProvider>
-  </StrictMode>
+          </LocaleProvider>
+        </ConfirmProvider>
+      </ThemeProvider>
+    </StrictMode>
+  </ErrorBoundary>
 );
 
 const preview = import.meta.env.DEV && new URLSearchParams(window.location.search).has("preview");

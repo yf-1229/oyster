@@ -9,15 +9,32 @@ import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "../shared/ta
 
 type Sample = { title: string; priority: "高" | "中" | "低"; due?: string; assignee: string; labels: string[] };
 
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** 固定日付を避けるため、表示専用に現在からの相対日で整形する。 */
+function shiftDate(offsetDays: number): Date {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d;
+}
+const fmtMD = (offsetDays: number) => {
+  const d = shiftDate(offsetDays);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+};
+const fmtISO = (offsetDays: number) => {
+  const d = shiftDate(offsetDays);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
 const SAMPLE: Record<TaskStatus, Sample[]> = {
   todo: [
-    { title: "ロゴの候補を出す", priority: "中", assignee: "yuta", labels: ["デザイン"] },
-    { title: "会場の下見", priority: "低", due: "11/25", assignee: "未割当", labels: [] },
+    { title: "ロゴの候補を出す", priority: "中", assignee: "hanako", labels: ["デザイン"] },
+    { title: "会場の下見", priority: "低", due: fmtMD(7), assignee: "未割当", labels: [] },
   ],
   doing: [
-    { title: "メンバーへの依頼をまとめる", priority: "高", due: "11/20", assignee: "branchead", labels: ["依頼"] },
+    { title: "メンバーへの依頼をまとめる", priority: "高", due: fmtMD(3), assignee: "taro", labels: ["依頼"] },
   ],
-  done: [{ title: "キックオフ議事録を共有", priority: "中", assignee: "yuta", labels: ["議事録", "会議"] }],
+  done: [{ title: "キックオフ議事録を共有", priority: "中", assignee: "hanako", labels: ["議事録", "会議"] }],
 };
 
 const priorityColor = { 高: "#B3453A", 中: "#B4771E", 低: "#8E8B7E" } as const;
@@ -141,7 +158,7 @@ export function PreviewPage({ onLogout }: { onLogout?: () => void } = {}) {
             <PushPinIcon fontSize="small" sx={{ color: "primary.main" }} />
             <Typography sx={{ fontSize: 16, fontWeight: 600 }}>ロゴは青系で進める</Typography>
             <Typography variant="caption" color="text.secondary">
-              2026-11-06
+              {fmtISO(-7)}
             </Typography>
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1, lineHeight: 1.7 }}>
@@ -158,7 +175,7 @@ export function PreviewPage({ onLogout }: { onLogout?: () => void } = {}) {
             <Typography sx={{ fontSize: 16, fontWeight: 600 }}>次回ミーティング</Typography>
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            2026-11-20 19:00 @ オンライン
+            {fmtISO(7)} 19:00 @ オンライン
           </Typography>
           <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
             <Chip size="small" icon={<CheckCircleOutlinedIcon />} label="出席 3人" />

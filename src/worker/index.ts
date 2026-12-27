@@ -15,6 +15,7 @@ import { recordAudit } from "./audit";
 import { getDb } from "./db/client";
 import {
   account,
+  calendarFeedTokens,
   groupMemberLevels,
   groupMembers,
   notifications,
@@ -31,6 +32,7 @@ import { llmExtEnabled, tallyEnabled } from "./features";
 import { extOpenApiSchema } from "./openapi";
 import { securityHeaders, verifyOrigin } from "./security";
 import { apiTokenRoutes } from "./routes/api-tokens";
+import { calendarFeedIcsHandler, calendarFeedRoutes } from "./routes/calendar-feed";
 import { extRoutes } from "./routes/ext";
 import { adminRoutes } from "./routes/admin";
 import { agendaRoutes } from "./routes/agenda";
@@ -261,6 +263,7 @@ app.delete("/api/me", requireUser, async (c) => {
     db.delete(notifications).where(eq(notifications.userId, me.id)),
     db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, me.id)),
     db.delete(userApiTokens).where(eq(userApiTokens.userId, me.id)),
+    db.delete(calendarFeedTokens).where(eq(calendarFeedTokens.userId, me.id)),
     db.delete(groupMembers).where(eq(groupMembers.userId, me.id)),
     db.delete(groupMemberLevels).where(eq(groupMemberLevels.userId, me.id)),
     db.delete(taskAssignees).where(eq(taskAssignees.userId, me.id)),
@@ -328,6 +331,9 @@ app.get("/api/ext/openapi.json", (c) => {
 });
 app.route("/api/ext", extRoutes);
 app.route("/api/me/api-tokens", apiTokenRoutes);
+app.route("/api/me/calendar-feed", calendarFeedRoutes);
+// iCal 購読フィード本体。認証不要 (トークン照合のみ) なので requireUser はかけない。
+app.get("/api/calendar-feed/:token", calendarFeedIcsHandler);
 app.route("/api/members", memberRoutes);
 app.route("/api/comments", commentRoutes);
 app.route("/api/decisions", decisionRoutes);

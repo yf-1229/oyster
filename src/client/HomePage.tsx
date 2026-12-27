@@ -4,7 +4,6 @@ import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import CheckCircleOutlinedIcon from "@mui/icons-material/CheckCircleOutlined";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import NotificationsIcon from "@mui/icons-material/Notifications";
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import PushPinIcon from "@mui/icons-material/PushPin";
 import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
 import RestoreIcon from "@mui/icons-material/Restore";
@@ -36,9 +35,10 @@ const SECTIONS = [
   { id: "overview-attendance", num: "08" },
   { id: "overview-logs", num: "09" },
   { id: "overview-files", num: "10" },
-  { id: "overview-gwm", num: "11" },
-  { id: "overview-history", num: "12" },
-  { id: "overview-notifications", num: "13" },
+  { id: "overview-survey", num: "11" },
+  { id: "overview-gwm", num: "12" },
+  { id: "overview-history", num: "13" },
+  { id: "overview-notifications", num: "14" },
 ] as const;
 
 const SECTION_KEYS = {
@@ -52,6 +52,7 @@ const SECTION_KEYS = {
   "overview-attendance": "attendance",
   "overview-logs": "logs",
   "overview-files": "files",
+  "overview-survey": "survey",
   "overview-gwm": "gwm",
   "overview-history": "history",
   "overview-notifications": "notifications",
@@ -127,6 +128,7 @@ function PageBody({ authenticated }: { authenticated: boolean }) {
             {section.id === "overview-attendance" && <AttendanceDemo />}
             {section.id === "overview-logs" && <LogsDemo />}
             {section.id === "overview-files" && <FilesDemo />}
+            {section.id === "overview-survey" && <SurveyDemo />}
             {section.id === "overview-gwm" && <GwmDemo />}
             {section.id === "overview-history" && <HistoryDemo />}
             {section.id === "overview-notifications" && <NotificationsDemo />}
@@ -277,11 +279,11 @@ type DemoTask = { title: string; priority: "high" | "medium" | "low"; due?: stri
 
 const BOARD_SAMPLE: Record<TaskStatus, DemoTask[]> = {
   todo: [
-    { title: "ロゴの候補を出す", priority: "medium", assignee: "yuta", labels: ["デザイン"] },
-    { title: "会場の下見", priority: "low", due: "11/25", assignee: "未割当", labels: [] },
+    { title: "ロゴの候補を出す", priority: "medium", assignee: "あおい", labels: ["デザイン"] },
+    { title: "会場の下見", priority: "low", due: "今週中", assignee: "未割当", labels: [] },
   ],
-  doing: [{ title: "メンバーへの依頼をまとめる", priority: "high", due: "11/20", assignee: "branchead", labels: ["依頼"] }],
-  done: [{ title: "キックオフ議事録を共有", priority: "medium", assignee: "yuta", labels: ["議事録", "会議"] }],
+  doing: [{ title: "メンバーへの依頼をまとめる", priority: "high", due: "来週", assignee: "けんと", labels: ["依頼"] }],
+  done: [{ title: "キックオフ議事録を共有", priority: "medium", assignee: "あおい", labels: ["議事録", "会議"] }],
 };
 
 function BoardDemo() {
@@ -399,7 +401,7 @@ function DecisionsDemo() {
         <PushPinIcon fontSize="small" sx={{ color: pinned ? "primary.main" : "text.disabled" }} />
         <Typography sx={{ fontSize: 16, fontWeight: 600 }}>ロゴは青系で進める</Typography>
         <Typography variant="caption" color="text.secondary">
-          2026-11-06
+          先週のミーティング
         </Typography>
         <Box sx={{ flexGrow: 1 }} />
         <Button
@@ -435,7 +437,7 @@ function AttendanceDemo() {
         <Typography sx={{ fontSize: 16, fontWeight: 600 }}>次回ミーティング</Typography>
       </Stack>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-        2026-11-20 19:00 @ オンライン
+        今週土曜 19:00 @ オンライン
       </Typography>
       <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center", flexWrap: "wrap" }}>
         <Chip size="small" icon={<CheckCircleOutlinedIcon />} label={t("demo.attendanceYes", { count: counts.yes })} sx={{ color: ATTENDANCE_COLOR.yes }} />
@@ -463,16 +465,27 @@ function AttendanceDemo() {
 }
 
 const MINUTE_SAMPLE = [
-  { title: "キックオフ", date: "11/03", url: "https://notion.so/kickoff", body: "ロゴの方向性と次回予定を決定" },
-  { title: "定例ミーティング", date: "11/10", url: "https://notion.so/weekly-1110", body: "リリース準備のタスク割り当てを確認" },
+  {
+    title: "キックオフ",
+    date: "先週",
+    body: "ロゴの方向性と次回予定を決定",
+    decisions: ["ロゴは青系で進める"],
+    tasks: ["ロゴの候補を出す (あおい)"],
+  },
+  {
+    title: "定例ミーティング",
+    date: "今週",
+    body: "リリース準備のタスク割り当てを確認",
+    decisions: ["リリース日を来月末に設定"],
+    tasks: ["メンバーへの依頼をまとめる (けんと)"],
+  },
 ];
 
 function LogsDemo() {
-  const { t } = useLocale();
   return (
     <Card sx={{ p: 2, maxWidth: 560 }}>
       {MINUTE_SAMPLE.map((minute) => (
-        <Box key={minute.url} sx={{ py: 0.75 }}>
+        <Box key={minute.title} sx={{ py: 0.75 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "baseline" }}>
             <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{minute.title}</Typography>
             <Typography variant="caption" color="text.secondary">
@@ -482,17 +495,14 @@ function LogsDemo() {
           <Typography variant="body2" sx={{ mt: 0.25 }}>
             {minute.body}
           </Typography>
-          <Button
-            size="small"
-            variant="outlined"
-            href={minute.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            startIcon={<OpenInNewIcon fontSize="small" />}
-            sx={{ mt: 0.5 }}
-          >
-            {t("demo.openNotion")}
-          </Button>
+          <Stack direction="row" spacing={0.5} sx={{ mt: 0.75, flexWrap: "wrap", rowGap: 0.5 }}>
+            {minute.decisions.map((decision) => (
+              <Chip key={decision} size="small" icon={<PushPinOutlinedIcon />} label={decision} sx={{ height: 20, fontSize: 11 }} />
+            ))}
+            {minute.tasks.map((task) => (
+              <Chip key={task} size="small" variant="outlined" label={task} sx={{ height: 20, fontSize: 11 }} />
+            ))}
+          </Stack>
         </Box>
       ))}
     </Card>
@@ -553,20 +563,71 @@ function FilesDemo() {
   );
 }
 
+const SURVEY_SAMPLE = {
+  question: "次回イベントの参加方法は?",
+  options: [
+    { label: "現地で参加", count: 6 },
+    { label: "オンラインで参加", count: 3 },
+    { label: "未定", count: 1 },
+  ],
+};
+
+function SurveyDemo() {
+  const total = SURVEY_SAMPLE.options.reduce((sum, option) => sum + option.count, 0);
+  return (
+    <Card sx={{ p: 2, maxWidth: 560 }}>
+      <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{SURVEY_SAMPLE.question}</Typography>
+      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
+        回答 {total} 件
+      </Typography>
+      <Stack spacing={1}>
+        {SURVEY_SAMPLE.options.map((option) => (
+          <Stack key={option.label} direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <Typography variant="body2" sx={{ width: 132, flexShrink: 0 }}>
+              {option.label}
+            </Typography>
+            <Box
+              sx={{
+                flexGrow: 1,
+                height: 8,
+                borderRadius: "999px",
+                bgcolor: "action.hover",
+                overflow: "hidden",
+              }}
+            >
+              <Box
+                sx={{
+                  width: `${Math.round((option.count / total) * 100)}%`,
+                  height: "100%",
+                  borderRadius: "999px",
+                  bgcolor: "primary.main",
+                }}
+              />
+            </Box>
+            <Typography variant="caption" color="text.secondary" sx={{ width: 32, textAlign: "right" }}>
+              {option.count}
+            </Typography>
+          </Stack>
+        ))}
+      </Stack>
+    </Card>
+  );
+}
+
 function GwmDemo() {
   const { t } = useLocale();
   const [copied, setCopied] = useState(false);
-  const sample = "- 実行基盤: Cloudflare Workers + Static Assets\n- DB: D1 (リアルタイム同期は Durable Object 経由)";
+  const sample = "- 次回ミーティング: 今週土曜 19:00 @ オンライン\n- ロゴは青系で進める (キックオフで決定)";
   return (
     <Box sx={{ maxWidth: 560 }}>
       <InputBase
-        defaultValue="デプロイ構成について"
+        defaultValue="次回ミーティングについて"
         startAdornment={<SearchIcon fontSize="small" sx={{ mr: 1, color: "text.secondary" }} />}
         sx={{ border: "1px solid", borderRadius: "999px", borderColor: "divider", px: 1.5, py: 0.5, mb: 1 }}
       />
       <Card sx={{ p: 1.5, mb: 1 }}>
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>
-          企画書.md / 手動ラベル
+          キックオフ議事録.md · ラベル: 会議
         </Typography>
         <Typography variant="body2" sx={{ whiteSpace: "pre-line" }}>
           {sample}
@@ -617,7 +678,7 @@ function HistoryDemo() {
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
               <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{log.entity}</Typography>
               <Typography variant="caption" color="text.secondary">
-                {log.action} / yuta
+                {log.action} / あおい
               </Typography>
             </Box>
           </Stack>

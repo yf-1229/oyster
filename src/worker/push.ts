@@ -64,6 +64,8 @@ export async function sendWebPush(
   const authorization = await vapidAuthorization(keys, new URL(endpoint).origin);
   return fetch(endpoint, {
     method: "POST",
+    // リダイレクトは追従しない。3xx は呼び出し側で失敗として扱う。
+    redirect: "manual",
     headers: {
       Authorization: authorization,
       "Content-Encoding": "aes128gcm",
@@ -98,7 +100,8 @@ export async function pushToUser(db: Db, env: Bindings, userId: string, message:
       subs.map(async (sub) => {
         try {
           const res = await sendWebPush(keys, sub.endpoint, sub.p256dh, sub.auth, payload);
-          if (res.status === 404 || res.status === 410) {
+          const gone = res.status === 404 || res.status === 410 || (res.status >= 300 && res.status < 400);
+          if (gone) {
             await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, sub.id));
           }
         } catch {

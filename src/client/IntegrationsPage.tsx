@@ -19,6 +19,7 @@ import { PRODUCT_NAME } from "../shared/brand";
 import { api } from "./api";
 import { describeError } from "./errors";
 import { PageHeader } from "./PageHeader";
+import { CalendarFeedCard } from "./integrations/CalendarFeedCard";
 import { PluginCard, type PluginStatus } from "./integrations/PluginCard";
 import { TallyPlugin } from "./integrations/TallyPlugin";
 
@@ -244,6 +245,13 @@ export function IntegrationsPage({ version = 0 }: { version?: number }) {
         })}
 
         {features.tally && <TallyPlugin version={version} />}
+      </Box>
+
+      <Box sx={{ maxWidth: 960, mt: 4 }}>
+        <Typography variant="h6" sx={{ fontWeight: 700, mb: 1.5 }}>
+          カレンダー購読（iCal）
+        </Typography>
+        <CalendarFeedCard version={version} onError={setError} />
       </Box>
 
       {(features.llmExt || features.tally) && (

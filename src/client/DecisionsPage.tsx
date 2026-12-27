@@ -241,7 +241,14 @@ export function DecisionsPage({
             </Stack>
           </Card>
         ))}
-        {!loading && decisions.length === 0 && <Empty>決定事項はまだありません</Empty>}
+        {!loading && decisions.length === 0 && (
+          <Empty>
+            決定事項はまだありません
+            <Box component="span" sx={{ display: "block", mt: 0.5, fontSize: 12 }}>
+              ここに決定を残しておけば、後からでも理由と経緯を確認できます。
+            </Box>
+          </Empty>
+        )}
       </Stack>
 
       <CommentsDialog

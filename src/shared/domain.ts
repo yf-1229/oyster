@@ -38,6 +38,7 @@ export const AUDIT_LOG_ENTITY_TYPES = [
   "groupMember",
   "permission",
   "apiToken",
+  "calendarFeedToken",
   "comment",
   "checklist",
   "dependency",

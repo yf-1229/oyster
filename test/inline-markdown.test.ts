@@ -30,4 +30,34 @@ describe("inline markdown tokenizer", () => {
   test("空文字はトークンなし", () => {
     expect(tokenizeInline("")).toEqual([]);
   });
+
+  test("http/https 以外の URL はリンクにせず記法のままテキストとして残す", () => {
+    const ngUrls = [
+      "javascript:alert%281%29",
+      "data:text/html,<b>x",
+      "vbscript:msgbox",
+      "ftp://example.com/f",
+      "/home",
+      "#anchor",
+      "java\tscript:alert(1)",
+      "java\x00script:alert(1)",
+    ];
+    for (const url of ngUrls) {
+      const line = `[label](${url})`;
+      const tokens = tokenizeInline(line);
+      expect(tokens.every((token) => token.type === "text"), url).toBe(true);
+      expect(tokens.map((token) => token.text).join(""), url).toBe(line);
+    }
+  });
+
+  test("許可された URL だけがリンクトークンになる", () => {
+    const tokens = tokenizeInline("see [ok](https://example.com/a) and [ng](javascript:alert%281%29) end");
+    expect(tokens).toEqual([
+      { type: "text", text: "see " },
+      { type: "link", text: "ok", url: "https://example.com/a" },
+      { type: "text", text: " and " },
+      { type: "text", text: "[ng](javascript:alert%281%29)" },
+      { type: "text", text: " end" },
+    ]);
+  });
 });
