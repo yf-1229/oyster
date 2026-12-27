@@ -77,6 +77,17 @@
   }
 }
 
+/* タブが並びきらない狭い画面では、ラベルを潰して切るのではなく横にスクロールさせる。
+   項目は flex-shrink 既定 (1) なので、ホスト幅に合わせてラベルが圧縮されていた。 */
+.oc-quiet-labels {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.oc-quiet-labels [role="radio"] {
+  flex-shrink: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .oc-wallpaper {
     background-attachment: scroll;

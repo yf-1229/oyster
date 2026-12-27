@@ -1,4 +1,4 @@
-import { Box, Button } from "@mui/material";
+import { Box, Button, Stack } from "@mui/material";
 import { useLocale } from "./i18n";
 import { navigate } from "./router";
 import { AuthShell } from "./auth/AuthShell";
@@ -22,6 +22,14 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated: () => void }) 
           {t("auth.toOverview")}
         </Button>
       </Box>
+      <Stack direction="row" spacing={1} sx={{ justifyContent: "center", mt: 1 }}>
+        <Button size="small" href="/terms" sx={{ color: "text.secondary" }}>
+          {t("home.footerTerms")}
+        </Button>
+        <Button size="small" href="/privacy" sx={{ color: "text.secondary" }}>
+          {t("home.footerPrivacy")}
+        </Button>
+      </Stack>
     </AuthShell>
   );
 }

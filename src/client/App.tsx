@@ -1,5 +1,7 @@
+import GavelOutlinedIcon from "@mui/icons-material/GavelOutlined";
 import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
 import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
+import PrivacyTipOutlinedIcon from "@mui/icons-material/PrivacyTipOutlined";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 import SearchIcon from "@mui/icons-material/Search";
 import {
@@ -488,6 +490,28 @@ function AppShell({
                   <MenuBookOutlinedIcon fontSize="small" />
                 </ListItemIcon>
                 {t("nav.docs")}
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setAccountMenu(null);
+                  navigate("/terms");
+                }}
+              >
+                <ListItemIcon>
+                  <GavelOutlinedIcon fontSize="small" />
+                </ListItemIcon>
+                {t("home.footerTerms")}
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setAccountMenu(null);
+                  navigate("/privacy");
+                }}
+              >
+                <ListItemIcon>
+                  <PrivacyTipOutlinedIcon fontSize="small" />
+                </ListItemIcon>
+                {t("home.footerPrivacy")}
               </MenuItem>
               <MenuItem
                 onClick={() => {
