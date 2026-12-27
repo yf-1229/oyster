@@ -244,7 +244,14 @@ export function EventsPage({
       <Stack spacing={2}>
         {loading && <ListSkeleton count={3} height={120} />}
         {!loading && upcoming.map(renderEvent)}
-        {!loading && events.length === 0 && <Empty>イベントはまだありません</Empty>}
+        {!loading && events.length === 0 && (
+          <Empty>
+            イベントはまだありません
+            <Box component="span" sx={{ display: "block", mt: 0.5, fontSize: 12 }}>
+              予定と出欠をここにまとめておけば、参加状況をひと目で確認できます。
+            </Box>
+          </Empty>
+        )}
 
         {!loading && past.length > 0 && (
           <Box sx={{ pt: 2, opacity: 0.75 }}>

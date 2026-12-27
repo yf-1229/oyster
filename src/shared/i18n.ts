@@ -17,6 +17,13 @@ export const MESSAGES = {
     en: "The page you are looking for does not exist or may have been moved. Check the URL.",
   },
   "common.goHome": { ja: "ホームへ", en: "Go to home" },
+  "error.title": { ja: "問題が発生しました", en: "Something went wrong" },
+  "error.body": {
+    ja: "ページの表示中にエラーが発生しました。再読み込みで復旧する場合があります。",
+    en: "An error occurred while displaying this page. Reloading may fix it.",
+  },
+  "error.reload": { ja: "再読み込み", en: "Reload" },
+  "error.goOverview": { ja: "概要へ", en: "Go to overview" },
   "common.backOverview": { ja: "概要に戻る", en: "Back to overview" },
   "common.backHome": { ja: "ホームに戻る", en: "Back to home" },
   "common.language": { ja: "言語", en: "Language" },
@@ -159,8 +166,8 @@ export const MESSAGES = {
 
   "home.sections.board.title": { ja: "ボード", en: "Board" },
   "home.sections.board.body": {
-    ja: "タスクとファイルを 予定 / 進行中 / 完了 の 3 列で整理します。カードはドラッグ&ドロップで移動でき、変更は全員の画面に1秒以内に反映されます。",
-    en: "Organize tasks and files into To do / In progress / Done. Drag and drop cards to move them, and changes reach everyone within a second.",
+    ja: "タスクとファイルを 予定 / 進行中 / 完了 の 3 列で整理します。カードはドラッグ&ドロップで移動でき、変更はリアルタイムで全員の画面に反映されます。",
+    en: "Organize tasks and files into To do / In progress / Done. Drag and drop cards to move them, and changes reach everyone in real time.",
   },
   "home.sections.calendar.title": { ja: "カレンダー / タイムライン", en: "Calendar / Timeline" },
   "home.sections.calendar.body": {
@@ -200,18 +207,23 @@ export const MESSAGES = {
   },
   "home.sections.attendance.title": { ja: "出欠", en: "Attendance" },
   "home.sections.attendance.body": {
-    ja: "イベントを作ると、メンバーが yes / no / maybe で回答します。集計は自動です。",
+    ja: "イベントを作ると、メンバーが「出席 / 欠席 / 未定」で回答します。集計は自動です。",
     en: "Create an event and members answer yes / no / maybe. Tallying is automatic.",
   },
   "home.sections.logs.title": { ja: "議事録", en: "Meeting notes" },
   "home.sections.logs.body": {
-    ja: "Notion で作った議事録のリンクを登録して、概要と一緒に共有します。ワンクリックで Notion に飛べます。",
-    en: "Register links to meeting notes made in Notion and share them with a summary. Jump to Notion in one click.",
+    ja: "アプリ内で議事録を作成・共有できます。AI が本文から決定事項・タスクの候補を抽出し、確認してから登録できます。",
+    en: "Create and share meeting notes in the app. AI extracts decision and task candidates from the text, and you register them after reviewing.",
   },
   "home.sections.files.title": { ja: "ファイル", en: "Files" },
   "home.sections.files.body": {
     ja: "共有ファイルをアップロードし、ラベルを付けて整理します。ラベル付けは AI の候補から人間が確定できます。",
     en: "Upload shared files and organize them with labels. Humans confirm AI label suggestions.",
+  },
+  "home.sections.survey.title": { ja: "アンケート分析", en: "Survey analysis" },
+  "home.sections.survey.body": {
+    ja: "CSV/TSV や Tally の回答を取り込むと、列のラベルを自動で推定します。条件を変えながら集計でき、結果はまとめとして保存できます。",
+    en: "Import CSV/TSV or Tally responses and column labels are estimated automatically. Change filters to recalculate the tallies, and save a result as a summary.",
   },
   "home.sections.gwm.title": { ja: "go-with-me 検索", en: "go-with-me search" },
   "home.sections.gwm.body": {
@@ -220,8 +232,8 @@ export const MESSAGES = {
   },
   "home.sections.history.title": { ja: "履歴とロールバック", en: "History and rollback" },
   "home.sections.history.body": {
-    ja: "すべての操作は履歴に残ります。オーナーは誤った操作を、1操作ずつ戻せます。",
-    en: "Every action is recorded in history. Owners can undo mistakes one operation at a time.",
+    ja: "すべての操作は履歴に残ります。グループの管理メンバーは、誤った操作を1操作ずつロールバックできます。",
+    en: "Every action is recorded in history. The group's managing members can roll back mistakes one operation at a time.",
   },
   "home.sections.notifications.title": { ja: "通知", en: "Notifications" },
   "home.sections.notifications.body": {
@@ -243,7 +255,6 @@ export const MESSAGES = {
   "demo.yes": { ja: "出席", en: "Going" },
   "demo.no": { ja: "欠席", en: "Not going" },
   "demo.maybe": { ja: "未定", en: "Maybe" },
-  "demo.openNotion": { ja: "Notion で開く", en: "Open in Notion" },
   "demo.all": { ja: "すべて", en: "All" },
   "demo.noFiles": { ja: "このラベルのファイルはありません", en: "No files with this label" },
   "demo.copied": { ja: "コピーしました", en: "Copied" },
@@ -535,8 +546,8 @@ export const MESSAGES = {
 
   "docs.decisions-logs.title": { ja: "決定事項と議事録", en: "Decisions and meeting notes" },
   "docs.decisions-logs.summary": {
-    ja: "決定事項はピン留めして時系列で共有します。議事録は Notion のリンクと概要を登録して、あとから探せるようにします。",
-    en: "Pin decisions and share them in chronological order. Register Notion links and summaries for meeting notes so you can find them later.",
+    ja: "決定事項はピン留めして時系列で共有します。議事録はアプリ内で作成・共有し、AI が本文から決定事項・タスクの候補を抽出します (登録前に人が確認します)。",
+    en: "Pin decisions and share them in chronological order. Meeting notes are created and shared in the app; AI extracts decision and task candidates from the text (a person confirms before registering).",
   },
   "docs.decisions-logs.p1": { ja: "決定事項にはラベルを付けられます。", en: "Decisions can have labels." },
   "docs.decisions-logs.p2": { ja: "議事録はイベントと紐付けられます。", en: "Meeting notes can be linked to events." },
@@ -581,6 +592,28 @@ export const MESSAGES = {
     en: "go-with-me lets you copy relevant excerpts as markdown.",
   },
 
+  "docs.survey.title": { ja: "アンケート分析", en: "Survey analysis" },
+  "docs.survey.summary": {
+    ja: "CSV/TSV ファイルや Tally の回答を取り込んで、グラフで集計・分析できます。",
+    en: "Import CSV/TSV files or Tally responses and tally them with charts.",
+  },
+  "docs.survey.p1": {
+    ja: "グループのアンケート一覧から、CSV/TSV ファイルのアップロード (5MB まで) または Tally 連携済みフォームの回答取り込みで登録します。",
+    en: "Register from the group's survey list by uploading a CSV/TSV file (up to 5 MB) or importing responses from a connected Tally form.",
+  },
+  "docs.survey.p2": {
+    ja: "取り込むと各列の役割 (日付・カテゴリ・数値・複数選択・フリーテキストなど) が自動で推定され、欠損・重複・型ゆれも検出されます。役割は手動で変更できます。",
+    en: "On import, each column's role (date, category, number, multi-select, free text, etc.) is estimated automatically, and missing values, duplicates, and format mismatches are detected. Roles can be changed manually.",
+  },
+  "docs.survey.p3": {
+    ja: "カテゴリの絞り込み・数値の範囲・期間・短すぎる回答の除外といった条件を変えながら集計を試せます。",
+    en: "Try different tallies by changing filters such as category, numeric range, period, and excluding too-short responses.",
+  },
+  "docs.survey.p4": {
+    ja: "結果はまとめとして保存でき、レポートを PDF で出力できます。取り込みとまとめの保存は編集権限のあるメンバー、削除は管理権限のあるメンバーができます。",
+    en: "Results can be saved as summaries and exported as a PDF report. Importing and saving summaries are for members who can edit; only members who can manage can delete.",
+  },
+
   "docs.permissions.title": { ja: "権限とグループ", en: "Permissions and groups" },
   "docs.permissions.summary": {
     ja: "登録した人は誰でも 1 ユーザーとして始められ、権限はグループごとの段階 (閲覧のみ / 編集可 / 管理可) だけで決まります。",
@@ -614,8 +647,8 @@ export const MESSAGES = {
 
   "docs.history.title": { ja: "履歴とロールバック", en: "History and rollback" },
   "docs.history.summary": {
-    ja: "すべての変更は監査ログに残ります。オーナーは履歴から誤った操作を1件ずつ戻せます。",
-    en: "Every change is recorded in the audit log. Owners can undo mistaken operations one at a time from history.",
+    ja: "すべての変更は監査ログに残ります。グループの管理メンバーは、履歴から誤った操作を1件ずつ戻せます。",
+    en: "Every change is recorded in the audit log. A group's managing members can undo mistaken operations one at a time from history.",
   },
   "docs.history.p1": {
     ja: "作成・更新・削除・ロールバックが記録されます。",
@@ -660,6 +693,14 @@ export const MESSAGES = {
   "docs.integrations.p3": {
     ja: "外部 LLM 操作 API は連携タブで発行した API トークンを使います。",
     en: "The external LLM operations API uses the API token issued from the Integrations tab.",
+  },
+  "docs.integrations.p4": {
+    ja: "連携タブの「カレンダー購読 (iCal)」では、自分が参加しているグループの予定を外部カレンダーへ同期する購読 URL を発行できます。発行した URL はその場で一度だけ表示され、URL を知っている人は予定を見られるため、扱いには注意してください。",
+    en: "From 'Calendar subscription (iCal)' on the Integrations tab you can issue a subscription URL that syncs your events to an external calendar. The URL is shown only once at issue time, and anyone who knows it can see your events, so handle it with care.",
+  },
+  "docs.integrations.p5": {
+    ja: "Google カレンダーでは「URL で追加」に購読 URL を貼り付けるだけで同期されます。購読を再生成・無効化すると、以前の URL は使えなくなります。",
+    en: "In Google Calendar, just paste the subscription URL into 'Add from URL' to sync. Regenerating or disabling the subscription makes the previous URL unusable.",
   },
 
   "docs.org.title": { ja: "グループとメンバー", en: "Groups and members" },

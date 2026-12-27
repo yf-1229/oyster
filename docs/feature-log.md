@@ -41,3 +41,27 @@
 - **機能概要**: (1) #66: /docs の利用者向け文言を内部用語 (環境変数名・API パス・権限キー・内部ステータス語) の混入がない平易な日本語に整え、`test/docs-internal-terms.test.ts` で docs.* 文言への内部情報混入を検出パターン限定で再発防止テストとして固定した。(2) #67: ログイン画面・登録画面の下部とアカウントメニューに、利用規約 (/terms) とプライバシーポリシー (/privacy) への導線を追加した。(3) #69: 決定事項の削除を「管理できるメンバー (manage) のみ」に明記し、`DELETE /api/decisions/:id` の認可 (権限キーによる 403) と監査ログ記録を `test/decision-delete.test.ts` で結合テスト化した。削除後も履歴から復元できることを確認ダイアログの文言に明示済み。(4) #70: モバイルでボタンラベルが 1 文字ずつ縦に折り返される問題と、タブ名が折り返されて切れる問題を対策した (ボタン/タブに `whiteSpace: nowrap`、タブ列を横スクロール化)。
 - **変更箇所**: `src/shared/i18n.ts` (docs.* の利用者向け文言化) と `test/docs-internal-terms.test.ts` (新規)、`src/client/LoginPage.tsx`・`src/client/SignupPage.tsx` (規約・プライバシー導線)、`src/client/App.tsx` (アカウントメニューへの規約・プライバシー項目)、`src/shared/docs.ts` (decisions-logs セクションのポイント数調整)、`test/decision-delete.test.ts` (新規)、`src/client/theme.ts` (ボタン/タブの nowrap) と `src/client/glass.css` (タブ列の横スクロール)。認証・権限まわりの本体コードと `src/client/liquid-glass/` には未変更。新規依存・スキーマ変更なし。
 - **利用理由への効果**: /docs を読む見込み利用者が内部実装の匂いではなく製品の言葉で判断でき、登録前に規約・プライバシーへ届けることで安心してアカウントを作れる。決定事項は管理メンバーだけが削除でき、誤操作しても履歴から戻せることが明示される。モバイルでもボタン名・タブ名が読める形で表示され、操作の見落としが減る。
+
+---
+
+## 2026-12-27 — Issue #72・#73・#74・#54・#63: 公開トップ是正、ErrorBoundary、PWA 対応、空状態の価値文、タスク行のグループ名
+
+- **機能概要**: (1) #72: ログイン前トップページのデモが現実離れしていたのを是正した。架空の英語名・固定日付・Notion 外部リンクを、日本語の担当者名・相対的な日付 ("今週土曜" など)・アプリ内で完結する議事録 (決定事項/タスクのチップ表示) に置き換え、アンケートのデモセクションを追加した。(2) #73: React ツリー全体を `src/client/ErrorBoundary.tsx` (新規) で囲み、レンダリング例外時にクラッシュ画面の代わりに「再読み込み」導線のあるエラー画面を表示するようにした。(3) #74: PWA 対応として `public/manifest.webmanifest` とアイコン (`public/icon-192.png`・`public/icon-512.png`) を追加し、`index.html` に manifest と theme-color のメタタグを挿入した。(4) #54 残件: 決定事項 / イベント / ファイル / 議事録の「〜はまだありません」だけの空状態に、その機能で何が嬉しいかの一文を添えた (権限に関わらず読める中立文言で、作成を促す表現にはしていない)。既に説明がある画面は未変更。(5) #63 残件: /home の「自分のタスク」各行に所属グループ名を小さく表示。既取得のグループ一覧から引くだけで新しい API はなく、グループが引けない場合は非表示。クリックでボードへ遷移する挙動は維持し、モバイル幅でも caption 1 行の追加なので折り返しで崩れない。
+- **変更箇所**: `src/client/HomePage.tsx`・`src/client/PreviewPage.tsx`・`src/client/preview.ts`・`src/shared/i18n.ts` (#72 デモ刷新)、`src/client/ErrorBoundary.tsx` (新規) と `src/client/main.tsx` (#73)、`public/manifest.webmanifest`・`public/icon-192.png`・`public/icon-512.png` (新規) と `index.html` (#74)、`src/client/DecisionsPage.tsx`・`src/client/EventsPage.tsx`・`src/client/FilesPage.tsx`・`src/client/LogsPage.tsx` (#54 空状態)、`src/client/HomeHub.tsx` (#63 タスク行のグループ名)、`public/sitemap.xml` (lastmod 更新)。認証・権限まわりのコードと `src/client/liquid-glass/` には未変更。新規依存・スキーマ変更なし。規約・プライバシー・料金の文面は未変更。
+- **利用理由への効果**: トップページのデモが「自分たちのチームでもこう見える」と想像できる具体例になり、導入判断の手応えが増す。アプリが予期せぬエラーで真っ白になる事故を減らし、インストール可能な PWA としてスマホのホーム画面からも開けるようになる。空の画面でも「ここに何を残せるか」が伝わることで、初回利用時の迷いが減る。ホームのタスク行にグループ名が添うことで、複数グループにまたがるタスクでも「どのグループの話か」が一目でわかる。
+
+---
+
+## 2026-12-27 — Issue #57: カレンダー購読 (iCal) フィード
+
+- **機能概要**: 各ユーザーが自分の予定を iCal (RFC 5545) 形式の購読 URL で外部カレンダー (Google カレンダーなど) に取り込める機能を追加した。管理 API はログイン必須の自分の分のみで、発行 (POST) は平文トークンを一度だけ返し DB には SHA-256 ハッシュのみ保存、再生成すると旧 URL は 404 になり、無効化 (DELETE) で購読自体が止まる。フィード本体は認証不要だが、照合失敗は存在有無を漏らさないよう一律 404 で、返すのは自分が参加中 (active) のグループの未削除イベント (過去 30 日〜未来 1 年、最大 500 件) だけ。連携タブに「カレンダー購読（iCal）」セクションを追加し、状態表示 (未発行/発行済み+発行日)・発行/再生成・無効化 (確認ダイアログ) を実装。購読 URL は発行直後のみ表示・コピーでき、再表示不可・URL を知る人は予定を見られる旨・再生成で旧 URL が無効になる旨を明記した。iCal の UID ドメインは新サービス名の @oyster.branchead.com とした。あわせて /docs にアンケート分析の節と iCal 購読手順を追記した。
+- **変更箇所**: サーバー側 (未コミットの先行実装) は `src/worker/routes/calendar-feed.ts` (新規)・`src/worker/index.ts` (マウントとアカウント削除時のトークン削除)・`src/worker/db/schema.ts`・`migrations/0044_calendar_feed_token_hash.sql`・`src/worker/tokens.ts`、純粋関数は `src/shared/ical.ts` (新規)、テストは `test/calendar-feed.test.ts` (新規)。UI は `src/client/integrations/CalendarFeedCard.tsx` (新規) と `src/client/IntegrationsPage.tsx` (セクション追加)。ガイドは `src/shared/docs.ts` (アンケート節追加・連携節の追記) と `src/shared/i18n.ts` (docs.survey.* / docs.integrations.p4-p5 の ja/en)。`docs/feature-log.md` に本エントリを追記。`src/client/liquid-glass/` には未変更。新規依存なし。規約・プライバシー・料金の文面は未変更。
+- **利用理由への効果**: チームの予定を普段使いのカレンダーアプリからも確認できるようになり、「Oyster を開かないと予定が見えない」不便が減る。購読 URL はハッシュ保存・一度きりの表示・一律 404 で漏えいリスクを抑えつつ、URL を知る人だけが見られる仕組みを明示することで安心して共有できる。ガイドにアンケート分析と購読手順が加わることで、ログイン前の検討者にも機能の全体像が伝わる。
+
+---
+
+## 2026-12-27 — ルート遅延読み込みによる初期バンドル削減
+
+- **機能概要**: ルート単位のページコンポーネント (Docs / GroupView / HomeHub / Legal / Login / Signup / Preview / Pricing) を `React.lazy` + 動的 `import()` で遅延読み込みにし、初期バンドルには公開トップ (`HomePage`) とアプリシェルだけを残すようにした。初期エントリ (`dist/client/assets/index-*.js`) は gzip 約 538kB → 約 131kB (410.75kB raw / gzip 130.71kB) に縮小。遅延チャンクの読み込み中は既存の `Loading` を Suspense フォールバックに表示し、チャンク取得失敗時は `main.tsx` の `ErrorBoundary` が復旧画面を表示する。
+- **変更箇所**: `src/client/App.tsx` (各ページの lazy 化と `LazyPage` / Suspense の導入。公開トップの `HomePage` は初期バンドルに残置)。認証・権限まわりのコードと `src/client/liquid-glass/`、サーバー側は未変更。新規依存なし。`docs/feature-log.md` に本エントリを追記。
+- **利用理由への効果**: 初回表示に必要な転送量が約 4 分の 1 になり、公開トップを開くまでの待ち時間とモバイル回線の負担が減る。ログイン前の検討者が最初に触るトップページが軽いことが、第一印象と離脱率の改善につながる。

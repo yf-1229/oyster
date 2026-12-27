@@ -1,3 +1,5 @@
+import { checkUrl } from "./url";
+
 export type InlineToken = {
   type: "text" | "strong" | "em" | "del" | "code" | "link";
   text: string;
@@ -24,7 +26,12 @@ export function tokenizeInline(line: string): InlineToken[] {
     else if (match[4] !== undefined) tokens.push({ type: "em", text: match[4] });
     else if (match[6] !== undefined) tokens.push({ type: "del", text: match[6] });
     else if (match[8] !== undefined) tokens.push({ type: "code", text: match[8] });
-    else if (match[10] !== undefined) tokens.push({ type: "link", text: match[10], url: match[11] });
+    else if (match[10] !== undefined) {
+      const url = match[11]!;
+      // リンクとして扱うのは http/https の URL のみ。それ以外は記法のまま文字列で出す。
+      if (checkUrl(url).ok) tokens.push({ type: "link", text: match[10], url });
+      else tokens.push({ type: "text", text: match[0] });
+    }
     lastIndex = index + match[0].length;
   }
   if (lastIndex < line.length) tokens.push({ type: "text", text: line.slice(lastIndex) });

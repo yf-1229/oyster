@@ -33,11 +33,12 @@ const SECTION_SPECS: DocsSectionSpec[] = [
   { id: "decisions-logs", points: 4 },
   { id: "events", points: 2 },
   { id: "files", points: 3 },
+  { id: "survey", points: 4 },
   { id: "org", points: 4, link: { href: "/home?tab=settings" } },
   { id: "permissions", points: 6, link: { href: "/home?tab=settings" } },
   { id: "history", points: 2 },
   { id: "notifications", points: 3 },
-  { id: "integrations", points: 3 },
+  { id: "integrations", points: 5 },
 ];
 
 function docsKey(id: string, suffix: string): MessageKey {

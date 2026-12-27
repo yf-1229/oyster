@@ -256,7 +256,14 @@ function MinutesPanel({
             </Stack>
           </Card>
         ))}
-        {!loading && minutes.length === 0 && <Empty>議事録はまだありません</Empty>}
+        {!loading && minutes.length === 0 && (
+          <Empty>
+            議事録はまだありません
+            <Box component="span" sx={{ display: "block", mt: 0.5, fontSize: 12 }}>
+              話し合いの記録を残しておけば、決定や宿題を後から見返せます。
+            </Box>
+          </Empty>
+        )}
       </Stack>
 
       <CommentsDialog

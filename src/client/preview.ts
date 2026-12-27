@@ -1,5 +1,14 @@
 const now = new Date().toISOString();
 
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** 固定日付を避けるため、現在からの相対日で YYYY-MM-DDTHH:mm を作る。 */
+function localDateTime(offsetDays: number, hour = 18, minute = 0) {
+  const d = new Date(Date.now() + offsetDays * 86400000);
+  d.setHours(hour, minute, 0, 0);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function json(data: unknown) {
   return new Response(JSON.stringify(data), {
     status: 200,
@@ -8,8 +17,8 @@ function json(data: unknown) {
 }
 
 const members = [
-  { id: "u1", name: "branchead", role: "owner" },
-  { id: "u2", name: "yuta", role: "member" },
+  { id: "u1", name: "taro", role: "owner" },
+  { id: "u2", name: "hanako", role: "member" },
 ];
 
 const tasks = [
@@ -19,7 +28,7 @@ const tasks = [
     description: "次回MTGまでに依頼内容を整理する。",
     status: "doing",
     priority: "high",
-    dueDate: "2026-11-20T18:00",
+    dueDate: localDateTime(3),
     assigneeIds: ["u2"],
     assigneeSelectors: [],
     checklist: { total: 0, done: 0 },
@@ -116,7 +125,7 @@ const attachments = [
   },
 ];
 
-const body = "# 議事録\n\n## 決定事項\n\n- ロゴは青系で進める\n- 次回は11/20\n\n```\nメモ\n```";
+const body = "# 議事録\n\n## 決定事項\n\n- ロゴは青系で進める\n- 次回のミーティングで最終案を確認する\n\n```\nメモ\n```";
 
 export function installPreviewFixtures() {
   const real = window.fetch.bind(window);
@@ -127,8 +136,8 @@ export function installPreviewFixtures() {
       return json({
         user: {
           id: "u1",
-          email: "branchead@example.com",
-          name: "branchead",
+          email: "taro@example.com",
+          name: "taro",
           role: "owner",
           status: "active",
           emailVerified: true,
