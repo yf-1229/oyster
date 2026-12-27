@@ -39,6 +39,7 @@ const LEGAL_DOCS: Record<
       { h: "legal.privacy.s6h", b: "legal.privacy.s6b" },
       { h: "legal.privacy.s7h", b: "legal.privacy.s7b" },
       { h: "legal.privacy.s8h", b: "legal.privacy.s8b" },
+      { h: "legal.privacy.s9h", b: "legal.privacy.s9b" },
     ],
   },
   /** MIT ライセンス下の第三者コンテンツの著作権表示。 */

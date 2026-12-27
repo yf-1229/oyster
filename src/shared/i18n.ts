@@ -164,6 +164,15 @@ export const MESSAGES = {
   "home.footerLicenses": { ja: "オープンソースライセンス", en: "Open-source licenses" },
   "home.footerDocs": { ja: "使い方", en: "Guide" },
 
+  // 公開トップの広告枠。ステマ規制対応で枠の直上に「広告」(PR 枠は「PR」) だけを小さく出す。
+  "ads.label": { ja: "広告", en: "Advertisement" },
+  "ads.prLabel": { ja: "PR", en: "PR" },
+  "ads.prTitle": { ja: "branchead studio の関連サービス", en: "Related services from branchead studio" },
+  "ads.prBody": {
+    ja: "この枠は Oyster 自身のプロモーションです。広告ではありません。",
+    en: "This slot promotes Oyster itself. It is not an advertisement.",
+  },
+
   "home.sections.board.title": { ja: "ボード", en: "Board" },
   "home.sections.board.body": {
     ja: "タスクとファイルを 予定 / 進行中 / 完了 の 3 列で整理します。カードはドラッグ&ドロップで移動でき、変更はリアルタイムで全員の画面に反映されます。",
@@ -844,13 +853,13 @@ export const MESSAGES = {
   },
   "legal.privacy.s4h": { ja: "5. 外部サービス", en: "5. External services" },
   "legal.privacy.s4b": {
-    ja: "本サービスは、以下の目的で外部サービスを利用します。\n・メール送信 (ワンタイムコード、通知メール): メールアドレス (Resend)\n・AI 機能 (ラベル提案・AI検索・議事録からの抽出): 手動で操作したときだけ、Cloudflare Workers AI (@cf/cloudflare/clef-flash) へデータを送信します。ラベル提案ではファイル名と本文の先頭 2000 字、AI検索では検索クエリと本文のチャンク、議事録抽出ではタイトル・日付・本文の一部を送信します。自動で送信することはありません。個人設定で AI の利用をオフにでき、オフのときはキーワード処理のみで動作します。運営者が外部の AI サービスを別途設定している場合は、そちらへ送信されることがあります。\nこれらの各サービスの定めるプライバシーポリシーが適用されます。",
-    en: "The Service uses external services for the following purposes.\n・Email delivery (one-time codes, notification emails): email address (Resend)\n・AI features (label suggestions, AI search, minute extraction): only when you operate them manually, data is sent to Cloudflare Workers AI (@cf/cloudflare/clef-flash). Label suggestions send the file name and the first 2,000 characters of the content; AI search sends the search query and content chunks; minute extraction sends the title, date, and part of the content. Nothing is sent automatically. You can turn off AI use in your personal settings; when off, the features work with keyword processing only. If the operator has configured a separate external AI service, data may be sent to that service instead.\nThe privacy policies of each of these services apply.",
+    ja: "本サービスは、以下の目的で外部サービスを利用します。\n・メール送信 (ワンタイムコード、通知メール): メールアドレス (Resend)\n・AI 機能 (ラベル提案・AI検索・議事録からの抽出): 手動で操作したときだけ、Cloudflare Workers AI (@cf/cloudflare/clef-flash) へデータを送信します。ラベル提案ではファイル名と本文の先頭 2000 字、AI検索では検索クエリと本文のチャンク、議事録抽出ではタイトル・日付・本文の一部を送信します。自動で送信することはありません。個人設定で AI の利用をオフにでき、オフのときはキーワード処理のみで動作します。運営者が外部の AI サービスを別途設定している場合は、そちらへ送信されることがあります。\n・広告表示 (公開トップページのみ、運営者が設定した場合): Google AdSense (詳細は「10. 広告 (Google AdSense)」参照)\nこれらの各サービスの定めるプライバシーポリシーが適用されます。",
+    en: "The Service uses external services for the following purposes.\n・Email delivery (one-time codes, notification emails): email address (Resend)\n・AI features (label suggestions, AI search, minute extraction): only when you operate them manually, data is sent to Cloudflare Workers AI (@cf/cloudflare/clef-flash). Label suggestions send the file name and the first 2,000 characters of the content; AI search sends the search query and content chunks; minute extraction sends the title, date, and part of the content. Nothing is sent automatically. You can turn off AI use in your personal settings; when off, the features work with keyword processing only. If the operator has configured a separate external AI service, data may be sent to that service instead.\n・Advertising (public top page only, when configured by the operator): Google AdSense (see \"10. Advertising (Google AdSense)\")\nThe privacy policies of each of these services apply.",
   },
   "legal.privacy.s5h": { ja: "6. Cookie と類似技術", en: "6. Cookies and similar technologies" },
   "legal.privacy.s5b": {
-    ja: "本サービスは、ログイン状態の保持 (セッション) と招待コードの引き継ぎのためにのみ、必須の Cookie を使用します。トラッキングや広告を目的とした Cookie は一切使用しません。サービスの利用状況の集計は、Cookie や個人を識別する識別子を用いずに行います。",
-    en: "The Service uses only essential cookies, solely to keep you logged in (session) and to carry over invite codes. We do not use any cookies for tracking or advertising. Usage statistics are aggregated without cookies or any identifiers that identify individuals.",
+    ja: "本サービスは、ログイン状態の保持 (セッション) と招待コードの引き継ぎのためにのみ、必須の Cookie を使用します。トラッキングや広告を目的とした Cookie は本サービス自身は一切使用しません (第三者である Google が広告目的で Cookie を使用する場合については「10. 広告 (Google AdSense)」参照)。サービスの利用状況の集計は、Cookie や個人を識別する識別子を用いずに行います。",
+    en: "The Service uses only essential cookies, solely to keep you logged in (session) and to carry over invite codes. The Service itself does not use any cookies for tracking or advertising (for cookies used by the third party Google for advertising, see \"10. Advertising (Google AdSense)\"). Usage statistics are aggregated without cookies or any identifiers that identify individuals.",
   },
   "legal.privacy.s6h": { ja: "7. 保存期間と削除", en: "7. Retention and deletion" },
   "legal.privacy.s6b": {
@@ -866,6 +875,11 @@ export const MESSAGES = {
   "legal.privacy.s8b": {
     ja: "本ポリシーは必要に応じて変更し、本ページで告知します。ご質問や、開示・訂正・削除などの権利行使のご依頼は、branchead@zohomail.jp までお願いします。",
     en: "We may change this policy as needed and will announce changes on this page. For questions or to exercise your rights (disclosure, correction, deletion, and so on), contact branchead@zohomail.jp.",
+  },
+  "legal.privacy.s9h": { ja: "10. 広告 (Google AdSense)", en: "10. Advertising (Google AdSense)" },
+  "legal.privacy.s9b": {
+    ja: "運営者が Google AdSense を設定している場合、公開トップページ (未ログイン時のランディング) に手動で配置した広告枠だけを表示します。ログイン後の画面や、ログイン・新規登録・エラーなどの画面には広告を一切表示しません。また自動広告・アンカー広告・全画面広告は使用しません。\nGoogle AdSense は第三者 (Google) が提供する広告配信サービスです。広告の表示回数やクリックの計測、およびパーソナライズド広告 (あなたの興味関心に応じた広告) のために、Google が第三者 Cookie を使用することがあります。パーソナライズド広告は、Google の広告設定 (https://adssettings.google.com) で無効化できます。詳しくは Google の広告とプライバシーに関するページ (https://policies.google.com/technologies/ads) をご確認ください。\n広告の設定 (publisher ID や広告枠 ID) が未設定または形式不正の場合は、AdSense のスクリプトを一切読み込まず、広告枠は自社サービスのプロモーション (「PR」と表示) に切り替わります。\nGoogle AdSense には Google のプライバシーポリシー (https://policies.google.com/privacy) および広告に関するポリシー (https://policies.google.com/technologies/ads) が適用されます。",
+    en: "When the operator has configured Google AdSense, ads are shown only in the manually placed ad slots on the public top page (the landing page for visitors who are not logged in). No ads are shown on screens after login or on pages such as login, sign-up, or error pages. We do not use auto ads, anchor ads, or full-screen ads.\nGoogle AdSense is an ad delivery service provided by a third party (Google). For measuring ad impressions and clicks and for personalized ads (ads matched to your interests), Google may use third-party cookies. You can turn off personalized ads in Google's ad settings (https://adssettings.google.com). For details, see Google's page about ads and privacy (https://policies.google.com/technologies/ads).\nIf the ad settings (publisher ID or slot IDs) are not configured or are invalid, the AdSense script is not loaded at all, and the ad slot falls back to a promotion of our own services (labeled \"PR\").\nGoogle's privacy policy (https://policies.google.com/privacy) and its ads policies (https://policies.google.com/technologies/ads) apply to Google AdSense.",
   },
 
   "legal.licenses.title": { ja: "オープンソースライセンス", en: "Open-source licenses" },
