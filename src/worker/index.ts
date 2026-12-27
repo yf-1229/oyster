@@ -1,6 +1,5 @@
 import { eq, like, or, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
-import { getCookie } from "hono/cookie";
 import { getAuth, handleAuthRequest, signInGuest } from "./auth";
 import { cleanupAuthRows } from "./auth-cleanup";
 import { consumeAuthRateLimit } from "./auth-rate-limit";
@@ -62,10 +61,9 @@ import { taskRoutes } from "./routes/tasks";
 import { templateRoutes } from "./routes/templates";
 import type { App, Bindings } from "./types";
 import { runDigests } from "./digest";
+import { applyWithdrawal } from "./withdrawal";
 import {
   cleanupExpiredFunnelIdentifiers,
-  FUNNEL_ANON_COOKIE,
-  funnelSubjectFromCookie,
   recordFunnelEventSafe,
   scheduleFunnel,
 } from "./funnel";
@@ -171,7 +169,8 @@ app.post("/api/auth/email-otp/send-verification-otp", async (c) =>
         c,
         recordFunnelEventSafe(getDb(c.env.DB), {
           eventKey: "signup_requested",
-          subjectId: funnelSubjectFromCookie(getCookie(c, FUNNEL_ANON_COOKIE)),
+          // トラッキング Cookie 廃止に伴い、cookie 由来の識別子は付けない。
+          subjectId: null,
         }),
       );
     }
@@ -233,6 +232,12 @@ app.delete("/api/me", requireUser, async (c) => {
     return c.json({ error: "email_mismatch" }, 400);
   }
 
+  // 追加確認はユーザー行を壊す前に拒否する (何も消えないこと)。
+  const dataDeletion = parsed.data.dataDeletion ?? "keep";
+  if (dataDeletion === "delete_groups" && parsed.data.confirmGroups !== true) {
+    return c.json({ error: "confirm_groups_required" }, 400);
+  }
+
   const db = getDb(c.env.DB);
   const [current] = await db.select().from(user).where(eq(user.id, me.id)).limit(1);
   if (!current) return c.json({ error: "not_found" }, 404);
@@ -259,6 +264,10 @@ app.delete("/api/me", requireUser, async (c) => {
     .where(eq(user.id, me.id))
     .returning();
   if (!updated) return c.json({ error: "not_found" }, 404);
+
+  // 退会に伴うデータ削除。対象はサーバー側で本人の作成物と唯一メンバー/唯一管理者の
+  // グループに限定し、メンバー行を消す前に broadcast まで済ませる。
+  const withdrawal = await applyWithdrawal(db, c.env, me.id, dataDeletion);
 
   // OTP identifier は依頼時の lowercase email で作られる。旧データの大文字小文字にも合わせる。
   const otpEmail = current.email.trim().toLowerCase();
@@ -298,7 +307,7 @@ app.delete("/api/me", requireUser, async (c) => {
     },
   );
   await broadcast(c.env, { entity: "user", id: me.id, action: "delete" });
-  return c.json({ ok: true });
+  return c.json({ ok: true, withdrawal });
 });
 
 app.get("/api/ws", requireUser, async (c) => {

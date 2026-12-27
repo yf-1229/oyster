@@ -726,6 +726,53 @@ export const MESSAGES = {
   },
   "docs.org.link": { ja: "グループ設定", en: "Group settings" },
 
+  // 退会 (アカウント削除) ダイアログ。ログイン後の画面でも locale 設定を反映する。
+  "withdraw.dialogTitle": { ja: "アカウントを削除しますか?", en: "Delete your account?" },
+  "withdraw.intro": {
+    ja: "確認のため、自分のメールアドレスを入力してください。この操作は取り消せません。",
+    en: "Enter your email address to confirm. This action cannot be undone.",
+  },
+  "withdraw.emailLabel": { ja: "メールアドレス", en: "Email address" },
+  "withdraw.emailMismatch": { ja: "メールアドレスが一致しません", en: "The email address does not match" },
+  "withdraw.dataDeletionLabel": { ja: "退会後のデータの扱い", en: "What happens to your data after you leave" },
+  "withdraw.modeKeep": { ja: "コンテンツを残す", en: "Keep my content" },
+  "withdraw.modeKeepDesc": {
+    ja: "タスクやファイルなど、自分が関わったコンテンツはそのまま残ります。名前は「退会したユーザー」になります。",
+    en: "Content you were involved in, such as tasks and files, stays as is. Your name becomes \"withdrawn user\".",
+  },
+  "withdraw.modeDeleteOwn": { ja: "自分が作成したコンテンツを削除", en: "Delete content I created" },
+  "withdraw.modeDeleteOwnDesc": {
+    ja: "自分が作成したタスク・ファイル 등을削除します。他人が作成したコンテンツは残ります。自分だけのグループはグループごと削除されます。",
+    en: "Deletes tasks, files, and other content you created. Content created by others is kept. Groups where you are the only member are deleted entirely.",
+  },
+  "withdraw.modeDeleteGroups": { ja: "自分が唯一の管理者のグループをグループ全体削除", en: "Delete groups where I am the only admin" },
+  "withdraw.modeDeleteGroupsDesc": {
+    ja: "他のメンバーや他人が作成したコンテンツも含めて、グループごと削除されます。取り消しできません。",
+    en: "Groups where you are the only admin are deleted entirely, including content created by other members. This cannot be undone.",
+  },
+  "withdraw.modeDeleteGroupsWarning": {
+    ja: "警告: この選択では他のメンバーのデータも消え、元に戻せません。",
+    en: "Warning: this also deletes other members' data and cannot be undone.",
+  },
+  "withdraw.confirmGroups": {
+    ja: "グループ全体が削除されることを理解しました",
+    en: "I understand that entire groups will be deleted",
+  },
+  "withdraw.soleAdminWarning": {
+    ja: "警告: 次のグループではあなたが唯一の管理者です。退会すると管理者がいなくなります: {groups}",
+    en: "Warning: you are the only admin of these groups, and leaving will leave them without an admin: {groups}",
+  },
+  "withdraw.adminNote": {
+    ja: "管理者がいなくなるグループがある場合は、退会前に別のメンバーを管理者に追加してください。",
+    en: "If any group would be left without an admin, please add another admin before leaving.",
+  },
+  "withdraw.auditNote": {
+    ja: "監査ログは完全性のため残ります。",
+    en: "Audit logs are kept for integrity.",
+  },
+  "withdraw.cancel": { ja: "キャンセル", en: "Cancel" },
+  "withdraw.submit": { ja: "アカウントを削除", en: "Delete account" },
+
   "legal.established": { ja: "{date} 制定", en: "Established {date}" },
   "legal.terms.title": { ja: "利用規約", en: "Terms of service" },
   "legal.terms.s0h": { ja: "第1条 (適用)", en: "Article 1 (Scope)" },
@@ -755,8 +802,8 @@ export const MESSAGES = {
   },
   "legal.terms.s5h": { ja: "第6条 (サービスの提供・変更・終了)", en: "Article 6 (Provision, changes, and termination)" },
   "legal.terms.s5b": {
-    ja: "本サービスは予告なく内容を変更、または提供を中断・終了することがあります。これにより生じた損害について、故意または重大な過失がある場合を除き、責任を負いません。",
-    en: "The Service may change, suspend, or terminate its content or provision without notice. We are not liable for damages arising from this, except in cases of intent or gross negligence.",
+    ja: "本サービスは現在無料ベータ版として提供しており、2027年12月末までは全機能を無料で利用できます。その後、有料化または提供内容の変更を行う可能性があります。有料化する場合は、事前に本サービス内で告知します。\n本サービスの提供を終了する場合、登録データのうちタスク・決定事項・イベント・議事録はエクスポートできます。ファイルはエクスポートの対象外です。\n本サービスは予告なく内容を変更、または提供を中断・終了することがあります。これにより生じた損害について、故意または重大な過失がある場合を除き、責任を負いません。",
+    en: "The Service is currently provided as a free beta, and all features are available free of charge until the end of December 2027. After that, we may introduce fees or change the scope of the Service. If fees are introduced, we will announce this in advance within the Service.\nIf the Service is terminated, registered data such as tasks, decisions, events, and meeting notes can be exported. Files are not covered by export.\nThe Service may change, suspend, or terminate its content or provision without notice. We are not liable for damages arising from this, except in cases of intent or gross negligence.",
   },
   "legal.terms.s6h": { ja: "第7条 (免責事項)", en: "Article 7 (Disclaimer)" },
   "legal.terms.s6b": {
@@ -768,12 +815,17 @@ export const MESSAGES = {
     ja: "管理者は、必要に応じて本規約を変更できます。変更後は、本サービス内で告知します。",
     en: "The administrator may change these terms as needed. Changes will be announced within the Service.",
   },
+  "legal.terms.s8h": { ja: "第9条 (準拠法)", en: "Article 9 (Governing law)" },
+  "legal.terms.s8b": {
+    ja: "本規約の準拠法は日本法とします。",
+    en: "These terms are governed by the laws of Japan.",
+  },
 
   "legal.privacy.title": { ja: "プライバシーポリシー", en: "Privacy policy" },
   "legal.privacy.s0h": { ja: "1. 収集する情報", en: "1. Information we collect" },
   "legal.privacy.s0b": {
-    ja: "本サービスは、アカウント管理とサービス提供のために、以下の情報を収集します。\n・メールアドレス、アカウント表示名 (メールアドレスのローカル部から自動設定)\n・認証関連情報 (セッション、認証プロバイダのアカウント ID)\n・利用者が登録するデータ (タスク、決定事項、イベント・出欠、ファイル、議事録、通知設定など)\n・サービス運用のための技術的情報 (アクセスログ、エラーログ)",
-    en: "The Service collects the following information for account management and service provision.\n・Email address and account display name (set automatically from the local part of the email address)\n・Authentication information (sessions, authentication provider account IDs)\n・Data you register (tasks, decisions, events and attendance, files, meeting notes, notification settings, and more)\n・Technical information for operation (access logs, error logs)",
+    ja: "本サービスは、アカウント管理とサービス提供のために、以下の情報を収集します。\n・メールアドレス、アカウント表示名 (メールアドレスのローカル部から自動設定)\n・認証関連情報 (セッション、認証プロバイダのアカウント ID)\n・利用者が登録するデータ (タスク、決定事項、イベント・出欠、ファイル、議事録、通知設定など)\n・サービス運用のための技術的情報 (アクセスログ、エラーログ、IPアドレス (不正利用防止のため))\n・プッシュ通知の購読情報 (ブラウザの Web Push 購読)\n・カレンダーフィードの購読トークン\n・Cookie や個人を識別する識別子を用いない集計によるイベント件数などの統計情報",
+    en: "The Service collects the following information for account management and service provision.\n・Email address and account display name (set automatically from the local part of the email address)\n・Authentication information (sessions, authentication provider account IDs)\n・Data you register (tasks, decisions, events and attendance, files, meeting notes, notification settings, and more)\n・Technical information for operation (access logs, error logs, IP addresses for preventing unauthorized use)\n・Push notification subscription information (browser Web Push subscriptions)\n・Calendar feed subscription tokens\n・Statistics such as aggregated event counts, collected without cookies or identifiers that identify individuals",
   },
   "legal.privacy.s1h": { ja: "2. 利用目的", en: "2. Purpose of use" },
   "legal.privacy.s1b": {
@@ -787,23 +839,23 @@ export const MESSAGES = {
   },
   "legal.privacy.s3h": { ja: "4. 保存と提供先", en: "4. Storage and recipients" },
   "legal.privacy.s3b": {
-    ja: "データは本サービスの基盤 (Cloudflare) 上に保存されます。利用者の同意なく、第三者に個人情報を提供することはありません。法令に基づく正当な要求を受けた場合を除きます。",
-    en: "Data is stored on the Service's infrastructure (Cloudflare). We do not provide personal information to third parties without your consent, except in response to a lawful request under applicable law.",
+    ja: "データは本サービスの基盤上に保存され、処理の一部を以下の委託先に委託します。\n・Cloudflare, Inc. (Workers / D1 / R2 / Durable Objects / Workers AI によるホスティング・保存・AI処理)\n・Resend (メール送信)\n・Web Push の購読はブラウザ提供元 (各ブラウザのプッシュサービス) が処理します\nこれらは業務委託に伴う取り扱いであり、利用者の同意なく第三者に個人情報を提供するものではありません。法令に基づく正当な要求を受けた場合を除き、第三者への提供は行いません。",
+    en: "Data is stored on the Service's infrastructure, and part of the processing is entrusted to the following subprocessors.\n・Cloudflare, Inc. (hosting, storage, and AI processing via Workers / D1 / R2 / Durable Objects / Workers AI)\n・Resend (email delivery)\n・Web Push subscriptions are processed by the browser vendor's push service\nThis is processing under a service contract and does not constitute providing personal information to a third party. Except in response to a lawful request under applicable law, we do not provide personal information to third parties without your consent.",
   },
   "legal.privacy.s4h": { ja: "5. 外部サービス", en: "5. External services" },
   "legal.privacy.s4b": {
-    ja: "本サービスは、以下の目的で外部サービスを利用する場合があります。\n・メール送信 (ワンタイムコード、通知メール): メールアドレス (Resend)\nこれらの各サービスの定めるプライバシーポリシーが適用されます。",
-    en: "The Service may use external services for the following purposes.\n・Email delivery (one-time codes, notification emails): email address (Resend)\nThe privacy policies of each of these services apply.",
+    ja: "本サービスは、以下の目的で外部サービスを利用します。\n・メール送信 (ワンタイムコード、通知メール): メールアドレス (Resend)\n・AI 機能 (ラベル提案・AI検索・議事録からの抽出): 手動で操作したときだけ、Cloudflare Workers AI (@cf/cloudflare/clef-flash) へデータを送信します。ラベル提案ではファイル名と本文の先頭 2000 字、AI検索では検索クエリと本文のチャンク、議事録抽出ではタイトル・日付・本文の一部を送信します。自動で送信することはありません。個人設定で AI の利用をオフにでき、オフのときはキーワード処理のみで動作します。運営者が外部の AI サービスを別途設定している場合は、そちらへ送信されることがあります。\nこれらの各サービスの定めるプライバシーポリシーが適用されます。",
+    en: "The Service uses external services for the following purposes.\n・Email delivery (one-time codes, notification emails): email address (Resend)\n・AI features (label suggestions, AI search, minute extraction): only when you operate them manually, data is sent to Cloudflare Workers AI (@cf/cloudflare/clef-flash). Label suggestions send the file name and the first 2,000 characters of the content; AI search sends the search query and content chunks; minute extraction sends the title, date, and part of the content. Nothing is sent automatically. You can turn off AI use in your personal settings; when off, the features work with keyword processing only. If the operator has configured a separate external AI service, data may be sent to that service instead.\nThe privacy policies of each of these services apply.",
   },
   "legal.privacy.s5h": { ja: "6. Cookie と類似技術", en: "6. Cookies and similar technologies" },
   "legal.privacy.s5b": {
-    ja: "本サービスは、ログイン状態の保持のため、セッション Cookie を使用します。広告やトラッキングを目的とした Cookie は使用しません。",
-    en: "The Service uses session cookies to keep you logged in. We do not use cookies for advertising or tracking.",
+    ja: "本サービスは、ログイン状態の保持 (セッション) と招待コードの引き継ぎのためにのみ、必須の Cookie を使用します。トラッキングや広告を目的とした Cookie は一切使用しません。サービスの利用状況の集計は、Cookie や個人を識別する識別子を用いずに行います。",
+    en: "The Service uses only essential cookies, solely to keep you logged in (session) and to carry over invite codes. We do not use any cookies for tracking or advertising. Usage statistics are aggregated without cookies or any identifiers that identify individuals.",
   },
   "legal.privacy.s6h": { ja: "7. 保存期間と削除", en: "7. Retention and deletion" },
   "legal.privacy.s6b": {
-    ja: "アカウント情報と関連データは、サービスの利用期間中保存します。退会またはデータ削除の希望がある場合は、管理者に連絡してください。合理的な期間内に削除します。",
-    en: "Account information and related data are retained while you use the Service. If you wish to close your account or delete data, contact the administrator. We will delete it within a reasonable period.",
+    ja: "保存期間の目安は次のとおりです。セッションは 30 日間、ワンタイムコードは 5 分間、検索キャッシュは 24 時間保持します。過去のファネル識別子は 30 日後に匿名化し、集計のみを保持します。登録いただいたコンテンツ (タスク・ファイル・議事録など) は、削除されるまで保存します。監査ログはデータの完全性を保つために必要な期間、残ります。\n退会は設定画面からご自身で行えます (メールによる確認を行います)。退会時にご自身のデータをどうするか、次の 3 つから選べます。\n・保持する: 作成したタスク・議事録などの作成物がグループにそのまま残ります\n・自分の作成物のみ削除する\n・自分が唯一の管理者であるグループはグループ全体を削除（他のメンバーの作成物も含む）\nいずれの場合も退会したアカウントは匿名化されます。監査ログは完全性のため削除されずに残ります。",
+    en: "Retention periods are as follows. Sessions are kept for 30 days, one-time codes for 5 minutes, and the search cache for 24 hours. Past funnel identifiers are anonymized after 30 days and only aggregates are kept. Content you register (tasks, files, meeting notes, and so on) is retained until deleted. Audit logs remain for as long as needed to preserve data integrity.\nYou can close your account yourself from the settings screen (with confirmation by email). When closing your account, you can choose one of three options for your data.\n・Keep everything: content you created, such as tasks and meeting notes, remains in the group as is\n・Delete only the content you created\n・Groups where you are the only admin are deleted entirely (including content created by other members)\nIn all cases, the withdrawn account is anonymized. Audit logs are not deleted and remain for integrity.",
   },
   "legal.privacy.s7h": { ja: "8. セキュリティ", en: "8. Security" },
   "legal.privacy.s7b": {
@@ -812,8 +864,8 @@ export const MESSAGES = {
   },
   "legal.privacy.s8h": { ja: "9. 変更とお問い合わせ", en: "9. Changes and contact" },
   "legal.privacy.s8b": {
-    ja: "本ポリシーは必要に応じて変更し、本ページで告知します。ご質問や削除のご依頼は、管理者のメールアドレス宛にお願いします。",
-    en: "We may change this policy as needed and will announce changes on this page. For questions or deletion requests, contact the administrator's email address.",
+    ja: "本ポリシーは必要に応じて変更し、本ページで告知します。ご質問や、開示・訂正・削除などの権利行使のご依頼は、branchead@zohomail.jp までお願いします。",
+    en: "We may change this policy as needed and will announce changes on this page. For questions or to exercise your rights (disclosure, correction, deletion, and so on), contact branchead@zohomail.jp.",
   },
 
   "legal.licenses.title": { ja: "オープンソースライセンス", en: "Open-source licenses" },

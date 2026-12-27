@@ -13,13 +13,11 @@ const IDENTIFIER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * かつて発行していたトラッキング目的の匿名 Cookie。廃止済みで新規発行はせず、
+ * funnel エンドポイントでは既存のものを失効させるためだけに名前を使う。
+ */
 export const FUNNEL_ANON_COOKIE = "oclabo_anon";
-const SUBJECT_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
-
-/** cookie の値を匿名 id として使える形だけ通す。壊れた値は無いものとして扱う。 */
-export function funnelSubjectFromCookie(value: string | undefined): string | null {
-  return value && SUBJECT_PATTERN.test(value) ? value : null;
-}
 
 type EventInput = {
   eventKey: FunnelStage;
@@ -29,7 +27,11 @@ type EventInput = {
   now?: Date;
 };
 
-/** 1 イベントを記録する。同じ (event_key, subject_id) は 1 回だけ。 */
+/**
+ * 1 イベントを記録する。subject_id がある行は (event_key, subject_id) の一意制約で
+ * 1 回だけになるが、トラッキング Cookie 廃止により subject_id は常に NULL となり、
+ * NULL は一意制約の対象外のため重複排除は効かない (件数のみの集計に使う)。
+ */
 export async function recordFunnelEvent(db: AppDb, input: EventInput): Promise<void> {
   const now = input.now ?? new Date();
   await db

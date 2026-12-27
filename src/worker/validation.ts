@@ -282,8 +282,17 @@ export const meSettingsInput = z
     { message: "no fields to update" },
   );
 
+/** 退会時のデータ削除モード。email のみの呼び出しは keep として動く (API 互換)。 */
+export const WITHDRAWAL_MODES = ["keep", "delete_own", "delete_groups"] as const;
+export type WithdrawalMode = (typeof WITHDRAWAL_MODES)[number];
+
 export const meDeleteInput = z
-  .object({ email: z.string().trim().min(1).max(255) })
+  .object({
+    email: z.string().trim().min(1).max(255),
+    dataDeletion: z.enum(WITHDRAWAL_MODES).optional(),
+    /** delete_groups 時はグループ全体削除への追加確認 (必須)。 */
+    confirmGroups: z.boolean().optional(),
+  })
   .strict();
 
 export const apiTokenInput = z

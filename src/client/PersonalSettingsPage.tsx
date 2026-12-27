@@ -3,12 +3,15 @@ import {
   Box,
   Button,
   Card,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   FormControlLabel,
   MenuItem,
+  Radio,
+  RadioGroup,
   Stack,
   Switch,
   TextField,
@@ -21,6 +24,7 @@ import {
   DIGEST_WEEKDAY_LABELS,
   type DigestFrequency,
 } from "../shared/digest";
+import type { Group, GroupMember } from "../shared/domain";
 import type { SessionUser } from "../shared/tasks";
 import type { Locale } from "../shared/i18n";
 import { api } from "./api";
@@ -29,6 +33,9 @@ import { authErrorKind } from "./auth/error";
 import { describeError } from "./errors";
 import { useLocale } from "./i18n";
 import { PageHeader } from "./PageHeader";
+
+/** DELETE /api/me の dataDeletion。サーバー側の WITHDRAWAL_MODES と同じ値。 */
+type DataDeletion = "keep" | "delete_own" | "delete_groups";
 
 function otpError(error: { code?: string; status?: number }, fallback: string) {
   switch (authErrorKind(error)) {
@@ -134,11 +141,18 @@ export function PersonalSettingsPage({
     onUserChanged(data.user);
   }
 
-  async function deleteAccount() {
+  async function deleteAccount(dataDeletion: DataDeletion) {
     setBusy(true);
     resetFeedback();
     try {
-      await api("/me", { method: "DELETE", body: JSON.stringify({ email: user.email }) });
+      await api("/me", {
+        method: "DELETE",
+        body: JSON.stringify({
+          email: user.email,
+          dataDeletion,
+          ...(dataDeletion === "delete_groups" ? { confirmGroups: true } : {}),
+        }),
+      });
       // セッションはサーバー側で消えているため、アプリを最初から読み込み直す
       window.location.assign("/");
     } catch (err) {
@@ -331,7 +345,7 @@ export function PersonalSettingsPage({
             <>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
                 アカウントを削除すると、ログイン手段とグループ所属・通知は消え、名前は「退会したユーザー」になります。
-                タスクやファイルなどのコンテンツは残ります。この操作は戻せません。
+                コンテンツの扱いは削除時に選択できます。この操作は戻せません。
               </Typography>
               <Button variant="outlined" color="error" onClick={() => setDeleteOpen(true)}>
                 アカウントを削除
@@ -346,7 +360,7 @@ export function PersonalSettingsPage({
         email={user.email}
         busy={busy}
         onClose={() => setDeleteOpen(false)}
-        onDelete={() => void deleteAccount()}
+        onDelete={(dataDeletion) => void deleteAccount(dataDeletion)}
       />
 
       <AccountEmailDialog
@@ -630,38 +644,148 @@ function DeleteAccountDialog({
   email: string;
   busy: boolean;
   onClose: () => void;
-  onDelete: () => void;
+  onDelete: (dataDeletion: DataDeletion) => void;
 }) {
+  const { t, locale } = useLocale();
   const [confirmText, setConfirmText] = useState("");
+  const [dataDeletion, setDataDeletion] = useState<DataDeletion>("keep");
+  const [confirmGroups, setConfirmGroups] = useState(false);
+  /** 唯一管理者のグループ名。null は取得中、取得失敗時は adminCheckFailed。 */
+  const [soleAdminGroups, setSoleAdminGroups] = useState<string[] | null>(null);
+  const [adminCheckFailed, setAdminCheckFailed] = useState(false);
+
+  // 開くたびに状態をリセットする (既定はコンテンツを残す)
+  useEffect(() => {
+    if (!open) return;
+    setConfirmText("");
+    setDataDeletion("keep");
+    setConfirmGroups(false);
+    setSoleAdminGroups(null);
+    setAdminCheckFailed(false);
+
+    // 既存 API (グループ一覧 + 各グループのメンバー一覧) で唯一管理者のグループを調べる。
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { groups } = await api<{ groups: Group[] }>("/groups");
+        const active = groups.filter((group) => group.memberStatus === "active");
+        const isAdmin = (member: GroupMember) =>
+          member.status === "active" && (member.level === "manage" || member.globalRole === "owner");
+        const mine = email.trim().toLowerCase();
+        const names = await Promise.all(
+          active.map(async (group) => {
+            const data = await api<{ members?: GroupMember[] }>(`/groups/${group.id}`);
+            const members = data.members ?? [];
+            const selfAdmin = members.some((m) => isAdmin(m) && m.email.toLowerCase() === mine);
+            const otherAdmins = members.filter((m) => isAdmin(m) && m.email.toLowerCase() !== mine);
+            return selfAdmin && otherAdmins.length === 0 ? group.name : null;
+          }),
+        );
+        if (!cancelled) setSoleAdminGroups(names.filter((name): name is string => name !== null));
+      } catch {
+        // 一覧が取れない場合は一般的な注意文にフォールバックする。
+        if (!cancelled) setAdminCheckFailed(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, email]);
 
   const matched = confirmText.trim().toLowerCase() === email.toLowerCase();
+  const groupsConfirmed = dataDeletion !== "delete_groups" || confirmGroups;
+
+  const modes: { value: DataDeletion; label: string; desc: string }[] = [
+    { value: "keep", label: t("withdraw.modeKeep"), desc: t("withdraw.modeKeepDesc") },
+    { value: "delete_own", label: t("withdraw.modeDeleteOwn"), desc: t("withdraw.modeDeleteOwnDesc") },
+    { value: "delete_groups", label: t("withdraw.modeDeleteGroups"), desc: t("withdraw.modeDeleteGroupsDesc") },
+  ];
 
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>アカウントを削除しますか?</DialogTitle>
+      <DialogTitle>{t("withdraw.dialogTitle")}</DialogTitle>
       <DialogContent>
         <Stack spacing={2}>
           <Typography variant="body2" color="text.secondary">
-            確認のため、自分のメールアドレスを入力してください。この操作は取り消せません。
+            {t("withdraw.intro")}
+          </Typography>
+          <RadioGroup
+            aria-label={t("withdraw.dataDeletionLabel")}
+            value={dataDeletion}
+            onChange={(event) => setDataDeletion(event.target.value as DataDeletion)}
+          >
+            {modes.map((mode) => (
+              <FormControlLabel
+                key={mode.value}
+                value={mode.value}
+                disabled={busy}
+                sx={{ m: 0, alignItems: "flex-start", gap: 1 }}
+                control={<Radio />}
+                label={
+                  <Stack spacing={0.5}>
+                    <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{mode.label}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {mode.desc}
+                    </Typography>
+                  </Stack>
+                }
+              />
+            ))}
+          </RadioGroup>
+          {dataDeletion === "delete_groups" && (
+            <>
+              <Alert severity="warning">{t("withdraw.modeDeleteGroupsWarning")}</Alert>
+              <FormControlLabel
+                sx={{ m: 0, alignItems: "flex-start", gap: 1 }}
+                control={
+                  <Checkbox
+                    checked={confirmGroups}
+                    disabled={busy}
+                    onChange={(event) => setConfirmGroups(event.target.checked)}
+                  />
+                }
+                label={<Typography variant="body2">{t("withdraw.confirmGroups")}</Typography>}
+              />
+            </>
+          )}
+          {dataDeletion !== "delete_groups" && soleAdminGroups && soleAdminGroups.length > 0 && (
+            <Alert severity="warning">
+              {t("withdraw.soleAdminWarning", {
+                groups: soleAdminGroups.join(locale === "ja" ? "、" : ", "),
+              })}
+            </Alert>
+          )}
+          {dataDeletion !== "delete_groups" && adminCheckFailed && (
+            <Typography variant="body2" color="text.secondary">
+              {t("withdraw.adminNote")}
+            </Typography>
+          )}
+          <Typography variant="body2" color="text.secondary">
+            {t("withdraw.auditNote")}
           </Typography>
           <TextField
-            label="メールアドレス"
+            label={t("withdraw.emailLabel")}
             value={confirmText}
             onChange={(event) => setConfirmText(event.target.value)}
             placeholder={email}
             autoFocus
             fullWidth
             error={confirmText.length > 0 && !matched}
-            helperText={confirmText.length > 0 && !matched ? "メールアドレスが一致しません" : ""}
+            helperText={confirmText.length > 0 && !matched ? t("withdraw.emailMismatch") : ""}
           />
         </Stack>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={busy} sx={{ color: "text.secondary" }}>
-          キャンセル
+          {t("withdraw.cancel")}
         </Button>
-        <Button variant="contained" color="error" disabled={!matched || busy} onClick={onDelete}>
-          アカウントを削除
+        <Button
+          variant="contained"
+          color="error"
+          disabled={!matched || !groupsConfirmed || busy}
+          onClick={() => onDelete(dataDeletion)}
+        >
+          {t("withdraw.submit")}
         </Button>
       </DialogActions>
     </Dialog>
