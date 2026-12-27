@@ -29,8 +29,8 @@ type EventInput = {
 
 /**
  * 1 イベントを記録する。subject_id がある行は (event_key, subject_id) の一意制約で
- * 1 回だけになるが、トラッキング Cookie 廃止により subject_id は常に NULL となり、
- * NULL は一意制約の対象外のため重複排除は効かない (件数のみの集計に使う)。
+ * 1 回だけになる。site_visit では subject_id に日次ハッシュ (後述) を入れて
+ * 同一 IP・同一日の重複を排除し、それ以外の段階ではユーザー id を入れる。
  */
 export async function recordFunnelEvent(db: AppDb, input: EventInput): Promise<void> {
   const now = input.now ?? new Date();
@@ -46,6 +46,30 @@ export async function recordFunnelEvent(db: AppDb, input: EventInput): Promise<v
       expiresAt: new Date(now.getTime() + IDENTIFIER_TTL_MS),
     })
     .onConflictDoNothing();
+}
+
+/**
+ * 訪問者の IP を日次でハッシュした識別子。鍵は既存の BETTER_AUTH_SECRET をそのまま使い、
+ * メッセージにドメイン分離 prefix と JST 日付を入れることで、日付が変わると別の値になる
+ * (日をまたいで同一人物を追跡できない)。生 IP は保存されない。
+ * 戻り値は HMAC-SHA-256 の hex (64 文字) で、funnel_events.subject_id に入れる。
+ */
+export async function dailySiteVisitSubjectId(
+  secret: string,
+  ip: string,
+  now = new Date(),
+): Promise<string> {
+  const jstDay = new Date(now.getTime() + JST_OFFSET_MS).toISOString().slice(0, 10);
+  const message = `funnel:site_visit:ip:v1|${jstDay}|${ip}`;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
+  return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** テレメトリ失敗をサインアップ / タスク作成へ波及させない。 */

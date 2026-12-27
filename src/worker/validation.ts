@@ -259,6 +259,7 @@ export const memberLevelInput = z.object({ level: z.enum(LEVELS) }).strict();
 export const meSettingsInput = z
   .object({
     aiEnabled: z.boolean().optional(),
+    aiFeaturesEnabled: z.boolean().optional(),
     name: z
       .string()
       .trim()
@@ -274,6 +275,7 @@ export const meSettingsInput = z
   .refine(
     (value) =>
       value.aiEnabled !== undefined ||
+      value.aiFeaturesEnabled !== undefined ||
       value.name !== undefined ||
       value.digestFrequency !== undefined ||
       value.digestHour !== undefined ||
@@ -283,15 +285,13 @@ export const meSettingsInput = z
   );
 
 /** 退会時のデータ削除モード。email のみの呼び出しは keep として動く (API 互換)。 */
-export const WITHDRAWAL_MODES = ["keep", "delete_own", "delete_groups"] as const;
+export const WITHDRAWAL_MODES = ["keep", "delete_own"] as const;
 export type WithdrawalMode = (typeof WITHDRAWAL_MODES)[number];
 
 export const meDeleteInput = z
   .object({
     email: z.string().trim().min(1).max(255),
     dataDeletion: z.enum(WITHDRAWAL_MODES).optional(),
-    /** delete_groups 時はグループ全体削除への追加確認 (必須)。 */
-    confirmGroups: z.boolean().optional(),
   })
   .strict();
 

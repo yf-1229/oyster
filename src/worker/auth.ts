@@ -206,6 +206,7 @@ function build(env: Bindings) {
         role: { type: "string", required: false, defaultValue: "guest", input: false },
         status: { type: "string", required: false, defaultValue: "pending", input: false },
         aiEnabled: { type: "boolean", required: false, defaultValue: true, input: false },
+        aiFeaturesEnabled: { type: "boolean", required: false, defaultValue: false, input: false },
         digestFrequency: {
           type: "string",
           required: false,

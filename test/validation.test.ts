@@ -260,6 +260,9 @@ import { meSettingsInput } from "../src/worker/validation";
 describe("meSettingsInput", () => {
   it("accepts aiEnabled and a trimmed 1-50 char name, at least one required", () => {
     expect(meSettingsInput.safeParse({ aiEnabled: false }).success).toBe(true);
+    expect(meSettingsInput.safeParse({ aiFeaturesEnabled: false }).success).toBe(true);
+    expect(meSettingsInput.safeParse({ aiFeaturesEnabled: true, aiEnabled: true }).success).toBe(true);
+    expect(meSettingsInput.safeParse({ aiFeaturesEnabled: "no" }).success).toBe(false);
     expect(meSettingsInput.safeParse({ name: "  さかな  " }).success).toBe(true);
     const parsed = meSettingsInput.safeParse({ name: "  さかな  ", aiEnabled: true });
     expect(parsed.success).toBe(true);

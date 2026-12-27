@@ -3,7 +3,6 @@ import {
   Box,
   Button,
   Card,
-  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
@@ -35,7 +34,7 @@ import { useLocale } from "./i18n";
 import { PageHeader } from "./PageHeader";
 
 /** DELETE /api/me の dataDeletion。サーバー側の WITHDRAWAL_MODES と同じ値。 */
-type DataDeletion = "keep" | "delete_own" | "delete_groups";
+type DataDeletion = "keep" | "delete_own";
 
 function otpError(error: { code?: string; status?: number }, fallback: string) {
   switch (authErrorKind(error)) {
@@ -56,6 +55,7 @@ export function PersonalSettingsPage({
 }) {
   const [name, setName] = useState(user.name);
   const [aiEnabled, setAiEnabled] = useState(user.aiEnabled ?? true);
+  const [aiFeaturesEnabled, setAiFeaturesEnabled] = useState(user.aiFeaturesEnabled ?? false);
   const [digestFrequency, setDigestFrequency] = useState<DigestFrequency>(user.digestFrequency ?? "off");
   const [digestHour, setDigestHour] = useState(user.digestHour ?? 9);
   const [digestWeekday, setDigestWeekday] = useState(user.digestWeekday ?? 1);
@@ -77,6 +77,7 @@ export function PersonalSettingsPage({
 
   async function patchMe(body: {
     aiEnabled?: boolean;
+    aiFeaturesEnabled?: boolean;
     name?: string;
     digestFrequency?: DigestFrequency;
     digestHour?: number;
@@ -91,6 +92,7 @@ export function PersonalSettingsPage({
         body: JSON.stringify(body),
       });
       setAiEnabled(data.user.aiEnabled ?? true);
+      setAiFeaturesEnabled(data.user.aiFeaturesEnabled ?? false);
       setDigestFrequency(data.user.digestFrequency ?? "off");
       setDigestHour(data.user.digestHour ?? 9);
       setDigestWeekday(data.user.digestWeekday ?? 1);
@@ -106,6 +108,11 @@ export function PersonalSettingsPage({
   async function changeAi(next: boolean) {
     setAiEnabled(next);
     await patchMe({ aiEnabled: next });
+  }
+
+  async function changeAiFeatures(next: boolean) {
+    setAiFeaturesEnabled(next);
+    await patchMe({ aiFeaturesEnabled: next });
   }
 
   async function saveName() {
@@ -150,7 +157,6 @@ export function PersonalSettingsPage({
         body: JSON.stringify({
           email: user.email,
           dataDeletion,
-          ...(dataDeletion === "delete_groups" ? { confirmGroups: true } : {}),
         }),
       });
       // セッションはサーバー側で消えているため、アプリを最初から読み込み直す
@@ -249,9 +255,32 @@ export function PersonalSettingsPage({
             }
             label={
               <Stack spacing={0.5}>
-                <Typography sx={{ fontSize: 16, fontWeight: 600 }}>AIを使う</Typography>
+                <Typography sx={{ fontSize: 16, fontWeight: 600 }}>ラベリングでAIを使う</Typography>
                 <Typography variant="body2" color="text.secondary">
-                  オフにすると go-with-me はキーワード検索だけになり、コピーは手動選択になります。
+                  ファイルのラベル提案にAIを使います。オフでもキーワードによる候補は出ます。既定でオンです。
+                </Typography>
+              </Stack>
+            }
+          />
+        </Card>
+
+        <Card sx={{ p: 2 }}>
+          <FormControlLabel
+            sx={{ m: 0, alignItems: "flex-start", gap: 1 }}
+            control={
+              <Switch
+                checked={aiFeaturesEnabled}
+                disabled={busy}
+                onChange={(event) => void changeAiFeatures(event.target.checked)}
+              />
+            }
+            label={
+              <Stack spacing={0.5}>
+                <Typography sx={{ fontSize: 16, fontWeight: 600 }}>
+                  AI検索・議事録抽出を使う
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  オンにすると go-with-me のAI検索と議事録からの抽出が使えます。既定はオフで、オフのときはキーワード検索・手動入力になります。
                 </Typography>
               </Stack>
             }
@@ -649,7 +678,6 @@ function DeleteAccountDialog({
   const { t, locale } = useLocale();
   const [confirmText, setConfirmText] = useState("");
   const [dataDeletion, setDataDeletion] = useState<DataDeletion>("keep");
-  const [confirmGroups, setConfirmGroups] = useState(false);
   /** 唯一管理者のグループ名。null は取得中、取得失敗時は adminCheckFailed。 */
   const [soleAdminGroups, setSoleAdminGroups] = useState<string[] | null>(null);
   const [adminCheckFailed, setAdminCheckFailed] = useState(false);
@@ -659,7 +687,6 @@ function DeleteAccountDialog({
     if (!open) return;
     setConfirmText("");
     setDataDeletion("keep");
-    setConfirmGroups(false);
     setSoleAdminGroups(null);
     setAdminCheckFailed(false);
 
@@ -693,12 +720,10 @@ function DeleteAccountDialog({
   }, [open, email]);
 
   const matched = confirmText.trim().toLowerCase() === email.toLowerCase();
-  const groupsConfirmed = dataDeletion !== "delete_groups" || confirmGroups;
 
   const modes: { value: DataDeletion; label: string; desc: string }[] = [
     { value: "keep", label: t("withdraw.modeKeep"), desc: t("withdraw.modeKeepDesc") },
     { value: "delete_own", label: t("withdraw.modeDeleteOwn"), desc: t("withdraw.modeDeleteOwnDesc") },
-    { value: "delete_groups", label: t("withdraw.modeDeleteGroups"), desc: t("withdraw.modeDeleteGroupsDesc") },
   ];
 
   return (
@@ -732,30 +757,14 @@ function DeleteAccountDialog({
               />
             ))}
           </RadioGroup>
-          {dataDeletion === "delete_groups" && (
-            <>
-              <Alert severity="warning">{t("withdraw.modeDeleteGroupsWarning")}</Alert>
-              <FormControlLabel
-                sx={{ m: 0, alignItems: "flex-start", gap: 1 }}
-                control={
-                  <Checkbox
-                    checked={confirmGroups}
-                    disabled={busy}
-                    onChange={(event) => setConfirmGroups(event.target.checked)}
-                  />
-                }
-                label={<Typography variant="body2">{t("withdraw.confirmGroups")}</Typography>}
-              />
-            </>
-          )}
-          {dataDeletion !== "delete_groups" && soleAdminGroups && soleAdminGroups.length > 0 && (
+          {soleAdminGroups && soleAdminGroups.length > 0 && (
             <Alert severity="warning">
               {t("withdraw.soleAdminWarning", {
                 groups: soleAdminGroups.join(locale === "ja" ? "、" : ", "),
               })}
             </Alert>
           )}
-          {dataDeletion !== "delete_groups" && adminCheckFailed && (
+          {adminCheckFailed && (
             <Typography variant="body2" color="text.secondary">
               {t("withdraw.adminNote")}
             </Typography>
@@ -782,7 +791,7 @@ function DeleteAccountDialog({
         <Button
           variant="contained"
           color="error"
-          disabled={!matched || !groupsConfirmed || busy}
+          disabled={!matched || busy}
           onClick={() => onDelete(dataDeletion)}
         >
           {t("withdraw.submit")}

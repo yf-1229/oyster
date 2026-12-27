@@ -7,7 +7,7 @@ import { newDatabase, TestD1 } from "./d1";
  * LLM (Workers AI) は env.AI.run のモックで差し替え、実 LLM は呼ばない。
  */
 vi.mock("../src/worker/middleware", () => {
-  type TestUser = { id: string; role: string; aiEnabled: boolean };
+  type TestUser = { id: string; role: string; aiFeaturesEnabled: boolean };
   const resolve = (c: {
     req: { header: (name: string) => string | undefined };
     env: { TEST_USER?: (id: string) => TestUser | null };
@@ -118,7 +118,8 @@ function setup(options: { ai?: "ok" | "fail" } = {}) {
       role: row.role === "owner" ? "owner" : "guest",
       status: row.status as SessionUser["status"],
       emailVerified: !!row.email_verified,
-      aiEnabled: id !== "noai",
+      aiEnabled: true,
+      aiFeaturesEnabled: id !== "noai",
       preview: false,
     };
   }
@@ -228,7 +229,7 @@ describe("POST /api/logs/minutes/:id/extract の抽出動作 (LLM モック)", (
     expect(calls.lastBody).toBeTruthy();
   });
 
-  test("aiEnabled=false のユーザーは本文を外部に送らずキーワード候補を返す", async () => {
+  test("aiFeaturesEnabled=false のユーザーは本文を外部に送らずキーワード候補を返す (ラベリングの aiEnabled=true は維持)", async () => {
     const { call, calls } = setup();
     const response = await call("/api/logs/minutes/m1/extract", "noai");
     expect(response.status).toBe(200);

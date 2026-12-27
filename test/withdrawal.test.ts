@@ -4,10 +4,11 @@ import { newDatabase, TestD1 } from "./d1";
 /**
  * 退会 (DELETE /api/me) のデータ削除モードの結合テスト。
  * - keep (email のみ) は従来通りメタ情報の匿名化だけ
- * - delete_own は自分の作成物のみ削除し、他人の作成物は残す
- * - 唯一メンバーのグループはグループ自体を削除する
- * - delete_groups は追加確認が無いと拒否し、唯一管理者のグループ만全体削除する
+ * - delete_own は自分の作成物 (コメント・自分のリアクション含む) のみ削除し、他人の作成物は残す
+ * - 唯一メンバーのグループはグループ自体を削除するが、共有グループは残る
+ * - delete_groups モードは検証で拒否され、何も消えない
  * - メール不一致では何も消えない
+ * - 監査ログは退会後も削除されずに残る
  */
 vi.mock("../src/worker/middleware", async (importOriginal) => {
   const original = await importOriginal<typeof import("../src/worker/middleware")>();
@@ -90,6 +91,17 @@ function setup() {
       ('chunk-mine', 'att-mine', 'g-shared', 'org-shared', 0, 'abc', 3, ${NOW}),
       ('chunk-theirs', 'att-theirs', 'g-shared', 'org-shared', 0, 'hello', 5, ${NOW});
 
+    INSERT INTO "comments"
+      ("id", "target_type", "target_id", "group_id", "org_id", "body", "created_by", "created_at", "updated_at")
+    VALUES
+      ('c-mine', 'task', 't-mine', 'g-shared', 'org-shared', '自分のコメント', 'alice', ${NOW}, ${NOW}),
+      ('c-theirs', 'task', 't-theirs', 'g-shared', 'org-shared', '他人のコメント', 'bob', ${NOW}, ${NOW});
+
+    INSERT INTO "comment_reactions" ("comment_id", "user_id", "emoji") VALUES
+      ('c-mine', 'bob', '+1'),
+      ('c-theirs', 'alice', '+1'),
+      ('c-theirs', 'bob', 'heart');
+
     -- migrations が既定グループ g1 を seed するため除く。
     DELETE FROM "groups" WHERE "id" = 'g1';
   `);
@@ -109,6 +121,7 @@ function setup() {
       status: row.status as SessionUser["status"],
       emailVerified: !!row.email_verified,
       aiEnabled: true,
+      aiFeaturesEnabled: false,
       preview: false,
     };
   }
@@ -198,6 +211,15 @@ describe("DELETE /api/me", () => {
     expect(all(`SELECT "id" FROM "tasks"`).map((r) => r.id)).toEqual(["t-theirs"]);
     expect(all(`SELECT "id" FROM "attachments"`).map((r) => r.id)).toEqual(["att-theirs"]);
     expect(all(`SELECT "id" FROM "file_chunks"`).map((r) => r.id)).toEqual(["chunk-theirs"]);
+    // 自分のコメントは消え、他人のコメントは残る。
+    expect(all(`SELECT "id" FROM "comments"`).map((r) => r.id)).toEqual(["c-theirs"]);
+    // 自分のリアクション (他人のコメントへのもの含む) と自分のコメントへの他人のリアクションは消え、
+    // 他人のリアクションは残る。
+    expect(
+      all(`SELECT "comment_id", "user_id", "emoji" FROM "comment_reactions"`).map(
+        (r) => `${r.comment_id}:${r.user_id}:${r.emoji}`,
+      ),
+    ).toEqual(["c-theirs:bob:heart"]);
     // R2 は自分のファイルのキーだけ削除される。
     expect(r2Deleted).toEqual(["r2/mine.txt"]);
     // 唯一メンバーだったグループはグループ自体が消え、共有グループは残る。
@@ -205,44 +227,25 @@ describe("DELETE /api/me", () => {
       "g-comanage",
       "g-shared",
     ]);
-    // 監査ログは残る。
+    // 監査ログは削除されずに残る。
     expect(all(`SELECT "entity_id" FROM "audit_logs" WHERE "entity_type" = 'group'`).length).toBeGreaterThan(0);
   });
 
-  test("delete_groups は追加確認が無いと拒否され何も消えない", async () => {
+  test("delete_groups モードは検証で拒否され何も消えない", async () => {
     const { call, one, all } = setup();
-    const response = await call("alice", {
-      email: "alice@example.com",
-      dataDeletion: "delete_groups",
-    });
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: "confirm_groups_required" });
-    expect(one(`SELECT "status" FROM "user" WHERE "id" = 'alice'`)?.status).toBe("active");
-    expect(all(`SELECT "id" FROM "tasks"`).length).toBe(3);
-    expect(all(`SELECT "id" FROM "groups"`).length).toBe(3);
-  });
-
-  test("delete_groups は唯一管理者のグループのみ全体削除し、共同管理グループは残す", async () => {
-    const { call, all } = setup();
+    // 旧仕様の confirmGroups を付けても拒否される。
     const response = await call("alice", {
       email: "alice@example.com",
       dataDeletion: "delete_groups",
       confirmGroups: true,
     });
-    expect(response.status).toBe(200);
-    const body = (await response.json()) as {
-      withdrawal: { groups: { groupId: string; deletedGroup: boolean }[] };
-    };
-    // g-shared は alice が唯一の manage (bob は edit) → グループ全体削除。
-    // g-sole も唯一メンバーかつ唯一管理者 → 削除。g-comanage は carol も manage → 残る。
-    expect(body.withdrawal.groups).toContainEqual({ groupId: "g-shared", deletedGroup: true });
-    expect(body.withdrawal.groups).toContainEqual({ groupId: "g-sole", deletedGroup: true });
-    expect(body.withdrawal.groups).toContainEqual({ groupId: "g-comanage", deletedGroup: false });
-    expect(all(`SELECT "id" FROM "groups"`).map((r) => r.id)).toEqual(["g-comanage"]);
-    // 全体削除されたグループの他人の作成物も消える。
-    expect(all(`SELECT "id" FROM "tasks"`).map((r) => r.id)).toEqual(["t-mine-comanage"]);
-    expect(all(`SELECT "id" FROM "attachments"`).map((r) => r.id)).toEqual([]);
-    // 所属していたメンバー行は全て消える。
-    expect(all(`SELECT "group_id" FROM "group_members" WHERE "user_id" = 'alice'`)).toEqual([]);
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { error: string };
+    expect(body.error).toBe("invalid_body");
+    expect(one(`SELECT "status" FROM "user" WHERE "id" = 'alice'`)?.status).toBe("active");
+    expect(all(`SELECT "id" FROM "tasks"`).length).toBe(3);
+    expect(all(`SELECT "id" FROM "comments"`).length).toBe(2);
+    expect(all(`SELECT "id" FROM "groups"`).length).toBe(3);
+    expect(all(`SELECT "group_id" FROM "group_members" WHERE "user_id" = 'alice'`).length).toBe(3);
   });
 });

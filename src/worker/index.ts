@@ -205,11 +205,13 @@ app.get("/api/me", requireSession, (c) => c.json({ user: c.get("user") }));
 app.patch("/api/me", requireUser, async (c) => {
   const parsed = meSettingsInput.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "invalid_body", issues: parsed.error.issues }, 400);
-  const { aiEnabled, name, digestFrequency, digestHour, digestWeekday, locale } = parsed.data;
+  const { aiEnabled, aiFeaturesEnabled, name, digestFrequency, digestHour, digestWeekday, locale } =
+    parsed.data;
   const [updated] = await getDb(c.env.DB)
     .update(user)
     .set({
       ...(aiEnabled !== undefined ? { aiEnabled } : {}),
+      ...(aiFeaturesEnabled !== undefined ? { aiFeaturesEnabled } : {}),
       ...(name !== undefined ? { name } : {}),
       ...(digestFrequency !== undefined ? { digestFrequency } : {}),
       ...(digestHour !== undefined ? { digestHour } : {}),
@@ -232,11 +234,7 @@ app.delete("/api/me", requireUser, async (c) => {
     return c.json({ error: "email_mismatch" }, 400);
   }
 
-  // 追加確認はユーザー行を壊す前に拒否する (何も消えないこと)。
   const dataDeletion = parsed.data.dataDeletion ?? "keep";
-  if (dataDeletion === "delete_groups" && parsed.data.confirmGroups !== true) {
-    return c.json({ error: "confirm_groups_required" }, 400);
-  }
 
   const db = getDb(c.env.DB);
   const [current] = await db.select().from(user).where(eq(user.id, me.id)).limit(1);
@@ -249,6 +247,7 @@ app.delete("/api/me", requireUser, async (c) => {
     image: current.image,
     status: current.status,
     aiEnabled: current.aiEnabled,
+    aiFeaturesEnabled: current.aiFeaturesEnabled,
   };
   const now = new Date();
   const [updated] = await db
@@ -259,6 +258,7 @@ app.delete("/api/me", requireUser, async (c) => {
       image: null,
       status: "suspended",
       aiEnabled: false,
+      aiFeaturesEnabled: false,
       updatedAt: now,
     })
     .where(eq(user.id, me.id))
@@ -304,6 +304,7 @@ app.delete("/api/me", requireUser, async (c) => {
       image: updated.image,
       status: updated.status,
       aiEnabled: updated.aiEnabled,
+      aiFeaturesEnabled: updated.aiFeaturesEnabled,
     },
   );
   await broadcast(c.env, { entity: "user", id: me.id, action: "delete" });

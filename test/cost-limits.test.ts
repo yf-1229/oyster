@@ -204,6 +204,7 @@ function setup(envExtra: Record<string, string> = {}) {
       status: row.status as SessionUser["status"],
       emailVerified: !!row.email_verified,
       aiEnabled: true,
+      aiFeaturesEnabled: false,
       preview: false,
     };
   }

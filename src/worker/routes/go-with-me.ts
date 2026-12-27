@@ -111,11 +111,12 @@ goWithMeRoutes.post("/search", async (c) => {
     return c.json({ error: "forbidden" }, 403);
   }
 
-  // aiEnabled のときだけコスト上限を消費し、超過時は aiEnabled=false 相当 (キーワード検索) に落とす。
+  // aiFeaturesEnabled のときだけコスト上限を消費し、超過時はオフ相当 (キーワード検索) に落とす。
+  // オフのユーザーは clef を呼ばないため、API を直接叩いても AI 検索は実行されない。
   let effective = user;
-  if (user.aiEnabled) {
+  if (user.aiFeaturesEnabled) {
     const ai = await consumeAiRequest(c.env, user.id, 1);
-    if (!ai.allowed) effective = { ...user, aiEnabled: false };
+    if (!ai.allowed) effective = { ...user, aiFeaturesEnabled: false };
   }
   try {
     return c.json(await searchGoWithMe(c.env, effective, parsed.data));

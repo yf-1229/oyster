@@ -168,7 +168,10 @@ export type SessionUser = {
   role: AppRole;
   status: "pending" | "active" | "suspended";
   emailVerified: boolean;
+  /** ラベリングの AI 利用 (既定オン)。 */
   aiEnabled: boolean;
+  /** AI検索・議事録抽出 (既定オフ、明示オプトイン)。 */
+  aiFeaturesEnabled: boolean;
   digestFrequency?: "off" | "daily" | "weekly";
   /** 配信時刻 (JST 0-23) と曜日 (0=日曜, weekly のみ)。 */
   digestHour?: number;

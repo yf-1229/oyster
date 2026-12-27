@@ -65,7 +65,7 @@ async function classifyWithClef(
 
 /**
  * 議事録から決定事項・タスク候補を抽出する。結果は登録せず返すだけ。
- * user.aiEnabled=false なら外部に本文を送らずキーワード候補のみ。
+ * user.aiFeaturesEnabled=false なら外部に本文を送らずキーワード候補のみ。
  * LLM が失敗した場合もキーワード候補にフォールバックする。
  */
 export async function extractMinuteCandidates(
@@ -79,7 +79,7 @@ export async function extractMinuteCandidates(
     return { source: "keyword", decisions: [], tasks: [] };
   }
 
-  if (user.aiEnabled) {
+  if (user.aiFeaturesEnabled) {
     try {
       const scores = await classifyWithClef(env, minute, lines.slice(0, MAX_EXTRACT_LINES));
       const extraction = buildFromClassification(

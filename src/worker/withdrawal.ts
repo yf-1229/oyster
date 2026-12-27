@@ -114,7 +114,10 @@ async function deleteOwnContent(db: Db, userId: string): Promise<Set<string>> {
     db.delete(surveys).where(eq(surveys.createdBy, userId)),
     db.delete(fileChunks).where(inArray(fileChunks.fileId, myAttachmentIds)),
     db.delete(attachments).where(eq(attachments.uploadedBy, userId)),
-    db.delete(commentReactions).where(inArray(commentReactions.commentId, myCommentIds)),
+    // リアクションは自分のコメントに付いたものと、他人のコメントへの自分のものの両方を消す。
+    db
+      .delete(commentReactions)
+      .where(or(eq(commentReactions.userId, userId), inArray(commentReactions.commentId, myCommentIds))),
     db.delete(comments).where(eq(comments.createdBy, userId)),
     db.delete(attendance).where(inArray(attendance.eventId, myEventIds)),
     db.delete(events).where(eq(events.createdBy, userId)),
@@ -213,53 +216,10 @@ async function soleMemberGroupIds(db: Db, userId: string): Promise<string[]> {
   return result;
 }
 
-/** 自分が唯一のアクティブ manage のグループ (自分が manage で他に manage がいない)。 */
-async function soleManagerGroupIds(db: Db, userId: string): Promise<string[]> {
-  const managed = await db
-    .select({ groupId: groupMemberLevels.groupId })
-    .from(groupMemberLevels)
-    .innerJoin(
-      groupMembers,
-      and(
-        eq(groupMembers.groupId, groupMemberLevels.groupId),
-        eq(groupMembers.userId, groupMemberLevels.userId),
-      ),
-    )
-    .where(
-      and(
-        eq(groupMemberLevels.userId, userId),
-        eq(groupMemberLevels.level, "manage"),
-        eq(groupMembers.status, "active"),
-      ),
-    );
-  const result: string[] = [];
-  for (const { groupId } of managed) {
-    const [row] = await db
-      .select({ n: sql<number>`count(*)` })
-      .from(groupMemberLevels)
-      .innerJoin(
-        groupMembers,
-        and(
-          eq(groupMembers.groupId, groupMemberLevels.groupId),
-          eq(groupMembers.userId, groupMemberLevels.userId),
-        ),
-      )
-      .where(
-        and(
-          eq(groupMemberLevels.groupId, groupId),
-          eq(groupMemberLevels.level, "manage"),
-          eq(groupMembers.status, "active"),
-          ne(groupMemberLevels.userId, userId),
-        ),
-      );
-    if (Number(row?.n ?? 0) === 0) result.push(groupId);
-  }
-  return result;
-}
-
 /**
  * 退会に伴うコンテンツ削除。クライアントが指定できるのは mode の enum だけで、
- * 対象はサーバー側で「本人の作成物」と「唯一メンバー/唯一管理者のグループ」に限定する。
+ * 対象はサーバー側で「本人の作成物」と「唯一メンバーのグループ」に限定する。
+ * グループごと消すモードは廃止し、他人の作成物や共有グループ自体は消えない。
  * メンバー除去より前に呼び、broadcast もここで済ませる。
  */
 export async function applyWithdrawal(
@@ -280,20 +240,16 @@ export async function applyWithdrawal(
     .from(groupMembers)
     .where(eq(groupMembers.userId, userId));
 
-  // delete_own: 自分の作成物を全所属グループから削除。他人の作成物は触らない。
-  // R2 キーは行を消す前に控える。delete_groups は surviving グループの自分の作成物を残す。
+  // delete_own: 自分の作成物 (コメント・自分のリアクション含む) を全所属グループから削除。
+  // 他人の作成物は触らない。R2 キーは行を消す前に控える。
   if (mode === "delete_own") {
     r2Keys.push(...(await collectOwnR2Keys(db, userId)));
     const ownGroups = await deleteOwnContent(db, userId);
     for (const groupId of ownGroups) affectedGroups.add(groupId);
   }
 
-  // グループ自体の削除: delete_own では唯一メンバーのグループ、
-  // delete_groups では唯一管理者のグループ (既存の manage 権限と同じ範囲)。
-  const fullDeleteIds =
-    mode === "delete_groups"
-      ? await soleManagerGroupIds(db, userId)
-      : await soleMemberGroupIds(db, userId);
+  // グループ自体の削除は唯一メンバーのグループのみ (他に誰もいないため他人のデータは消えない)。
+  const fullDeleteIds = await soleMemberGroupIds(db, userId);
   for (const groupId of fullDeleteIds) {
     r2Keys.push(...(await deleteGroupFully(db, groupId)));
     affectedGroups.add(groupId);

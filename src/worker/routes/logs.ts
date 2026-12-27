@@ -186,11 +186,12 @@ logRoutes.post("/minutes/:id/extract", async (c) => {
 
   const members = (await groupMemberSummaries(db, c.get("user"), minute.groupId)) ?? [];
   const user = c.get("user");
-  // aiEnabled のときだけコスト上限を消費し、超過時は aiEnabled=false 相当 (キーワード抽出) に落とす。
+  // aiFeaturesEnabled のときだけコスト上限を消費し、超過時はオフ相当 (キーワード抽出) に落とす。
+  // オフのユーザーは LLM に本文を送らないため、API を直接叩いても議事録の AI 抽出は実行されない。
   let effective = user;
-  if (user.aiEnabled) {
+  if (user.aiFeaturesEnabled) {
     const ai = await consumeAiRequest(c.env, user.id, 1);
-    if (!ai.allowed) effective = { ...user, aiEnabled: false };
+    if (!ai.allowed) effective = { ...user, aiFeaturesEnabled: false };
   }
   const extraction = await extractMinuteCandidates(c.env, effective, minute, members);
   return c.json({ minuteId: minute.id, groupId: minute.groupId, ...extraction });

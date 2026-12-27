@@ -195,7 +195,7 @@ export async function searchGoWithMe(
     input.query,
     input.groupId,
     input.labels,
-    user.aiEnabled,
+    user.aiFeaturesEnabled,
     scope,
     input.limit,
   );
@@ -361,7 +361,7 @@ export async function searchGoWithMe(
   const clefChunks = unlabeledChunks.slice(0, clefLimit);
 
   let aiScores: Map<string, ClefChunkScore> | null = null;
-  if (user.aiEnabled && clefChunks.length > 0) {
+  if (user.aiFeaturesEnabled && clefChunks.length > 0) {
     try {
       const scores = await scoreChunksWithClef(
         env,

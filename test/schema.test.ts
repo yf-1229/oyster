@@ -13,6 +13,7 @@ import {
 describe("go-with-me schema", () => {
   it("defines the user AI flag and attachment index timestamp", () => {
     expect(user.aiEnabled.name).toBe("ai_enabled");
+    expect(user.aiFeaturesEnabled.name).toBe("ai_features_enabled");
     expect(attachments.indexedAt.name).toBe("indexed_at");
   });
 

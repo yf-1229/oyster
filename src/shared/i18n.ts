@@ -749,23 +749,13 @@ export const MESSAGES = {
     ja: "タスクやファイルなど、自分が関わったコンテンツはそのまま残ります。名前は「退会したユーザー」になります。",
     en: "Content you were involved in, such as tasks and files, stays as is. Your name becomes \"withdrawn user\".",
   },
-  "withdraw.modeDeleteOwn": { ja: "自分が作成したコンテンツを削除", en: "Delete content I created" },
+  "withdraw.modeDeleteOwn": {
+    ja: "自分が作成したコンテンツ (コメント・リアクション含む) を削除",
+    en: "Delete content I created (including comments and reactions)",
+  },
   "withdraw.modeDeleteOwnDesc": {
-    ja: "自分が作成したタスク・ファイル 등을削除します。他人が作成したコンテンツは残ります。自分だけのグループはグループごと削除されます。",
-    en: "Deletes tasks, files, and other content you created. Content created by others is kept. Groups where you are the only member are deleted entirely.",
-  },
-  "withdraw.modeDeleteGroups": { ja: "自分が唯一の管理者のグループをグループ全体削除", en: "Delete groups where I am the only admin" },
-  "withdraw.modeDeleteGroupsDesc": {
-    ja: "他のメンバーや他人が作成したコンテンツも含めて、グループごと削除されます。取り消しできません。",
-    en: "Groups where you are the only admin are deleted entirely, including content created by other members. This cannot be undone.",
-  },
-  "withdraw.modeDeleteGroupsWarning": {
-    ja: "警告: この選択では他のメンバーのデータも消え、元に戻せません。",
-    en: "Warning: this also deletes other members' data and cannot be undone.",
-  },
-  "withdraw.confirmGroups": {
-    ja: "グループ全体が削除されることを理解しました",
-    en: "I understand that entire groups will be deleted",
+    ja: "自分が作成したタスク・ファイル・コメント・リアクションなどを削除します。他人が作成したコンテンツやグループ自体は残ります。自分だけのグループはグループごと削除されます。",
+    en: "Deletes tasks, files, comments, reactions, and other content you created. Content created by others and the groups themselves are kept. Groups where you are the only member are deleted entirely.",
   },
   "withdraw.soleAdminWarning": {
     ja: "警告: 次のグループではあなたが唯一の管理者です。退会すると管理者がいなくなります: {groups}",
@@ -858,13 +848,13 @@ export const MESSAGES = {
   },
   "legal.privacy.s5h": { ja: "6. Cookie と類似技術", en: "6. Cookies and similar technologies" },
   "legal.privacy.s5b": {
-    ja: "本サービスは、ログイン状態の保持 (セッション) と招待コードの引き継ぎのためにのみ、必須の Cookie を使用します。トラッキングや広告を目的とした Cookie は本サービス自身は一切使用しません (第三者である Google が広告目的で Cookie を使用する場合については「10. 広告 (Google AdSense)」参照)。サービスの利用状況の集計は、Cookie や個人を識別する識別子を用いずに行います。",
-    en: "The Service uses only essential cookies, solely to keep you logged in (session) and to carry over invite codes. The Service itself does not use any cookies for tracking or advertising (for cookies used by the third party Google for advertising, see \"10. Advertising (Google AdSense)\"). Usage statistics are aggregated without cookies or any identifiers that identify individuals.",
+    ja: "本サービスは、ログイン状態の保持 (セッション) と招待コードの引き継ぎのためにのみ、必須の Cookie を使用します。トラッキングや広告を目的とした Cookie は本サービス自身は一切使用しません (第三者である Google が広告目的で Cookie を使用する場合については「10. 広告 (Google AdSense)」参照)。サービスの利用状況の集計は、Cookie や個人を識別する識別子を用いずに行います。訪問件数の水増しを防ぐため、同一の IP アドレスからの訪問は 1 日 (JST) に 1 回だけ数えます。その際、IP アドレスは日付ごとにローテーションする形でハッシュ化して記録するため、生の IP アドレスが保存されることはなく、日をまたいで同一の訪問者を追跡することもできません。",
+    en: "The Service uses only essential cookies, solely to keep you logged in (session) and to carry over invite codes. The Service itself does not use any cookies for tracking or advertising (for cookies used by the third party Google for advertising, see \"10. Advertising (Google AdSense)\"). Usage statistics are aggregated without cookies or any identifiers that identify individuals. To prevent visit counts from being inflated, visits from the same IP address are counted only once per day (JST). The IP address is hashed with a value that rotates daily, so the raw IP address is never stored and visitors cannot be tracked across days.",
   },
   "legal.privacy.s6h": { ja: "7. 保存期間と削除", en: "7. Retention and deletion" },
   "legal.privacy.s6b": {
-    ja: "保存期間の目安は次のとおりです。セッションは 30 日間、ワンタイムコードは 5 分間、検索キャッシュは 24 時間保持します。過去のファネル識別子は 30 日後に匿名化し、集計のみを保持します。登録いただいたコンテンツ (タスク・ファイル・議事録など) は、削除されるまで保存します。監査ログはデータの完全性を保つために必要な期間、残ります。\n退会は設定画面からご自身で行えます (メールによる確認を行います)。退会時にご自身のデータをどうするか、次の 3 つから選べます。\n・保持する: 作成したタスク・議事録などの作成物がグループにそのまま残ります\n・自分の作成物のみ削除する\n・自分が唯一の管理者であるグループはグループ全体を削除（他のメンバーの作成物も含む）\nいずれの場合も退会したアカウントは匿名化されます。監査ログは完全性のため削除されずに残ります。",
-    en: "Retention periods are as follows. Sessions are kept for 30 days, one-time codes for 5 minutes, and the search cache for 24 hours. Past funnel identifiers are anonymized after 30 days and only aggregates are kept. Content you register (tasks, files, meeting notes, and so on) is retained until deleted. Audit logs remain for as long as needed to preserve data integrity.\nYou can close your account yourself from the settings screen (with confirmation by email). When closing your account, you can choose one of three options for your data.\n・Keep everything: content you created, such as tasks and meeting notes, remains in the group as is\n・Delete only the content you created\n・Groups where you are the only admin are deleted entirely (including content created by other members)\nIn all cases, the withdrawn account is anonymized. Audit logs are not deleted and remain for integrity.",
+    ja: "保存期間の目安は次のとおりです。セッションは 30 日間、ワンタイムコードは 5 分間、検索キャッシュは 24 時間保持します。過去のファネル識別子 (訪問の重複排除に使うハッシュ化した IP アドレスを含む) は 30 日後に匿名化し、集計のみを保持します。登録いただいたコンテンツ (タスク・ファイル・議事録など) は、削除されるまで保存します。監査ログはデータの完全性を保つために必要な期間、残ります。\n退会は設定画面からご自身で行えます (メールによる確認を行います)。退会時にご自身のデータをどうするか、次の 2 つから選べます。\n・保持する: 作成したタスク・議事録などの作成物がグループにそのまま残ります\n・自分の作成物 (コメント・リアクションを含む) のみ削除する: 他人が作成したコンテンツやグループ自体は削除されません\nいずれの場合も退会したアカウントは匿名化されます。監査ログは完全性のため削除されずに残ります。",
+    en: "Retention periods are as follows. Sessions are kept for 30 days, one-time codes for 5 minutes, and the search cache for 24 hours. Past funnel identifiers (including the hashed IP addresses used to deduplicate visits) are anonymized after 30 days and only aggregates are kept. Content you register (tasks, files, meeting notes, and so on) is retained until deleted. Audit logs remain for as long as needed to preserve data integrity.\nYou can close your account yourself from the settings screen (with confirmation by email). When closing your account, you can choose one of two options for your data.\n・Keep everything: content you created, such as tasks and meeting notes, remains in the group as is\n・Delete only the content you created (including comments and reactions): content created by others and the groups themselves are not deleted\nIn all cases, the withdrawn account is anonymized. Audit logs are not deleted and remain for integrity.",
   },
   "legal.privacy.s7h": { ja: "8. セキュリティ", en: "8. Security" },
   "legal.privacy.s7b": {
