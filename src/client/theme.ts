@@ -212,6 +212,13 @@ export const theme = createTheme({
           cursor: "grabbing",
         },
         "::selection": { backgroundColor: alpha(ink, 0.14) },
+        // ダークの壁紙 (glass.css の .dark --oc-wallpaper) はほぼ黒なので、黒系の
+        // 選択ハイライトは背景に同化して見えない。ダークでは白系に切り替える
+        // (すぐ下の ".dark :focus-visible" と同じ流儀)。白 0.3 なら壁紙の上でも
+        // ガラス面 (frostedDark) の上でも十分な差が出て、選択中の文字
+        // (ダークの text.primary) も読める濃さになる。入力欄の意図的な個別指定
+        // (glass-date-reel の selection:bg-transparent) は触らない。
+        ".dark ::selection": { backgroundColor: alpha("#ffffff", 0.3) },
         // タッチ端末では操作対象を 44px 以上に拡げる (WCAG 2.5.5)。
         // 小さいボタン (size="small") は 32px なので、指の端末では高さだけ広げる。
         // セレクタは body 配下にして、MUI 既定 (`.MuiIconButton-sizeMedium` の padding 8) に勝たせる。
