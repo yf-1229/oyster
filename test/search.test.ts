@@ -83,6 +83,7 @@ describe("GET /search", () => {
       status: "active",
       emailVerified: true,
       aiEnabled: true,
+      aiFeaturesEnabled: false,
       preview: false,
     };
     const app = new Hono();

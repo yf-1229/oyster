@@ -13,13 +13,11 @@ const IDENTIFIER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * かつて発行していたトラッキング目的の匿名 Cookie。廃止済みで新規発行はせず、
+ * funnel エンドポイントでは既存のものを失効させるためだけに名前を使う。
+ */
 export const FUNNEL_ANON_COOKIE = "oclabo_anon";
-const SUBJECT_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
-
-/** cookie の値を匿名 id として使える形だけ通す。壊れた値は無いものとして扱う。 */
-export function funnelSubjectFromCookie(value: string | undefined): string | null {
-  return value && SUBJECT_PATTERN.test(value) ? value : null;
-}
 
 type EventInput = {
   eventKey: FunnelStage;
@@ -29,7 +27,11 @@ type EventInput = {
   now?: Date;
 };
 
-/** 1 イベントを記録する。同じ (event_key, subject_id) は 1 回だけ。 */
+/**
+ * 1 イベントを記録する。subject_id がある行は (event_key, subject_id) の一意制約で
+ * 1 回だけになる。site_visit では subject_id に日次ハッシュ (後述) を入れて
+ * 同一 IP・同一日の重複を排除し、それ以外の段階ではユーザー id を入れる。
+ */
 export async function recordFunnelEvent(db: AppDb, input: EventInput): Promise<void> {
   const now = input.now ?? new Date();
   await db
@@ -44,6 +46,30 @@ export async function recordFunnelEvent(db: AppDb, input: EventInput): Promise<v
       expiresAt: new Date(now.getTime() + IDENTIFIER_TTL_MS),
     })
     .onConflictDoNothing();
+}
+
+/**
+ * 訪問者の IP を日次でハッシュした識別子。鍵は既存の BETTER_AUTH_SECRET をそのまま使い、
+ * メッセージにドメイン分離 prefix と JST 日付を入れることで、日付が変わると別の値になる
+ * (日をまたいで同一人物を追跡できない)。生 IP は保存されない。
+ * 戻り値は HMAC-SHA-256 の hex (64 文字) で、funnel_events.subject_id に入れる。
+ */
+export async function dailySiteVisitSubjectId(
+  secret: string,
+  ip: string,
+  now = new Date(),
+): Promise<string> {
+  const jstDay = new Date(now.getTime() + JST_OFFSET_MS).toISOString().slice(0, 10);
+  const message = `funnel:site_visit:ip:v1|${jstDay}|${ip}`;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
+  return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** テレメトリ失敗をサインアップ / タスク作成へ波及させない。 */

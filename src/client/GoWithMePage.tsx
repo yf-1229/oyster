@@ -36,12 +36,12 @@ type Suggestion = {
 
 export function GoWithMePage({
   groupId,
-  aiEnabled,
+  aiFeaturesEnabled,
   version,
   onChanged,
 }: {
   groupId: string;
-  aiEnabled: boolean;
+  aiFeaturesEnabled: boolean;
   version: number;
   onChanged: () => void;
 }) {
@@ -305,9 +305,9 @@ export function GoWithMePage({
           {error}
         </Alert>
       )}
-      {!aiEnabled && (
+      {!aiFeaturesEnabled && (
         <Alert severity="info" sx={{ mb: 2 }}>
-          AIはオフです。キーワード検索で表示しています。
+          AI検索はオフです (マイ設定でオンにできます)。キーワード検索で表示しています。
         </Alert>
       )}
 

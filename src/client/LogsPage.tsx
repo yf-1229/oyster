@@ -52,10 +52,13 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function LogsPage({
   version,
   groupId,
+  aiFeaturesEnabled,
   onOpenHistory,
 }: {
   version: number;
   groupId?: string | null;
+  /** AI による議事録抽出のオプトイン。オフのときは抽出ボタンを無効化する。 */
+  aiFeaturesEnabled?: boolean;
   /** この項目の履歴を開く (グループの manage だけに渡される)。 */
   onOpenHistory?: (entityType: string, entityId: string) => void;
 }) {
@@ -65,7 +68,12 @@ export function LogsPage({
         title="議事録"
         description="会議の記録を残します。概要はこの場で書けて、Notion のリンクは任意です"
       />
-      <MinutesPanel version={version} groupId={groupId ?? null} onOpenHistory={onOpenHistory} />
+      <MinutesPanel
+        version={version}
+        groupId={groupId ?? null}
+        aiFeaturesEnabled={aiFeaturesEnabled ?? false}
+        onOpenHistory={onOpenHistory}
+      />
     </Box>
   );
 }
@@ -73,10 +81,12 @@ export function LogsPage({
 function MinutesPanel({
   version,
   groupId,
+  aiFeaturesEnabled,
   onOpenHistory,
 }: {
   version: number;
   groupId: string | null;
+  aiFeaturesEnabled: boolean;
   onOpenHistory?: (entityType: string, entityId: string) => void;
 }) {
   const [minutes, setMinutes] = useState<Minute[]>([]);
@@ -224,10 +234,17 @@ function MinutesPanel({
                 <Button
                   size="small"
                   aria-label={`${minute.title} から決定事項・タスクを抽出`}
+                  disabled={!aiFeaturesEnabled}
                   onClick={() => setExtractTarget(minute)}
                   sx={{ color: "text.secondary", minWidth: 0 }}
                 >
-                  <Tooltip title="決定事項・タスクを抽出">
+                  <Tooltip
+                    title={
+                      aiFeaturesEnabled
+                        ? "決定事項・タスクを抽出"
+                        : "AI議事録抽出はオフです (マイ設定でオンにできます)"
+                    }
+                  >
                     <AutoAwesomeOutlinedIcon fontSize="small" />
                   </Tooltip>
                 </Button>

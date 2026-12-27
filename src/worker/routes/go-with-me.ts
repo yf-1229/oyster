@@ -5,6 +5,7 @@ import type { SessionUser } from "../../shared/tasks";
 import { indexFile } from "../ai/index";
 import { labelFiles } from "../ai/labels";
 import { searchGoWithMe } from "../ai/search";
+import { consumeAiRequest } from "../cost-limits";
 import { getDb } from "../db/client";
 import { attachments } from "../db/schema";
 import { activeGroupIds, canAccessGroup, parseGroupId } from "../groups";
@@ -105,12 +106,20 @@ goWithMeRoutes.post("/search", async (c) => {
     return c.json({ error: "invalid_body", issues: parsed.error.issues }, 400);
   }
   const db = getDb(c.env.DB);
-  if (!(await can(db, c.get("user"), parsed.data.groupId, "goWithMe.search"))) {
+  const user = c.get("user");
+  if (!(await can(db, user, parsed.data.groupId, "goWithMe.search"))) {
     return c.json({ error: "forbidden" }, 403);
   }
 
+  // aiFeaturesEnabled のときだけコスト上限を消費し、超過時はオフ相当 (キーワード検索) に落とす。
+  // オフのユーザーは clef を呼ばないため、API を直接叩いても AI 検索は実行されない。
+  let effective = user;
+  if (user.aiFeaturesEnabled) {
+    const ai = await consumeAiRequest(c.env, user.id, 1);
+    if (!ai.allowed) effective = { ...user, aiFeaturesEnabled: false };
+  }
   try {
-    return c.json(await searchGoWithMe(c.env, c.get("user"), parsed.data));
+    return c.json(await searchGoWithMe(c.env, effective, parsed.data));
   } catch (error) {
     if (error instanceof Error && error.message === "forbidden") {
       return c.json({ error: "forbidden" }, 403);
@@ -175,5 +184,12 @@ goWithMeRoutes.post("/label", async (c) => {
     return c.json({ error: "forbidden" }, 403);
   }
 
-  return c.json(await labelFiles(c.env, user, parsed.data));
+  // aiEnabled のときだけコスト上限を消費する (重み 5 = 最大 5 ファイル分)。
+  // 超過時は aiEnabled=false 相当 (キーワード候補) に落とす。
+  let effective = user;
+  if (user.aiEnabled) {
+    const ai = await consumeAiRequest(c.env, user.id, 5);
+    if (!ai.allowed) effective = { ...user, aiEnabled: false };
+  }
+  return c.json(await labelFiles(c.env, effective, parsed.data));
 });

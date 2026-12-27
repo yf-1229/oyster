@@ -25,7 +25,12 @@ export const user = sqliteTable("user", {
   status: text("status", { enum: ["pending", "active", "suspended"] })
     .notNull()
     .default("pending"),
+  /** ラベリングの AI 利用。既定オン。 */
   aiEnabled: integer("ai_enabled", { mode: "boolean" }).notNull().default(true),
+  /** AI検索・議事録抽出。既定オフで明示オプトインが必要 (0045 で全既存ユーザーもオフ)。 */
+  aiFeaturesEnabled: integer("ai_features_enabled", { mode: "boolean" })
+    .notNull()
+    .default(false),
   /** メールダイジェスト: off / daily / weekly。 */
   digestFrequency: text("digest_frequency", { enum: ["off", "daily", "weekly"] })
     .notNull()
@@ -681,7 +686,8 @@ export const automationRules = sqliteTable(
 
 /**
  * サインアップファネル (issue #29)。外部 SaaS に送らず、この 4 段階だけを D1 に残す。
- * subject_id は匿名 cookie の id またはユーザー id で、expires_at 経過後に NULL にする。
+ * subject_id は訪問の日次ハッシュ (IP の HMAC、生 IP は保存しない) またはユーザー id で、
+ * expires_at 経過後に NULL にする。
  */
 export const funnelEvents = sqliteTable(
   "funnel_events",

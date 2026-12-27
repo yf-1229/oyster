@@ -104,14 +104,14 @@ export function GroupView({
   groupId,
   role,
   userId,
-  aiEnabled,
+  aiFeaturesEnabled,
   version,
   onChanged,
 }: {
   groupId: string;
   role: AppRole;
   userId: string;
-  aiEnabled: boolean;
+  aiFeaturesEnabled: boolean;
   version: number;
   onChanged: () => void;
 }) {
@@ -734,6 +734,7 @@ export function GroupView({
                 <DecisionsPage
                   version={version}
                   groupId={groupId}
+                  currentUserId={userId}
                   onOpenHistory={canManageGroup ? openHistoryFor : undefined}
                 />
               )}
@@ -741,6 +742,7 @@ export function GroupView({
                 <LogsPage
                   version={version}
                   groupId={groupId}
+                  aiFeaturesEnabled={aiFeaturesEnabled}
                   onOpenHistory={canManageGroup ? openHistoryFor : undefined}
                 />
               )}
@@ -772,7 +774,7 @@ export function GroupView({
                   {libraryView === "find" && (
                     <GoWithMePage
                       groupId={groupId}
-                      aiEnabled={aiEnabled}
+                      aiFeaturesEnabled={aiFeaturesEnabled}
                       version={version}
                       onChanged={onChanged}
                     />

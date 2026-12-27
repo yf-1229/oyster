@@ -16,6 +16,7 @@ type RawUser = {
   status: "pending" | "active" | "suspended";
   emailVerified: boolean;
   aiEnabled?: boolean;
+  aiFeaturesEnabled?: boolean;
   digestFrequency?: "off" | "daily" | "weekly";
   digestHour?: number;
   digestWeekday?: number;
@@ -39,6 +40,7 @@ export async function buildSessionUser(
     status: raw.status,
     emailVerified: raw.emailVerified,
     aiEnabled: raw.aiEnabled ?? true,
+    aiFeaturesEnabled: raw.aiFeaturesEnabled ?? false,
     digestFrequency: raw.digestFrequency,
     digestHour: raw.digestHour,
     digestWeekday: raw.digestWeekday,

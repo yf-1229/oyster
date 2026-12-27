@@ -164,6 +164,15 @@ export const MESSAGES = {
   "home.footerLicenses": { ja: "オープンソースライセンス", en: "Open-source licenses" },
   "home.footerDocs": { ja: "使い方", en: "Guide" },
 
+  // 公開トップの広告枠。ステマ規制対応で枠の直上に「広告」(PR 枠は「PR」) だけを小さく出す。
+  "ads.label": { ja: "広告", en: "Advertisement" },
+  "ads.prLabel": { ja: "PR", en: "PR" },
+  "ads.prTitle": { ja: "branchead studio の関連サービス", en: "Related services from branchead studio" },
+  "ads.prBody": {
+    ja: "この枠は Oyster 自身のプロモーションです。広告ではありません。",
+    en: "This slot promotes Oyster itself. It is not an advertisement.",
+  },
+
   "home.sections.board.title": { ja: "ボード", en: "Board" },
   "home.sections.board.body": {
     ja: "タスクとファイルを 予定 / 進行中 / 完了 の 3 列で整理します。カードはドラッグ&ドロップで移動でき、変更はリアルタイムで全員の画面に反映されます。",
@@ -285,11 +294,11 @@ export const MESSAGES = {
   "pricing.facts.period.label": { ja: "期間", en: "Period" },
   "pricing.facts.period.value": { ja: "2027年12月まで", en: "Until December 2027" },
   "pricing.facts.period.body": { ja: "期間中は、すべて無料で利用できます。", en: "Everything is free during this period." },
-  "pricing.facts.slots.label": { ja: "募集枠", en: "Availability" },
-  "pricing.facts.slots.value": { ja: "先着5組織", en: "First 5 organizations" },
+  "pricing.facts.slots.label": { ja: "登録", en: "Sign-up" },
+  "pricing.facts.slots.value": { ja: "自由登録", en: "Open to everyone" },
   "pricing.facts.slots.body": {
-    ja: "先着5組織に達し次第、受付を終了します。",
-    en: "Sign-ups close as soon as the first 5 organizations join.",
+    ja: "組織数の上限なく、メールアドレスだけで登録してすぐに始められます。",
+    en: "No cap on the number of organizations — sign up with just your email address and start right away.",
   },
   "pricing.facts.features.label": { ja: "機能", en: "Features" },
   "pricing.facts.features.value": { ja: "全機能", en: "All features" },
@@ -299,17 +308,17 @@ export const MESSAGES = {
   },
   "pricing.officialTitle": { ja: "正式版について", en: "About the general release" },
   "pricing.officialBody": {
-    ja: "正式版は2027年12月以降に提供予定です。β期間中は、上記の期間と枠の範囲で無料のまま運営します。",
-    en: "The general release is planned for December 2027 or later. During the beta, we operate for free within the period and capacity above.",
+    ja: "正式版は2027年12月以降に提供予定です。β期間中は、すべての機能を無料のまま運営します。",
+    en: "The general release is planned for December 2027 or later. All features remain free throughout the beta period.",
   },
   "pricing.joinTitle": { ja: "無料βに参加する", en: "Join the free beta" },
   "pricing.joinBody": {
-    ja: "参加のご相談は、メールまたは X の DM でお願いします。",
-    en: "Contact us by email or X DM to join.",
+    ja: "登録はこのページからそのまま行えます。参加前のご相談は、メールまたは X の DM でも受け付けています。",
+    en: "You can sign up right from this page. If you'd like to talk before joining, you can also reach us by email or X DM.",
   },
   "pricing.contactEmail": { ja: "メールで相談", en: "Email us" },
   "pricing.contactX": { ja: "X の DM", en: "X DM" },
-  "pricing.ctaSignup": { ja: "まず登録する", en: "Sign up now" },
+  "pricing.ctaSignup": { ja: "登録する", en: "Sign up" },
   "pricing.ctaNote": {
     ja: "無料β期間中はすべての機能を無料で利用できます。登録はメールアドレスだけで完了します。",
     en: "All features are free during the beta. Sign up with just your email address.",
@@ -556,8 +565,8 @@ export const MESSAGES = {
     en: "Both support comments and reactions.",
   },
   "docs.decisions-logs.p4": {
-    ja: "決定事項を削除できるのは、グループを管理できるメンバーだけです。削除した記録は履歴に残ります。",
-    en: "Only members who can manage the group can delete a decision. Deletion is kept in the history.",
+    ja: "決定事項を削除できるのは、作成者本人と、グループを管理できるメンバーです。削除した記録は履歴に残ります。",
+    en: "A decision can be deleted by its creator or by members who can manage the group. Deletion is kept in the history.",
   },
 
   "docs.events.title": { ja: "出欠とカレンダー", en: "Attendance and calendar" },
@@ -726,6 +735,43 @@ export const MESSAGES = {
   },
   "docs.org.link": { ja: "グループ設定", en: "Group settings" },
 
+  // 退会 (アカウント削除) ダイアログ。ログイン後の画面でも locale 設定を反映する。
+  "withdraw.dialogTitle": { ja: "アカウントを削除しますか?", en: "Delete your account?" },
+  "withdraw.intro": {
+    ja: "確認のため、自分のメールアドレスを入力してください。この操作は取り消せません。",
+    en: "Enter your email address to confirm. This action cannot be undone.",
+  },
+  "withdraw.emailLabel": { ja: "メールアドレス", en: "Email address" },
+  "withdraw.emailMismatch": { ja: "メールアドレスが一致しません", en: "The email address does not match" },
+  "withdraw.dataDeletionLabel": { ja: "退会後のデータの扱い", en: "What happens to your data after you leave" },
+  "withdraw.modeKeep": { ja: "コンテンツを残す", en: "Keep my content" },
+  "withdraw.modeKeepDesc": {
+    ja: "タスクやファイルなど、自分が関わったコンテンツはそのまま残ります。名前は「退会したユーザー」になります。",
+    en: "Content you were involved in, such as tasks and files, stays as is. Your name becomes \"withdrawn user\".",
+  },
+  "withdraw.modeDeleteOwn": {
+    ja: "自分が作成したコンテンツ (コメント・リアクション含む) を削除",
+    en: "Delete content I created (including comments and reactions)",
+  },
+  "withdraw.modeDeleteOwnDesc": {
+    ja: "自分が作成したタスク・ファイル・コメント・リアクションなどを削除します。他人が作成したコンテンツやグループ自体は残ります。自分だけのグループはグループごと削除されます。",
+    en: "Deletes tasks, files, comments, reactions, and other content you created. Content created by others and the groups themselves are kept. Groups where you are the only member are deleted entirely.",
+  },
+  "withdraw.soleAdminWarning": {
+    ja: "警告: 次のグループではあなたが唯一の管理者です。退会すると管理者がいなくなります: {groups}",
+    en: "Warning: you are the only admin of these groups, and leaving will leave them without an admin: {groups}",
+  },
+  "withdraw.adminNote": {
+    ja: "管理者がいなくなるグループがある場合は、退会前に別のメンバーを管理者に追加してください。",
+    en: "If any group would be left without an admin, please add another admin before leaving.",
+  },
+  "withdraw.auditNote": {
+    ja: "監査ログは完全性のため残ります。",
+    en: "Audit logs are kept for integrity.",
+  },
+  "withdraw.cancel": { ja: "キャンセル", en: "Cancel" },
+  "withdraw.submit": { ja: "アカウントを削除", en: "Delete account" },
+
   "legal.established": { ja: "{date} 制定", en: "Established {date}" },
   "legal.terms.title": { ja: "利用規約", en: "Terms of service" },
   "legal.terms.s0h": { ja: "第1条 (適用)", en: "Article 1 (Scope)" },
@@ -755,8 +801,8 @@ export const MESSAGES = {
   },
   "legal.terms.s5h": { ja: "第6条 (サービスの提供・変更・終了)", en: "Article 6 (Provision, changes, and termination)" },
   "legal.terms.s5b": {
-    ja: "本サービスは予告なく内容を変更、または提供を中断・終了することがあります。これにより生じた損害について、故意または重大な過失がある場合を除き、責任を負いません。",
-    en: "The Service may change, suspend, or terminate its content or provision without notice. We are not liable for damages arising from this, except in cases of intent or gross negligence.",
+    ja: "本サービスは現在無料ベータ版として提供しており、2027年12月末までは全機能を無料で利用できます。その後、有料化または提供内容の変更を行う可能性があります。有料化する場合は、事前に本サービス内で告知します。\n本サービスの提供を終了する場合、登録データのうちタスク・決定事項・イベント・議事録はエクスポートできます。ファイルはエクスポートの対象外です。\n本サービスは予告なく内容を変更、または提供を中断・終了することがあります。これにより生じた損害について、故意または重大な過失がある場合を除き、責任を負いません。",
+    en: "The Service is currently provided as a free beta, and all features are available free of charge until the end of December 2027. After that, we may introduce fees or change the scope of the Service. If fees are introduced, we will announce this in advance within the Service.\nIf the Service is terminated, registered data such as tasks, decisions, events, and meeting notes can be exported. Files are not covered by export.\nThe Service may change, suspend, or terminate its content or provision without notice. We are not liable for damages arising from this, except in cases of intent or gross negligence.",
   },
   "legal.terms.s6h": { ja: "第7条 (免責事項)", en: "Article 7 (Disclaimer)" },
   "legal.terms.s6b": {
@@ -768,12 +814,17 @@ export const MESSAGES = {
     ja: "管理者は、必要に応じて本規約を変更できます。変更後は、本サービス内で告知します。",
     en: "The administrator may change these terms as needed. Changes will be announced within the Service.",
   },
+  "legal.terms.s8h": { ja: "第9条 (準拠法)", en: "Article 9 (Governing law)" },
+  "legal.terms.s8b": {
+    ja: "本規約の準拠法は日本法とします。",
+    en: "These terms are governed by the laws of Japan.",
+  },
 
   "legal.privacy.title": { ja: "プライバシーポリシー", en: "Privacy policy" },
   "legal.privacy.s0h": { ja: "1. 収集する情報", en: "1. Information we collect" },
   "legal.privacy.s0b": {
-    ja: "本サービスは、アカウント管理とサービス提供のために、以下の情報を収集します。\n・メールアドレス、アカウント表示名 (メールアドレスのローカル部から自動設定)\n・認証関連情報 (セッション、認証プロバイダのアカウント ID)\n・利用者が登録するデータ (タスク、決定事項、イベント・出欠、ファイル、議事録、通知設定など)\n・サービス運用のための技術的情報 (アクセスログ、エラーログ)",
-    en: "The Service collects the following information for account management and service provision.\n・Email address and account display name (set automatically from the local part of the email address)\n・Authentication information (sessions, authentication provider account IDs)\n・Data you register (tasks, decisions, events and attendance, files, meeting notes, notification settings, and more)\n・Technical information for operation (access logs, error logs)",
+    ja: "本サービスは、アカウント管理とサービス提供のために、以下の情報を収集します。\n・メールアドレス、アカウント表示名 (メールアドレスのローカル部から自動設定)\n・認証関連情報 (セッション、認証プロバイダのアカウント ID)\n・利用者が登録するデータ (タスク、決定事項、イベント・出欠、ファイル、議事録、通知設定など)\n・サービス運用のための技術的情報 (アクセスログ、エラーログ、IPアドレス (不正利用防止のため))\n・プッシュ通知の購読情報 (ブラウザの Web Push 購読)\n・カレンダーフィードの購読トークン\n・Cookie や個人を識別する識別子を用いない集計によるイベント件数などの統計情報",
+    en: "The Service collects the following information for account management and service provision.\n・Email address and account display name (set automatically from the local part of the email address)\n・Authentication information (sessions, authentication provider account IDs)\n・Data you register (tasks, decisions, events and attendance, files, meeting notes, notification settings, and more)\n・Technical information for operation (access logs, error logs, IP addresses for preventing unauthorized use)\n・Push notification subscription information (browser Web Push subscriptions)\n・Calendar feed subscription tokens\n・Statistics such as aggregated event counts, collected without cookies or identifiers that identify individuals",
   },
   "legal.privacy.s1h": { ja: "2. 利用目的", en: "2. Purpose of use" },
   "legal.privacy.s1b": {
@@ -787,23 +838,23 @@ export const MESSAGES = {
   },
   "legal.privacy.s3h": { ja: "4. 保存と提供先", en: "4. Storage and recipients" },
   "legal.privacy.s3b": {
-    ja: "データは本サービスの基盤 (Cloudflare) 上に保存されます。利用者の同意なく、第三者に個人情報を提供することはありません。法令に基づく正当な要求を受けた場合を除きます。",
-    en: "Data is stored on the Service's infrastructure (Cloudflare). We do not provide personal information to third parties without your consent, except in response to a lawful request under applicable law.",
+    ja: "データは本サービスの基盤上に保存され、処理の一部を以下の委託先に委託します。\n・Cloudflare, Inc. (Workers / D1 / R2 / Durable Objects / Workers AI によるホスティング・保存・AI処理)\n・Resend (メール送信)\n・Web Push の購読はブラウザ提供元 (各ブラウザのプッシュサービス) が処理します\nこれらは業務委託に伴う取り扱いであり、利用者の同意なく第三者に個人情報を提供するものではありません。法令に基づく正当な要求を受けた場合を除き、第三者への提供は行いません。",
+    en: "Data is stored on the Service's infrastructure, and part of the processing is entrusted to the following subprocessors.\n・Cloudflare, Inc. (hosting, storage, and AI processing via Workers / D1 / R2 / Durable Objects / Workers AI)\n・Resend (email delivery)\n・Web Push subscriptions are processed by the browser vendor's push service\nThis is processing under a service contract and does not constitute providing personal information to a third party. Except in response to a lawful request under applicable law, we do not provide personal information to third parties without your consent.",
   },
   "legal.privacy.s4h": { ja: "5. 外部サービス", en: "5. External services" },
   "legal.privacy.s4b": {
-    ja: "本サービスは、以下の目的で外部サービスを利用する場合があります。\n・メール送信 (ワンタイムコード、通知メール): メールアドレス (Resend)\nこれらの各サービスの定めるプライバシーポリシーが適用されます。",
-    en: "The Service may use external services for the following purposes.\n・Email delivery (one-time codes, notification emails): email address (Resend)\nThe privacy policies of each of these services apply.",
+    ja: "本サービスは、以下の目的で外部サービスを利用します。\n・メール送信 (ワンタイムコード、通知メール): メールアドレス (Resend)\n・AI 機能 (ラベル提案・AI検索・議事録からの抽出): 手動で操作したときだけ、Cloudflare Workers AI (@cf/cloudflare/clef-flash) へデータを送信します。ラベル提案ではファイル名と本文の先頭 2000 字、AI検索では検索クエリと本文のチャンク、議事録抽出ではタイトル・日付・本文の一部を送信します。自動で送信することはありません。個人設定で AI の利用をオフにでき、オフのときはキーワード処理のみで動作します。運営者が外部の AI サービスを別途設定している場合は、そちらへ送信されることがあります。\n・広告表示 (公開トップページのみ、運営者が設定した場合): Google AdSense (詳細は「10. 広告 (Google AdSense)」参照)\nこれらの各サービスの定めるプライバシーポリシーが適用されます。",
+    en: "The Service uses external services for the following purposes.\n・Email delivery (one-time codes, notification emails): email address (Resend)\n・AI features (label suggestions, AI search, minute extraction): only when you operate them manually, data is sent to Cloudflare Workers AI (@cf/cloudflare/clef-flash). Label suggestions send the file name and the first 2,000 characters of the content; AI search sends the search query and content chunks; minute extraction sends the title, date, and part of the content. Nothing is sent automatically. You can turn off AI use in your personal settings; when off, the features work with keyword processing only. If the operator has configured a separate external AI service, data may be sent to that service instead.\n・Advertising (public top page only, when configured by the operator): Google AdSense (see \"10. Advertising (Google AdSense)\")\nThe privacy policies of each of these services apply.",
   },
   "legal.privacy.s5h": { ja: "6. Cookie と類似技術", en: "6. Cookies and similar technologies" },
   "legal.privacy.s5b": {
-    ja: "本サービスは、ログイン状態の保持のため、セッション Cookie を使用します。広告やトラッキングを目的とした Cookie は使用しません。",
-    en: "The Service uses session cookies to keep you logged in. We do not use cookies for advertising or tracking.",
+    ja: "本サービスは、ログイン状態の保持 (セッション) と招待コードの引き継ぎのためにのみ、必須の Cookie を使用します。トラッキングや広告を目的とした Cookie は本サービス自身は一切使用しません (第三者である Google が広告目的で Cookie を使用する場合については「10. 広告 (Google AdSense)」参照)。サービスの利用状況の集計は、Cookie や個人を識別する識別子を用いずに行います。訪問件数の水増しを防ぐため、同一の IP アドレスからの訪問は 1 日 (JST) に 1 回だけ数えます。その際、IP アドレスは日付ごとにローテーションする形でハッシュ化して記録するため、生の IP アドレスが保存されることはなく、日をまたいで同一の訪問者を追跡することもできません。",
+    en: "The Service uses only essential cookies, solely to keep you logged in (session) and to carry over invite codes. The Service itself does not use any cookies for tracking or advertising (for cookies used by the third party Google for advertising, see \"10. Advertising (Google AdSense)\"). Usage statistics are aggregated without cookies or any identifiers that identify individuals. To prevent visit counts from being inflated, visits from the same IP address are counted only once per day (JST). The IP address is hashed with a value that rotates daily, so the raw IP address is never stored and visitors cannot be tracked across days.",
   },
   "legal.privacy.s6h": { ja: "7. 保存期間と削除", en: "7. Retention and deletion" },
   "legal.privacy.s6b": {
-    ja: "アカウント情報と関連データは、サービスの利用期間中保存します。退会またはデータ削除の希望がある場合は、管理者に連絡してください。合理的な期間内に削除します。",
-    en: "Account information and related data are retained while you use the Service. If you wish to close your account or delete data, contact the administrator. We will delete it within a reasonable period.",
+    ja: "保存期間の目安は次のとおりです。セッションは 30 日間、ワンタイムコードは 5 分間、検索キャッシュは 24 時間保持します。過去のファネル識別子 (訪問の重複排除に使うハッシュ化した IP アドレスを含む) は 30 日後に匿名化し、集計のみを保持します。登録いただいたコンテンツ (タスク・ファイル・議事録など) は、削除されるまで保存します。監査ログはデータの完全性を保つために必要な期間、残ります。\n退会は設定画面からご自身で行えます (メールによる確認を行います)。退会時にご自身のデータをどうするか、次の 2 つから選べます。\n・保持する: 作成したタスク・議事録などの作成物がグループにそのまま残ります\n・自分の作成物 (コメント・リアクションを含む) のみ削除する: 他人が作成したコンテンツやグループ自体は削除されません\nいずれの場合も退会したアカウントは匿名化されます。監査ログは完全性のため削除されずに残ります。",
+    en: "Retention periods are as follows. Sessions are kept for 30 days, one-time codes for 5 minutes, and the search cache for 24 hours. Past funnel identifiers (including the hashed IP addresses used to deduplicate visits) are anonymized after 30 days and only aggregates are kept. Content you register (tasks, files, meeting notes, and so on) is retained until deleted. Audit logs remain for as long as needed to preserve data integrity.\nYou can close your account yourself from the settings screen (with confirmation by email). When closing your account, you can choose one of two options for your data.\n・Keep everything: content you created, such as tasks and meeting notes, remains in the group as is\n・Delete only the content you created (including comments and reactions): content created by others and the groups themselves are not deleted\nIn all cases, the withdrawn account is anonymized. Audit logs are not deleted and remain for integrity.",
   },
   "legal.privacy.s7h": { ja: "8. セキュリティ", en: "8. Security" },
   "legal.privacy.s7b": {
@@ -812,8 +863,13 @@ export const MESSAGES = {
   },
   "legal.privacy.s8h": { ja: "9. 変更とお問い合わせ", en: "9. Changes and contact" },
   "legal.privacy.s8b": {
-    ja: "本ポリシーは必要に応じて変更し、本ページで告知します。ご質問や削除のご依頼は、管理者のメールアドレス宛にお願いします。",
-    en: "We may change this policy as needed and will announce changes on this page. For questions or deletion requests, contact the administrator's email address.",
+    ja: "本ポリシーは必要に応じて変更し、本ページで告知します。ご質問や、開示・訂正・削除などの権利行使のご依頼は、branchead@zohomail.jp までお願いします。",
+    en: "We may change this policy as needed and will announce changes on this page. For questions or to exercise your rights (disclosure, correction, deletion, and so on), contact branchead@zohomail.jp.",
+  },
+  "legal.privacy.s9h": { ja: "10. 広告 (Google AdSense)", en: "10. Advertising (Google AdSense)" },
+  "legal.privacy.s9b": {
+    ja: "運営者が Google AdSense を設定している場合、公開トップページ (未ログイン時のランディング) に手動で配置した広告枠だけを表示します。ログイン後の画面や、ログイン・新規登録・エラーなどの画面には広告を一切表示しません。また自動広告・アンカー広告・全画面広告は使用しません。\nGoogle AdSense は第三者 (Google) が提供する広告配信サービスです。広告の表示回数やクリックの計測、およびパーソナライズド広告 (あなたの興味関心に応じた広告) のために、Google が第三者 Cookie を使用することがあります。パーソナライズド広告は、Google の広告設定 (https://adssettings.google.com) で無効化できます。詳しくは Google の広告とプライバシーに関するページ (https://policies.google.com/technologies/ads) をご確認ください。\n広告の設定 (publisher ID や広告枠 ID) が未設定または形式不正の場合は、AdSense のスクリプトを一切読み込まず、広告枠は自社サービスのプロモーション (「PR」と表示) に切り替わります。\nGoogle AdSense には Google のプライバシーポリシー (https://policies.google.com/privacy) および広告に関するポリシー (https://policies.google.com/technologies/ads) が適用されます。",
+    en: "When the operator has configured Google AdSense, ads are shown only in the manually placed ad slots on the public top page (the landing page for visitors who are not logged in). No ads are shown on screens after login or on pages such as login, sign-up, or error pages. We do not use auto ads, anchor ads, or full-screen ads.\nGoogle AdSense is an ad delivery service provided by a third party (Google). For measuring ad impressions and clicks and for personalized ads (ads matched to your interests), Google may use third-party cookies. You can turn off personalized ads in Google's ad settings (https://adssettings.google.com). For details, see Google's page about ads and privacy (https://policies.google.com/technologies/ads).\nIf the ad settings (publisher ID or slot IDs) are not configured or are invalid, the AdSense script is not loaded at all, and the ad slot falls back to a promotion of our own services (labeled \"PR\").\nGoogle's privacy policy (https://policies.google.com/privacy) and its ads policies (https://policies.google.com/technologies/ads) apply to Google AdSense.",
   },
 
   "legal.licenses.title": { ja: "オープンソースライセンス", en: "Open-source licenses" },

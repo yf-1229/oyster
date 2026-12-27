@@ -103,6 +103,7 @@ function setup() {
       status: row.status as SessionUser["status"],
       emailVerified: !!row.email_verified,
       aiEnabled: true,
+      aiFeaturesEnabled: false,
       preview: false,
     };
   }

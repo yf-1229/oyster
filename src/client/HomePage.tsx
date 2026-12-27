@@ -11,6 +11,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import { Box, Button, Card, Chip, Container, InputBase, Stack, Typography } from "@mui/material";
 import { PRODUCT_NAME } from "../shared/brand";
 import { TASK_STATUSES, type TaskStatus } from "../shared/tasks";
+import { AdSlot } from "./AdSlot";
 import { useLocale } from "./i18n";
 import { LabelChips } from "./Labels";
 import { PublicNav } from "./PublicNav";
@@ -109,6 +110,8 @@ function PageBody({ authenticated }: { authenticated: boolean }) {
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 6, md: 10 } }}>
       <Hero authenticated={authenticated} />
+      {/* 広告枠 1: ヒーロー直後。登録導線 (ログイン/新規登録ボタン) の直下なので邪魔しない。未ログイン時のみ描画。 */}
+      {!authenticated && <AdSlot slot="home-1" />}
       {SECTIONS.map((section) => (
         <Reveal key={section.id}>
           <Box component="section" id={section.id} sx={{ my: { xs: 6, md: 8 }, scrollMarginTop: 72 }}>
@@ -170,6 +173,8 @@ function PageBody({ authenticated }: { authenticated: boolean }) {
           </Stack>
         </Box>
       </Reveal>
+      {/* 広告枠 2: フッター手前。ページ末尾の登録導線 (Footer のボタン) より上に置き、邪魔しない。未ログイン時のみ描画。 */}
+      {!authenticated && <AdSlot slot="home-2" />}
       <Footer authenticated={authenticated} />
     </Container>
   );

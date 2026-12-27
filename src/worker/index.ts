@@ -1,9 +1,9 @@
 import { eq, like, or, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
-import { getCookie } from "hono/cookie";
 import { getAuth, handleAuthRequest, signInGuest } from "./auth";
 import { cleanupAuthRows } from "./auth-cleanup";
 import { consumeAuthRateLimit } from "./auth-rate-limit";
+import { consumeOtpEmailGlobal } from "./cost-limits";
 import {
   authRequestErrorResponse,
   normalizedAuthEmail,
@@ -61,10 +61,9 @@ import { taskRoutes } from "./routes/tasks";
 import { templateRoutes } from "./routes/templates";
 import type { App, Bindings } from "./types";
 import { runDigests } from "./digest";
+import { applyWithdrawal } from "./withdrawal";
 import {
   cleanupExpiredFunnelIdentifiers,
-  FUNNEL_ANON_COOKIE,
-  funnelSubjectFromCookie,
   recordFunnelEventSafe,
   scheduleFunnel,
 } from "./funnel";
@@ -132,6 +131,11 @@ for (const path of [
         if (currentLimited) return currentLimited;
         const sendLimited = await check(`otp-send:change-email:${session.user.id}:${newEmail}`, 5);
         if (sendLimited) return sendLimited;
+        // 宛先別制限を通った後に、全体の OTP メール上限でも止める。
+        const global = await consumeOtpEmailGlobal(c.env);
+        if (!global.allowed) {
+          return c.json({ error: "rate_limited" }, 429, { "Retry-After": String(global.retryAfter) });
+        }
       } else {
         const verifyLimited = await check(`otp-verify:change-email:${session.user.id}:${newEmail}`, 10);
         if (verifyLimited) return verifyLimited;
@@ -153,6 +157,11 @@ app.post("/api/auth/email-otp/send-verification-otp", async (c) =>
     if (!limit.allowed) {
       return c.json({ error: "rate_limited" }, 429, { "Retry-After": String(limit.retryAfter) });
     }
+    // 宛先別制限を通った後に、全体の OTP メール上限でも止める。
+    const global = await consumeOtpEmailGlobal(c.env);
+    if (!global.allowed) {
+      return c.json({ error: "rate_limited" }, 429, { "Retry-After": String(global.retryAfter) });
+    }
     const response = await handleAuthRequest(c.env, request);
     // 認証開始をファネルに記録する。記録はレスポンス後 (waitUntil) で、認証自体の成否には影響させない。
     if (type === "sign-in" && response.status < 400) {
@@ -160,7 +169,8 @@ app.post("/api/auth/email-otp/send-verification-otp", async (c) =>
         c,
         recordFunnelEventSafe(getDb(c.env.DB), {
           eventKey: "signup_requested",
-          subjectId: funnelSubjectFromCookie(getCookie(c, FUNNEL_ANON_COOKIE)),
+          // トラッキング Cookie 廃止に伴い、cookie 由来の識別子は付けない。
+          subjectId: null,
         }),
       );
     }
@@ -195,11 +205,13 @@ app.get("/api/me", requireSession, (c) => c.json({ user: c.get("user") }));
 app.patch("/api/me", requireUser, async (c) => {
   const parsed = meSettingsInput.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "invalid_body", issues: parsed.error.issues }, 400);
-  const { aiEnabled, name, digestFrequency, digestHour, digestWeekday, locale } = parsed.data;
+  const { aiEnabled, aiFeaturesEnabled, name, digestFrequency, digestHour, digestWeekday, locale } =
+    parsed.data;
   const [updated] = await getDb(c.env.DB)
     .update(user)
     .set({
       ...(aiEnabled !== undefined ? { aiEnabled } : {}),
+      ...(aiFeaturesEnabled !== undefined ? { aiFeaturesEnabled } : {}),
       ...(name !== undefined ? { name } : {}),
       ...(digestFrequency !== undefined ? { digestFrequency } : {}),
       ...(digestHour !== undefined ? { digestHour } : {}),
@@ -222,6 +234,8 @@ app.delete("/api/me", requireUser, async (c) => {
     return c.json({ error: "email_mismatch" }, 400);
   }
 
+  const dataDeletion = parsed.data.dataDeletion ?? "keep";
+
   const db = getDb(c.env.DB);
   const [current] = await db.select().from(user).where(eq(user.id, me.id)).limit(1);
   if (!current) return c.json({ error: "not_found" }, 404);
@@ -233,6 +247,7 @@ app.delete("/api/me", requireUser, async (c) => {
     image: current.image,
     status: current.status,
     aiEnabled: current.aiEnabled,
+    aiFeaturesEnabled: current.aiFeaturesEnabled,
   };
   const now = new Date();
   const [updated] = await db
@@ -243,11 +258,16 @@ app.delete("/api/me", requireUser, async (c) => {
       image: null,
       status: "suspended",
       aiEnabled: false,
+      aiFeaturesEnabled: false,
       updatedAt: now,
     })
     .where(eq(user.id, me.id))
     .returning();
   if (!updated) return c.json({ error: "not_found" }, 404);
+
+  // 退会に伴うデータ削除。対象はサーバー側で本人の作成物と唯一メンバー/唯一管理者の
+  // グループに限定し、メンバー行を消す前に broadcast まで済ませる。
+  const withdrawal = await applyWithdrawal(db, c.env, me.id, dataDeletion);
 
   // OTP identifier は依頼時の lowercase email で作られる。旧データの大文字小文字にも合わせる。
   const otpEmail = current.email.trim().toLowerCase();
@@ -284,10 +304,11 @@ app.delete("/api/me", requireUser, async (c) => {
       image: updated.image,
       status: updated.status,
       aiEnabled: updated.aiEnabled,
+      aiFeaturesEnabled: updated.aiFeaturesEnabled,
     },
   );
   await broadcast(c.env, { entity: "user", id: me.id, action: "delete" });
-  return c.json({ ok: true });
+  return c.json({ ok: true, withdrawal });
 });
 
 app.get("/api/ws", requireUser, async (c) => {

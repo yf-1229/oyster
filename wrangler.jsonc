@@ -60,7 +60,20 @@
 		// 外部 LLM 操作 API (ChatGPT / Claude 連携) 封鎖中。"true" で有効化。
 		"LLM_EXT_ENABLED": "false",
 		// Tally 連携 封鎖中。"true" で有効化。
-		"TALLY_ENABLED": "false"
+		"TALLY_ENABLED": "false",
+		// 濫用・外部コストの上限 (src/worker/cost-limits.ts)。不正値は既定値に落ち、"0" で全停止。
+		// ローカルでは .dev.vars で上書きできる。
+		// AI リクエスト数: ユーザーごと / 全体 (24時間窓)。超過時は AI を使わないフォールバックへ。
+		"COST_LIMIT_AI_REQUESTS_PER_USER_PER_DAY": "100",
+		"COST_LIMIT_AI_REQUESTS_GLOBAL_PER_DAY": "1000",
+		// OTP メールの全体送信数 (24時間窓)。超過時は 429。
+		"COST_LIMIT_OTP_EMAILS_GLOBAL_PER_DAY": "300",
+		// アップロード容量: ユーザーごとのバイト数 (24時間窓、250MB)。超過時は 429。
+		"COST_LIMIT_UPLOAD_BYTES_PER_USER_PER_DAY": "262144000",
+		// 作成できるグループ数 (manage 段階の所属数)。超過時は 429。
+		"COST_LIMIT_GROUPS_PER_USER": "20",
+		// ダイジェストのテスト送信数: ユーザーごと (24時間窓)。超過時は 429。
+		"COST_LIMIT_DIGEST_TEST_EMAILS_PER_USER_PER_DAY": "5"
 	},
 	"ratelimits": [
 		{

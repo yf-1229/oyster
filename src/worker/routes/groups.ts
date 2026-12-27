@@ -13,6 +13,7 @@ import {
   tasks,
   user,
 } from "../db/schema";
+import { resolveCostLimits } from "../cost-limits";
 import { scheduleFunnel, recordUserApprovedSafe } from "../funnel";
 import { assignedGroupIds, canAccessGroup } from "../groups";
 import { maskInviteCode, newInviteCode, newTenantOrg, normalizeInviteCode } from "../orgs";
@@ -177,6 +178,28 @@ groupRoutes.post("/", async (c) => {
   const db = getDb(c.env.DB);
   const me = c.get("user");
   const now = new Date();
+  // 作成できるグループ数の上限。manage 段階で所属しているグループ数を数え、
+  // 上限以上なら作成前に 429 で止める (招待コードからの参加は対象外)。
+  const [managed] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(groupMembers)
+    .innerJoin(
+      groupMemberLevels,
+      and(
+        eq(groupMemberLevels.groupId, groupMembers.groupId),
+        eq(groupMemberLevels.userId, groupMembers.userId),
+      ),
+    )
+    .where(
+      and(
+        eq(groupMembers.userId, me.id),
+        eq(groupMembers.status, "active"),
+        eq(groupMemberLevels.level, "manage"),
+      ),
+    );
+  if (Number(managed?.count ?? 0) >= resolveCostLimits(c.env).groupsPerUser) {
+    return c.json({ error: "group_limit_reached" }, 429);
+  }
   const inviteCode = await uniqueGroupInviteCode(db);
   const org = newTenantOrg({
     name: parsed.data.name,

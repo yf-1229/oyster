@@ -136,7 +136,13 @@ decisionRoutes.delete("/:id", async (c) => {
   const id = c.req.param("id");
   const before = (await currentRow(db, "decision", id)) as Row | undefined;
   if (!before || !inOrg(c.get("orgIds"), before.orgId)) return c.json({ error: "not_found" }, 404);
-  if (!(await can(db, c.get("user"), before.groupId, "decision.delete"))) {
+  // 削除できるのは decision.delete 権限 (manage) または作成者本人。
+  // can() は承認済みメンバーのみ通すため、閲覧のみの作成者や脱退後の作成者は不可。
+  const canDelete =
+    (await can(db, c.get("user"), before.groupId, "decision.delete")) ||
+    (before.createdBy === c.get("user").id &&
+      (await can(db, c.get("user"), before.groupId, "decision.edit")));
+  if (!canDelete) {
     return c.json({ error: "forbidden" }, 403);
   }
 

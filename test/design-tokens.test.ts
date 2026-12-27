@@ -67,3 +67,35 @@ describe("系列デザイントークンの逸脱検出", () => {
     expect(unapproved).toEqual([]);
   });
 });
+
+/**
+ * ダークモードのテキスト選択ハイライト。
+ *
+ * ダークの壁紙はほぼ黒 (#06080c) なので、黒系 (ink = #0a0a0a) の選択ハイライトは
+ * 背景に同化して見えない不具合があった。ダーク用の ::selection が白系で、かつ
+ * 壁紙・ガラス面の上で見える濃さであることを固定する。
+ */
+describe("ダークモードの選択ハイライト", () => {
+  const source = readFileSync(new URL("../src/client/theme.ts", import.meta.url), "utf8");
+  const darkRule = source.match(/"\.dark ::selection"\s*:\s*\{([^}]*)\}/);
+
+  test("theme.ts に .dark ::selection の指定がある", () => {
+    expect(darkRule).not.toBeNull();
+  });
+
+  test("ダークの選択ハイライトは白系 (暗い色ではない)", () => {
+    const body = darkRule?.[1] ?? "";
+    // 不具合の本体 (ダークで黒系ハイライト) を検出する。白以外の hex は許さない。
+    expect(body).not.toMatch(/\bink\b/);
+    const hexes = [...body.matchAll(HEX)].map(([hex]) => normalize(hex));
+    expect(hexes.filter((hex) => hex !== "#ffffff")).toEqual([]);
+    const white = body.match(/alpha\("#ffffff",\s*([\d.]+)\)/);
+    expect(white).not.toBeNull();
+  });
+
+  test("ダークの選択ハイライトは十分な濃さ (白 0.2 以上)", () => {
+    const body = darkRule?.[1] ?? "";
+    const white = body.match(/alpha\("#ffffff",\s*([\d.]+)\)/);
+    expect(Number(white?.[1])).toBeGreaterThanOrEqual(0.2);
+  });
+});

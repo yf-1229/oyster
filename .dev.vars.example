@@ -14,3 +14,17 @@ LLM_API_KEY=
 
 # go-with-me の第2候補 (Experiential Labs /v1/systemone)。未設定なら Workers AI のみ。
 LLM_SYSTEMONE_URL=
+
+# 濫用・外部コストの上限 (wrangler.jsonc の vars が既定値。ローカルはここで上書き)。
+# 未設定・不正な値 (非数値・負数・小数) は既定値に落ちます。"0" は「全て止める」キルスイッチです。
+# AI リクエスト数 (24時間あたり、ユーザーごと / 全体)。超過時は AI を使わないキーワード候補にフォールバック。
+COST_LIMIT_AI_REQUESTS_PER_USER_PER_DAY=100
+COST_LIMIT_AI_REQUESTS_GLOBAL_PER_DAY=1000
+# OTP メールの全体送信数 (24時間あたり)。超過時は 429 rate_limited。
+COST_LIMIT_OTP_EMAILS_GLOBAL_PER_DAY=300
+# アップロード容量 (24時間あたりのユーザーごとのバイト数。既定 262144000 = 250MB)。超過時は 429 upload_quota_exceeded。
+COST_LIMIT_UPLOAD_BYTES_PER_USER_PER_DAY=262144000
+# 作成できるグループ数 (manage 段階で所属している数)。超過時は 429 group_limit_reached。
+COST_LIMIT_GROUPS_PER_USER=20
+# ダイジェストのテスト送信数 (24時間あたりのユーザーごと)。超過時は 429 rate_limited。
+COST_LIMIT_DIGEST_TEST_EMAILS_PER_USER_PER_DAY=5
