@@ -82,7 +82,7 @@ export function SpreadsheetPreview({ attachment }: { attachment: AttachmentDetai
       <Box
         sx={{
           ...glassSurface,
-          borderRadius: "24px",
+          borderRadius: "var(--oc-radius-surface)",
           overflow: "hidden",
           bgcolor: "background.paper",
         }}

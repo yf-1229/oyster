@@ -111,3 +111,11 @@
 - **機能概要**: /home の「自分のタスク」各行のボタン化・ボードのタスク詳細への遷移・所属グループ名の表示は、既に 2026-12-26 / 2026-12-27 のエントリで main に実装済みであり、今回はその残件修正のみを行った。groupId を持たないタスク (型上 null の場合) の行はボタン化せず非クリックのままとし、ポインタカーソル・hover / focus-visible 効果・行末の Chevron も出さない。groupId を持つタスク行のボタン化・遷移 (`/groups/<groupId>?task=<taskId>` の既存ディープリンク)・グループ名表示の挙動は維持する。
 - **変更箇所**: `src/client/HomeHub.tsx` の `HomeDashboard`「自分のタスク」一覧における groupId 有無の分岐のみ。新しい API・ルート・スキーマはなく、認証・権限まわりのコード (`src/worker`・`src/shared/permissions.ts`) と `src/client/liquid-glass/` には未変更。新規依存なし。UI 文言の追加・変更なし (ログイン後画面は AGENTS.md の方針どおり日本語のみで統一)。
 - **利用理由への効果**: 押せない行が押せるように見える誤解をなくし、ホームの導線の信頼性を保つ。ボタンとして機能する行だけがボタンらしく見えることで、ユーザーは実際に遷移できる行を迷わず選べる。
+
+---
+
+## 2026-12-28 — 角ばったデザインへの変更: 角丸スケールの統一 (面 8px / 操作 6px / 小 4px)
+
+- **機能概要**: UI 全体の角丸を「丸 (999px)」優先から角ばった3段階スケールに変えた。面 (カード・パネル・ダイアログ・一覧の行) は `surface` 8px、操作要素 (ボタン・チップ・タブ・入力・バッジ・カレンダーの予定チップ) は `control` 6px、小要素は `small` 4px に統一し、`theme.ts` の `radiusTokens` と `glass.css` の `--oc-radius-*`、`theme.shape.borderRadius` の土台 8px を単一の基準に揃えた。例外として円形が意味を持つもの (優先度ドット・ローディングの明滅ドット・ステータスドット・プログレスバーと見出しアクセントバーの丸端) は `"999px"` / `"50%"` のまま残す。Liquid Glass の質感と `.oc-wallpaper` の背景グラデーションは維持し、ガラス面のぼかし・縁・影もそのまま。
+- **変更箇所**: `src/client/theme.ts` (`radiusTokens` = surface 8 / control 6 / small 4、`shape.borderRadius` 8 と操作要素の上書き)、`src/client/glass.css` (`--oc-radius-surface/control/small` の定義)、各画面の `borderRadius` をスケールへ置換 (35 ファイル。カレンダーの予定チップと MarkdownEditor のリンク Popover の 16px は個別に是正)、`AGENTS.md` と `docs/implementation.md`「UI — Liquid Glass」の角丸記述を新スケールに更新。`src/client/liquid-glass/` は未変更。新規依存・スキーマ変更なし。
+- **利用理由への効果**: 面と操作要素の角の大きさが揃うことで画面の見通しが良くなり、「どこが押せるか」が形で直感的に伝わる。丸は意味のある円 (状態ドット・進捗) だけに残るので、丸＝ボタンの学習が壊れない。ガラスの質感は維持したままなので、見た目の高級感を落とさずに操作のしやすさだけを上げられる。

@@ -6,7 +6,7 @@ import { borderTokens, glassSurface } from "./theme";
 export const boxedInput = {
   "& .MuiInputLabel-root": { display: "none" },
   "& .MuiOutlinedInput-root": {
-    borderRadius: "999px",
+    borderRadius: "var(--oc-radius-control)",
     minHeight: 34,
     "& .MuiOutlinedInput-notchedOutline": { borderColor: "divider" },
   },
@@ -28,7 +28,7 @@ export type PropertyCell = {
  */
 export function PropertyGrid({ columns = 2, cells }: { columns?: number; cells: PropertyCell[] }) {
   return (
-    <Box sx={{ ...glassSurface, borderRadius: "20px", overflow: "hidden" }}>
+    <Box sx={{ ...glassSurface, borderRadius: "var(--oc-radius-surface)", overflow: "hidden" }}>
       <Box
         sx={{
           m: "-1px",

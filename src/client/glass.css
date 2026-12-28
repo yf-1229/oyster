@@ -27,7 +27,17 @@
  * theme.ts の palette.border と MuiTableCell もこの変数を指すので、
  * 濃さを変えるときはここだけを触る。
  */
+/*
+ * 角丸トークン。「ガラスは面、角は構造」。
+ * surface = 面 (カード・ダイアログ・シート・パネル・一覧の行) / control = 操作要素
+ * (ボタン・入力・セレクト・タブ) / small = 小要素 (チップ・タグ・小バッジ・メニュー項目)。
+ * theme.ts の radiusTokens と同値 (theme.ts 側は CSS 変数を指せない場面のための定数)。
+ * 円形が意味を持つもの (アバター・ステータスドット・スイッチのつまみ等) は対象外。
+ */
 :root {
+  --oc-radius-surface: 8px; /* theme.ts radiusTokens.surface */
+  --oc-radius-control: 6px; /* theme.ts radiusTokens.control */
+  --oc-radius-small: 4px; /* theme.ts radiusTokens.small */
   --oc-border-strong: rgba(10, 10, 10, 0.32);
   /* 補助文字。text.secondary (#737373) はガラス面の上で 4.2:1 まで落ちるので、
      一段濃い値を持たせる (本文相当 12-14px で 4.5:1 を満たす)。 */
@@ -42,6 +52,10 @@
 }
 
 .dark {
+  /* 角丸は light/dark で分けず同値 (theme.ts の radiusTokens と同じ)。 */
+  --oc-radius-surface: 8px;
+  --oc-radius-control: 6px;
+  --oc-radius-small: 4px;
   --oc-border-strong: rgba(255, 255, 255, 0.42);
   --oc-text-quiet: rgba(255, 255, 255, 0.86);
   --oc-border-line: rgba(255, 255, 255, 0.26);

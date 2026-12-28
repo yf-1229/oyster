@@ -22,7 +22,7 @@ const LEGEND: Array<{ line: keyof typeof borderTokens; text: MessageKey }> = [
 export function BorderLegend() {
   const { t } = useLocale();
   return (
-    <Box sx={{ ...glassSurface, borderRadius: "20px", p: 2 }}>
+    <Box sx={{ ...glassSurface, borderRadius: "var(--oc-radius-surface)", p: 2 }}>
       <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
         {t("border.title")}
       </Typography>

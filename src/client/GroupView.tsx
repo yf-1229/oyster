@@ -488,7 +488,7 @@ export function GroupView({
             px: 2,
             py: 1.5,
             border: borderTokens.draft,
-            borderRadius: "20px",
+            borderRadius: "var(--oc-radius-surface)",
           }}
         >
           <Box sx={{ flexGrow: 1, minWidth: 0 }}>
@@ -563,7 +563,7 @@ export function GroupView({
               top: 66,
               zIndex: 10,
               ...glassSurface,
-              borderRadius: "20px",
+              borderRadius: "var(--oc-radius-surface)",
               bgcolor: "background.paper",
               px: 0.5,
               pt: 0.5,
@@ -1056,7 +1056,7 @@ function GroupMembersPanel({
         <Stack
           direction={{ xs: "column", sm: "row" }}
           spacing={1}
-          sx={{ alignItems: { sm: "center" }, mb: 2, p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: "20px" }}
+          sx={{ alignItems: { sm: "center" }, mb: 2, p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: "var(--oc-radius-surface)" }}
         >
           <Box sx={{ flexGrow: 1, minWidth: 0 }}>
             <Typography sx={{ fontSize: 14, fontWeight: 600 }}>招待コード</Typography>
@@ -1093,7 +1093,7 @@ function GroupMembersPanel({
         {pending.map((member) => (
           <Box
             key={member.userId}
-            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: borderTokens.draft, borderRadius: "20px" }}
+            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: borderTokens.draft, borderRadius: "var(--oc-radius-surface)" }}
           >
             <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: "action.hover", color: "primary.main" }}>
               {member.name.slice(0, 1).toUpperCase()}
@@ -1141,7 +1141,7 @@ function GroupMembersPanel({
         {active.map((member) => (
           <Box
             key={member.userId}
-            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: borderTokens.line, borderRadius: "20px" }}
+            sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", p: 1.5, border: borderTokens.line, borderRadius: "var(--oc-radius-surface)" }}
           >
             <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: "action.hover", color: "primary.main" }}>
               {member.name.slice(0, 1).toUpperCase()}

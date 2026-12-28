@@ -223,7 +223,7 @@ export function CommentThread({
         <Stack
           sx={{
             ...glassSurface,
-            borderRadius: "24px",
+            borderRadius: "var(--oc-radius-surface)",
             bgcolor: "background.paper",
             overflow: "hidden",
             px: 1.5,
@@ -413,7 +413,7 @@ export function CommentThread({
         </Box>
       ) : (
         // 権限の外は点罫。線で「ここから先には進めない」と言う。
-        <Box sx={{ border: borderTokens.limit, borderRadius: "16px", px: 1.5, py: 1 }}>
+        <Box sx={{ border: borderTokens.limit, borderRadius: "var(--oc-radius-surface)", px: 1.5, py: 1 }}>
           <Typography variant="caption" color="text.secondary">
             閲覧のみのためコメントは投稿できません。
           </Typography>

@@ -92,7 +92,7 @@ export function GroupSection() {
       <Stack spacing={1}>
         {loading &&
           [0, 1, 2].map((key) => (
-            <Skeleton key={key} variant="rounded" height={84} sx={{ borderRadius: "24px" }} />
+            <Skeleton key={key} variant="rounded" height={84} sx={{ borderRadius: "var(--oc-radius-surface)" }} />
           ))}
         {!loading &&
           groups.map((group, index) => (

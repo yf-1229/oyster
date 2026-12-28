@@ -155,7 +155,7 @@ function CardDragGhost({ point, title }: { point: DragPoint | null; title: strin
         zIndex: 1500,
         maxWidth: 280,
         p: 1.25,
-        borderRadius: "20px",
+        borderRadius: "var(--oc-radius-surface)",
         bgcolor: "background.paper",
         pointerEvents: "none",
         opacity: 0.96,
@@ -1005,7 +1005,7 @@ function Column({
         width: { xs: "100%", md: "auto" },
         scrollSnapAlign: { md: "start" },
         ...glassSurface,
-        borderRadius: "24px",
+        borderRadius: "var(--oc-radius-surface)",
         bgcolor: over ? "action.selected" : "background.paper",
         px: { xs: 1.5, sm: 1.75 },
         pt: { xs: 1.5, sm: 1.75 },
@@ -1391,7 +1391,7 @@ function LinkDialog({
               width: 44,
               height: 44,
               border: "1px solid",
-              borderRadius: "999px",
+              borderRadius: "var(--oc-radius-control)",
               borderColor: "divider",
               bgcolor: "action.hover",
               display: "grid",
@@ -1407,7 +1407,7 @@ function LinkDialog({
               width: 44,
               height: 44,
               border: "1px solid",
-              borderRadius: "999px",
+              borderRadius: "var(--oc-radius-control)",
               borderColor: "divider",
               bgcolor: "action.hover",
               display: "grid",
@@ -1664,7 +1664,7 @@ function TaskCard({
           ...(mine && {
             bgcolor: "action.selected",
             border: "1px solid",
-            borderRadius: "16px",
+            borderRadius: "var(--oc-radius-surface)",
             borderColor: "primary.main",
             "&:hover": { bgcolor: "action.selected" },
           }),
@@ -1715,7 +1715,7 @@ function TaskCard({
                       border: borderTokens.strong,
                       bgcolor: "background.paper",
                       color: "text.primary",
-                      borderRadius: "999px",
+                      borderRadius: "var(--oc-radius-small)",
                     }}
                   >
                     <CalendarTodayIcon sx={{ fontSize: 13 }} />
@@ -1756,7 +1756,7 @@ function TaskCard({
                       py: 0.25,
                       border: borderTokens.line,
                       bgcolor: "action.hover",
-                      borderRadius: "999px",
+                      borderRadius: "var(--oc-radius-small)",
                     }}
                   >
                     <AccountTreeOutlinedIcon sx={{ fontSize: 13, color: "text.secondary" }} />
@@ -2353,7 +2353,7 @@ function TaskDetailDialog({
           </Stack>
           {task && (
             <>
-              <Box sx={{ ...glassSurface, borderRadius: "20px", p: 1.5 }}>
+              <Box sx={{ ...glassSurface, borderRadius: "var(--oc-radius-surface)", p: 1.5 }}>
                 <TaskDependencies
                   task={task}
                   tasks={tasks}
@@ -2361,10 +2361,10 @@ function TaskDetailDialog({
                   onOpenTask={onOpenTask}
                 />
               </Box>
-              <Box sx={{ ...glassSurface, borderRadius: "20px", p: 1.5 }}>
+              <Box sx={{ ...glassSurface, borderRadius: "var(--oc-radius-surface)", p: 1.5 }}>
                 <TaskChecklist task={task} version={version} onChanged={onChanged} />
               </Box>
-              <Box sx={{ ...glassSurface, borderRadius: "20px", p: 1.5 }}>
+              <Box sx={{ ...glassSurface, borderRadius: "var(--oc-radius-surface)", p: 1.5 }}>
                 <CommentThread
                   targetType="task"
                   targetId={task.id}
@@ -2868,7 +2868,7 @@ function TaskDialog({
               <Box
                 sx={{
                   border: "1px solid",
-                  borderRadius: "16px",
+                  borderRadius: "var(--oc-radius-surface)",
                   borderColor: "divider",
                   maxHeight: 200,
                   overflow: "auto",

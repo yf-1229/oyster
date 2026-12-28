@@ -410,7 +410,7 @@ function AppShell({
         <Box
           sx={{
             ...glassSurface,
-            borderRadius: "999px",
+            borderRadius: "var(--oc-radius-control)",
             bgcolor: "background.paper",
             px: { xs: 1, md: 1.5 },
           }}
@@ -484,7 +484,7 @@ function AppShell({
                 py: 0.5,
                 minHeight: 44,
                 cursor: "pointer",
-                borderRadius: "999px",
+                borderRadius: "var(--oc-radius-control)",
                 transition: "background-color 120ms ease",
                 "&:hover": { bgcolor: "action.hover" },
                 "&:focus-visible": {

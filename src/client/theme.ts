@@ -114,6 +114,23 @@ export const fontStacks = {
  * パレットの `border` (strong / divider / faint) は同じ変数を指す。
  * 色だけ差し替えたいときは `sx={{ borderColor: "border.strong" }}` を使う。
  */
+/**
+ * 角丸スケール。「ガラスは面、角は構造」。
+ *
+ *   surface  面 — カード・ダイアログ・シート・パネル・一覧の行: 8px
+ *   control  操作要素 — ボタン・入力欄・セレクト・タブ: 6px
+ *   small    小要素 — チップ・タグ・小バッジ・メニュー項目: 4px
+ *
+ * glass.css の --oc-radius-surface / --oc-radius-control / --oc-radius-small と同値
+ * (light/dark で分けない)。円形が意味を持つもの (アバター・ステータスドット・
+ * スイッチ/スライダーのつまみ等) はこのスケールの対象外で丸のまま。
+ */
+export const radiusTokens = {
+  surface: "8px",
+  control: "6px",
+  small: "4px",
+} as const;
+
 export const borderTokens = {
   strong: "1.5px solid var(--oc-border-strong)",
   line: "1px solid var(--oc-border-line)",
@@ -140,7 +157,7 @@ export const quietText = { color: "var(--oc-text-quiet)" } as const;
  * 同じ行に並べると背が揃わない。帯の中では label を使わず、placeholder で示す。
  */
 export const toolbarField = {
-  "& .MuiOutlinedInput-root": { height: controlHeight, borderRadius: "999px" },
+  "& .MuiOutlinedInput-root": { height: controlHeight, borderRadius: radiusTokens.control },
   "& .MuiInputBase-input": { fontSize: 13.5 },
 } as const;
 
@@ -176,7 +193,11 @@ export const theme = createTheme({
     light: { palette: lightPalette },
     dark: { palette: darkPalette },
   },
-  shape: { borderRadius: 14 },
+  // 土台の角丸。数値指定 (borderRadius: 8 等) はこの値の乗算になるので、面の基準値
+  // (radiusTokens.surface = 8px) を置く。操作要素は各コンポーネントの上書きで
+  // radiusTokens.control (6px) を明示済み。上書きしていない MUI 部品 (Paper/Popover や
+  // Skeleton の既定など) はこの 8px に落ちる。
+  shape: { borderRadius: 8 },
   typography: {
     fontFamily: fontStacks.body,
     h3: { fontSize: 26, fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.2 },
@@ -237,7 +258,7 @@ export const theme = createTheme({
         },
         ".dark :focus-visible": { outlineColor: "#ffffff !important" },
         // MUI の入力欄 (TextField / セレクト) は内側の input や select 表示部に
-        // :focus-visible が当たる。ここで四角い輪郭を出すと 999px の
+        // :focus-visible が当たる。ここで四角い輪郭を出すと
         // notchedOutline と二重になるので、入力要素では輪を消し、
         // MuiOutlinedInput の Mui-focused 枠 (下記) をフォーカスの指標にする。
         ".MuiInputBase-root :focus-visible": {
@@ -286,7 +307,7 @@ export const theme = createTheme({
         root: {
           minHeight: 38,
           paddingInline: 16,
-          borderRadius: "999px",
+          borderRadius: radiusTokens.control,
           // モバイルでボタンが狭まったとき、ラベルが 1 文字ずつ縦に折り返されないようにする。
           whiteSpace: "nowrap",
           border: "1px solid",
@@ -344,7 +365,7 @@ export const theme = createTheme({
     MuiIconButton: {
       styleOverrides: {
         root: {
-          borderRadius: "999px",
+          borderRadius: radiusTokens.control,
           border: "1px solid transparent",
           transition: "background-color 140ms ease, border-color 140ms ease",
           padding: 7,
@@ -366,7 +387,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           ...glassSurface,
-          borderRadius: "24px",
+          borderRadius: radiusTokens.surface,
           backgroundImage: "none",
           backgroundColor: "var(--mui-palette-background-paper)",
         },
@@ -380,7 +401,7 @@ export const theme = createTheme({
     MuiDialog: {
       styleOverrides: {
         paper: {
-          borderRadius: "32px",
+          borderRadius: radiusTokens.surface,
           border: "1px solid",
           borderColor: "divider",
           backgroundColor: "var(--mui-palette-background-paper)",
@@ -388,11 +409,11 @@ export const theme = createTheme({
           WebkitBackdropFilter: FROST_HEAVY,
           boxShadow: "0 40px 90px rgba(11, 16, 20, 0.22), 0 2px 10px rgba(11, 16, 20, 0.08)",
           animation: "ocGlassIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both",
-          // モバイルは縁を 8px だけ残して画面いっぱいに使う。32px ずつ余白を取ると
+          // モバイルは縁を 8px だけ残して画面いっぱいに使う。左右に大きく余白を取ると
           // 入力欄が 260px 程度まで狭まり、リボンやブロックの編集が入らない。
           "@media (max-width:599.95px)": {
             margin: 8,
-            borderRadius: "24px",
+            borderRadius: radiusTokens.surface,
             maxHeight: "calc(100dvh - 16px)",
           },
         },
@@ -444,7 +465,7 @@ export const theme = createTheme({
       styleOverrides: {
         paper: {
           marginTop: 6,
-          borderRadius: "20px",
+          borderRadius: radiusTokens.surface,
           border: "1px solid",
           borderColor: "divider",
           backgroundColor: "var(--mui-palette-background-paper)",
@@ -463,7 +484,7 @@ export const theme = createTheme({
         root: {
           fontSize: 14,
           minHeight: 36,
-          borderRadius: "12px",
+          borderRadius: radiusTokens.small,
           margin: 0,
           "&.Mui-selected": { backgroundColor: "var(--mui-palette-action-selected)" },
           "&.Mui-selected:hover": { backgroundColor: "var(--mui-palette-action-selected)" },
@@ -491,14 +512,14 @@ export const theme = createTheme({
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
-          borderRadius: "999px",
+          borderRadius: radiusTokens.control,
           backgroundColor: alpha("#ffffff", 0.4),
           backdropFilter: "blur(12px) saturate(160%)",
           WebkitBackdropFilter: "blur(12px) saturate(160%)",
-          // 複数行の入力は 1 行の入力ではなく「面」なので、カプセルにしない。
-          // 999px のままだと本文欄の左右が丸く削れて、入力できる幅も狭く見える。
+          // 複数行の入力は 1 行の入力ではなく「面」なので、操作要素の角丸にしない。
+          // control のままだと本文欄の左右が削れて、入力できる幅も狭く見える。
           "&.MuiInputBase-multiline": {
-            borderRadius: "16px",
+            borderRadius: radiusTokens.surface,
             padding: "10px 14px",
             alignItems: "flex-start",
           },
@@ -528,7 +549,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           padding: 6,
-          "& .MuiSvgIcon-root": { fontSize: 20, borderRadius: 6 },
+          "& .MuiSvgIcon-root": { fontSize: 20, borderRadius: radiusTokens.control },
         },
       },
     },
@@ -558,7 +579,7 @@ export const theme = createTheme({
           fontWeight: 500,
           // タブ名が縦に折り返されて切れるのを防ぐ (はみ出しはタブ側のスクロールで吸収)。
           whiteSpace: "nowrap",
-          borderRadius: "999px",
+          borderRadius: radiusTokens.control,
           color: "var(--mui-palette-text-secondary)",
           "&.Mui-selected": {
             color: "var(--mui-palette-text-primary)",
@@ -577,7 +598,7 @@ export const theme = createTheme({
           fontWeight: 500,
           height: 26,
           fontSize: 12,
-          borderRadius: "999px",
+          borderRadius: radiusTokens.small,
           border: "1px solid",
           borderColor: "divider",
           backgroundColor: alpha("#ffffff", 0.4),
@@ -595,7 +616,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           ...glassSurface,
-          borderRadius: "20px",
+          borderRadius: radiusTokens.surface,
           alignItems: "center",
           backgroundColor: "var(--mui-palette-background-paper)",
           animation: "ocFadeUp 180ms ease-out both",
@@ -626,7 +647,7 @@ export const theme = createTheme({
     MuiBadge: {
       styleOverrides: {
         badge: {
-          borderRadius: "999px",
+          borderRadius: radiusTokens.small,
           boxShadow: "0 0 0 2px rgba(255, 255, 255, 0.7)",
         },
       },
@@ -634,7 +655,7 @@ export const theme = createTheme({
     MuiTooltip: {
       styleOverrides: {
         tooltip: {
-          borderRadius: "12px",
+          borderRadius: radiusTokens.small,
           border: "1px solid",
           borderColor: "divider",
           backgroundColor: "var(--mui-palette-background-paper)",

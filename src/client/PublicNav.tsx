@@ -52,7 +52,7 @@ export function PublicNav({ current }: { current: "overview" | "preview" | "docs
             alignItems: "center",
             gap: { xs: 0.5, md: 1 },
             ...glassSurface,
-            borderRadius: "999px",
+            borderRadius: "var(--oc-radius-control)",
             bgcolor: "background.paper",
             px: { xs: 1, md: 1.5 },
             // はみ出した操作を黙って切らない (切ると押せないボタンが残る)。

@@ -50,7 +50,7 @@ export function PricingPage() {
               sx={{
                 p: { xs: 2.5, md: 3 },
                 ...glassSurface,
-                borderRadius: "24px",
+                borderRadius: "var(--oc-radius-surface)",
                 bgcolor: "background.paper",
               }}
             >
@@ -77,7 +77,7 @@ export function PricingPage() {
             mt: { xs: 4, md: 6 },
             p: { xs: 2.5, md: 3 },
             ...glassSurface,
-            borderRadius: "24px",
+            borderRadius: "var(--oc-radius-surface)",
             bgcolor: "background.paper",
           }}
         >
@@ -94,7 +94,7 @@ export function PricingPage() {
             mt: { xs: 2, md: 3 },
             p: { xs: 2.5, md: 3 },
             ...glassSurface,
-            borderRadius: "24px",
+            borderRadius: "var(--oc-radius-surface)",
             borderColor: "text.primary",
             bgcolor: "background.paper",
           }}

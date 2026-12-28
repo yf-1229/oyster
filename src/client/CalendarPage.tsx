@@ -199,7 +199,7 @@ export function CalendarPage({
               display: "grid",
               gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
               ...glassSurface,
-              borderRadius: "24px",
+              borderRadius: "var(--oc-radius-surface)",
               overflow: "hidden",
             }}
           >
@@ -292,7 +292,7 @@ export function CalendarPage({
                           py: 0.15,
                           minWidth: { xs: 8, sm: 0 },
                           height: { xs: 8, sm: "auto" },
-                          borderRadius: "999px",
+                          borderRadius: "var(--oc-radius-control)",
                           bgcolor: item.kind === "event" ? "action.selected" : "action.hover",
                         }}
                       >

@@ -336,7 +336,7 @@ function SetupDialog({
                   display: "block",
                   wordBreak: "break-all",
                   p: 1,
-                  borderRadius: "16px",
+                  borderRadius: "var(--oc-radius-small)",
                   bgcolor: "action.hover",
                 }}
               >

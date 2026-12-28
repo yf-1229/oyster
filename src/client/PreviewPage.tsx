@@ -86,7 +86,7 @@ export function PreviewPage({ onLogout }: { onLogout?: () => void } = {}) {
               sx={{
                 flex: { xs: "0 0 85%", sm: "0 0 320px" },
                 ...glassSurface,
-                borderRadius: "24px",
+                borderRadius: "var(--oc-radius-surface)",
                 bgcolor: "background.paper",
                 px: 1.5,
                 py: 1.5,

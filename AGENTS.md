@@ -30,7 +30,9 @@ Cloudflare Workers + React (Vite) + D1 の単一アプリ。仕様は `plan.md`�
 - UI の質感は Liquid Glass (`src/client/liquid-glass/` に上流の verbatim コピー)。ファイルは編集せず、
   props と `className` で調整する。Tailwind v4 は `src/client/glass.css` で読み、preflight は必ず
   base レイヤーに入れる (MUI の emotion はレイヤー外なので MUI を壊さない)。壁紙 `.oc-wallpaper` は必須。
-  操作要素は丸 (`"999px"`)、面は `"20px"`〜`"24px"` を px 文字列で指定 (数値は theme.shape.borderRadius の乗算)。
+  角丸は面 `8px` / 操作要素 `6px` / 小要素 `4px` の3段階で、`theme.ts` の `radiusTokens`
+  (surface / control / small) か `glass.css` の `--oc-radius-*` で指定する (数値は theme.shape.borderRadius の乗算)。
+  例外は円形が意味を持つもの (優先度ドット、ローディングの明滅ドット、プログレスバーとアクセントバーの丸端) で `"999px"` / `"50%"` のまま。
   罫線は `glass.css` の `--oc-border-strong/line/faint` が正で、`theme.ts` の `borderTokens` (太罫 /
   細罫 / 淡罫 / 点罫 / 破罫) と `headingRule` を経由して使う。詳細は `docs/implementation.md`「UI — Liquid Glass」。
 - `.dev.vars` は gitignore。`BETTER_AUTH_URL` は `.dev.vars` が `wrangler.jsonc` の `vars` を上書きする。
