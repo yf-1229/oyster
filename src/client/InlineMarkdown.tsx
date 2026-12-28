@@ -28,7 +28,7 @@ export function InlineMarkdown({ text }: { text: string }) {
                   fontSize: 13,
                   bgcolor: "action.hover",
                   px: 0.5,
-                  borderRadius: "999px",
+                  borderRadius: "var(--oc-radius-small)",
                 }}
               >
                 {token.text}
@@ -115,9 +115,9 @@ export function MarkdownView({ body }: { body: string }) {
               mt: block.type === "h1" ? 2 : block.type.startsWith("h") ? 1.5 : undefined,
               mb: 1,
               // 引用は左の縦罫線ではなく、丸い面で包んで示す。
-              ...(isQuote ? { ...glassSurface, borderRadius: "16px", px: 1.5, py: 0.75 } : undefined),
+              ...(isQuote ? { ...glassSurface, borderRadius: "var(--oc-radius-surface)", px: 1.5, py: 0.75 } : undefined),
               ...(isCode
-                ? { bgcolor: "action.hover", borderRadius: "16px", px: 1.5, py: 1 }
+                ? { bgcolor: "action.hover", borderRadius: "var(--oc-radius-small)", px: 1.5, py: 1 }
                 : undefined),
               color: isQuote ? "text.secondary" : undefined,
             }}

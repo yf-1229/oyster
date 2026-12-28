@@ -332,7 +332,7 @@ export function FileDetailPage({
               ) : (
                 body ? (
                   // 編集権限が無い本文は点罫の面に収める (読むだけ)。
-                  <Box sx={{ border: borderTokens.limit, borderRadius: "16px", p: 1.5 }}>
+                  <Box sx={{ border: borderTokens.limit, borderRadius: "var(--oc-radius-surface)", p: 1.5 }}>
                     <MarkdownView body={body} />
                   </Box>
                 ) : (
@@ -343,7 +343,7 @@ export function FileDetailPage({
           ) : spreadsheet ? (
             /* 格子 (表) は丸い面の内側に収める。面そのものは SpreadsheetPreview が持つので、
                ここでは角をクリップするだけにして二重の面を作らない。 */
-            <Box sx={{ borderRadius: "24px", overflow: "hidden" }}>
+            <Box sx={{ borderRadius: "var(--oc-radius-surface)", overflow: "hidden" }}>
               <SpreadsheetPreview attachment={file} />
             </Box>
           ) : image ? (
@@ -355,7 +355,7 @@ export function FileDetailPage({
                 maxWidth: "100%",
                 maxHeight: 480,
                 border: borderTokens.line,
-                borderRadius: "16px",
+                borderRadius: "var(--oc-radius-surface)",
                 display: "block",
               }}
             />

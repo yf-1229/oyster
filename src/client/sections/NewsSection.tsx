@@ -93,7 +93,7 @@ export function NewsSection({ isOwner }: { isOwner: boolean }) {
 
       <Stack spacing={1.5}>
         {loading && (
-          <Box sx={{ ...glassSurface, p: 2, borderRadius: "24px" }}>
+          <Box sx={{ ...glassSurface, p: 2, borderRadius: "var(--oc-radius-surface)" }}>
             <ListSkeleton count={2} height={72} />
           </Box>
         )}
@@ -104,7 +104,7 @@ export function NewsSection({ isOwner }: { isOwner: boolean }) {
             sx={{
               ...glassSurface,
               p: 2,
-              borderRadius: "24px",
+              borderRadius: "var(--oc-radius-surface)",
               animation: `ocFadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(index, 8) * 40}ms backwards`,
             }}
           >

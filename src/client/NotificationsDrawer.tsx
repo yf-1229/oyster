@@ -159,7 +159,7 @@ export function NotificationsDrawer({
     loading || items.length > 0
       ? {
           ...glassSurface,
-          borderRadius: "24px",
+          borderRadius: "var(--oc-radius-surface)",
           bgcolor: "background.paper",
           overflow: "hidden",
           p: 0.5,
@@ -249,7 +249,7 @@ export function NotificationsDrawer({
                   width: "100%",
                   textAlign: "left",
                   p: 1.25,
-                  borderRadius: "16px",
+                  borderRadius: "var(--oc-radius-small)",
                   bgcolor: item.readAt ? "transparent" : "action.hover",
                   "&:hover": { bgcolor: "action.hover" },
                 }}

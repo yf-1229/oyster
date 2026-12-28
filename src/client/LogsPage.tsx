@@ -661,7 +661,7 @@ function MinuteExtractDialog({
                 {tasks.map((task, index) => (
                   <Box
                     key={index}
-                    sx={{ border: "1px solid", borderColor: "divider", borderRadius: "12px", p: 1.5 }}
+                    sx={{ border: "1px solid", borderColor: "divider", borderRadius: "var(--oc-radius-surface)", p: 1.5 }}
                   >
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                       <Checkbox

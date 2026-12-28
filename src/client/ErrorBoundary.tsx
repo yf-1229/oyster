@@ -52,7 +52,7 @@ const ERROR_STYLES = `
     width: 100%;
     max-width: 440px;
     padding: 32px 28px;
-    border-radius: 24px;
+    border-radius: var(--oc-radius-surface);
     text-align: center;
     background: rgba(255, 255, 255, 0.62);
     -webkit-backdrop-filter: blur(20px);
@@ -68,7 +68,7 @@ const ERROR_STYLES = `
   .oc-error-card p { margin: 0; font-size: 14px; line-height: 1.7; opacity: 0.75; }
   .oc-error-actions { display: flex; gap: 8px; justify-content: center; margin-top: 20px; flex-wrap: wrap; }
   .oc-error-actions button {
-    border-radius: 999px;
+    border-radius: var(--oc-radius-control);
     padding: 10px 20px;
     font-size: 14px;
     font-weight: 500;

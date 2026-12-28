@@ -122,7 +122,7 @@ export function Empty({ children, action }: { children: ReactNode; action?: Reac
         ...glassSurface,
         px: 2,
         py: 2,
-        borderRadius: "20px",
+        borderRadius: "var(--oc-radius-surface)",
         color: "var(--oc-text-quiet)",
       }}
     >

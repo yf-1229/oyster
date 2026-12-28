@@ -90,7 +90,7 @@ export function StatusPage({
             width: 60,
             height: 60,
             border: "1px solid",
-            borderRadius: "16px",
+            borderRadius: "var(--oc-radius-small)",
             borderColor: "divider",
             bgcolor: "background.paper",
             color: "primary.main",

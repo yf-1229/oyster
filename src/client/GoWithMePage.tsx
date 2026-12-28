@@ -516,7 +516,7 @@ export function GoWithMePage({
                     sx={{
                       p: 1.5,
                       ...glassSurface,
-                      borderRadius: "16px",
+                      borderRadius: "var(--oc-radius-surface)",
                       pointerEvents: confirming === suggestion.fileId ? "none" : "auto",
                       opacity: confirming === suggestion.fileId ? 0.6 : 1,
                     }}

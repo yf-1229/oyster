@@ -145,7 +145,7 @@ function PageBody({ authenticated }: { authenticated: boolean }) {
             mt: { xs: 6, md: 8 },
             p: { xs: 2.5, md: 3 },
             ...glassSurface,
-            borderRadius: "24px",
+            borderRadius: "var(--oc-radius-surface)",
             bgcolor: "background.paper",
           }}
         >
@@ -317,7 +317,7 @@ function BoardDemo() {
           sx={{
             flex: { xs: "0 0 85%", sm: "0 0 300px" },
             ...glassSurface,
-            borderRadius: "24px",
+            borderRadius: "var(--oc-radius-surface)",
             bgcolor: "background.paper",
             px: 1.5,
             py: 1.5,
@@ -628,7 +628,7 @@ function GwmDemo() {
       <InputBase
         defaultValue="次回ミーティングについて"
         startAdornment={<SearchIcon fontSize="small" sx={{ mr: 1, color: "text.secondary" }} />}
-        sx={{ border: "1px solid", borderRadius: "999px", borderColor: "divider", px: 1.5, py: 0.5, mb: 1 }}
+        sx={{ border: "1px solid", borderRadius: "var(--oc-radius-small)", borderColor: "divider", px: 1.5, py: 0.5, mb: 1 }}
       />
       <Card sx={{ p: 1.5, mb: 1 }}>
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>

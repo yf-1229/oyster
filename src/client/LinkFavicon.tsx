@@ -19,7 +19,7 @@ export function LinkFavicon({ url, size = 16 }: { url: string; size?: number }) 
       src={`https://${host}/favicon.ico`}
       alt=""
       onError={() => setFailed(true)}
-      sx={{ width: size, height: size, border: "1px solid", borderRadius: "16px", borderColor: "divider", flexShrink: 0 }}
+      sx={{ width: size, height: size, border: "1px solid", borderRadius: "var(--oc-radius-small)", borderColor: "divider", flexShrink: 0 }}
     />
   );
 }

@@ -110,7 +110,7 @@ export function AdSlot({ slot }: { slot: AdSlotId }) {
           overflow: "hidden",
           px: 2,
           py: 2,
-          borderRadius: "20px",
+          borderRadius: "var(--oc-radius-surface)",
           border: "1px dashed",
           borderColor: "border.faint",
           bgcolor: "background.paper",

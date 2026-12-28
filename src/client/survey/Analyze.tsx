@@ -685,7 +685,7 @@ export function SurveyAnalyze({
           mb: 1.5,
           zIndex: (theme) => theme.zIndex.appBar,
           ...glassSurface,
-          borderRadius: "24px",
+          borderRadius: "var(--oc-radius-surface)",
           bgcolor: "background.paper",
           overflow: "hidden",
           px: 1.5,
@@ -860,7 +860,7 @@ function AnalysisCard({
                 mt: 1.5,
                 maxHeight: 360,
                 overflow: "auto",
-                borderRadius: "24px",
+                borderRadius: "var(--oc-radius-surface)",
                 bgcolor: "background.paper",
                 p: 1.5,
               }}
@@ -928,7 +928,7 @@ function AnalysisCard({
             mt: 1,
             p: 1.5,
             border: borderTokens.line,
-            borderRadius: "16px",
+            borderRadius: "var(--oc-radius-surface)",
             "& .MuiChip-root": { borderColor: "warning.main", color: "warning.dark" },
           }}
         >

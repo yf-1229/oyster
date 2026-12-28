@@ -298,7 +298,7 @@ function HomeDashboard({
           py: 1.75,
           mb: 4,
           ...glassSurface,
-          borderRadius: "24px",
+          borderRadius: "var(--oc-radius-surface)",
           bgcolor: "background.paper",
           overflow: "hidden",
           cursor: "pointer",
@@ -350,7 +350,7 @@ function HomeDashboard({
       >
         {groupsLoading &&
           [0, 1].map((key) => (
-            <Box key={key} sx={{ ...glassSurface, borderRadius: "20px", px: 2, py: 2.25 }}>
+            <Box key={key} sx={{ ...glassSurface, borderRadius: "var(--oc-radius-surface)", px: 2, py: 2.25 }}>
               <Skeleton width="38%" height={20} />
               <Skeleton width="18%" height={16} sx={{ mt: 1 }} />
             </Box>
@@ -373,7 +373,7 @@ function HomeDashboard({
                 py: 1.5,
                 cursor: "pointer",
                 ...glassSurface,
-                borderRadius: "20px",
+                borderRadius: "var(--oc-radius-surface)",
                 bgcolor: "background.paper",
                 transition: "background-color 140ms ease",
                 "&:hover": { bgcolor: "action.hover" },
@@ -393,7 +393,7 @@ function HomeDashboard({
                   justifyContent: "center",
                   flexShrink: 0,
                   border: "1px solid",
-                  borderRadius: "16px",
+                  borderRadius: "var(--oc-radius-small)",
                   borderColor: "divider",
                   bgcolor: "background.paper",
                   color: "text.secondary",
@@ -412,7 +412,7 @@ function HomeDashboard({
             </Box>
           ))}
         {!groupsLoading && groups.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ ...glassSurface, borderRadius: "20px", px: 2, py: 2 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ ...glassSurface, borderRadius: "var(--oc-radius-surface)", px: 2, py: 2 }}>
             参加しているグループはありません
           </Typography>
         )}
@@ -431,7 +431,7 @@ function HomeDashboard({
       >
         {loading &&
           [0, 1, 2].map((key) => (
-            <Box key={key} sx={{ ...glassSurface, borderRadius: "20px", px: 2, py: 2.25 }}>
+            <Box key={key} sx={{ ...glassSurface, borderRadius: "var(--oc-radius-surface)", px: 2, py: 2.25 }}>
               <Skeleton width="45%" height={20} />
               <Skeleton width="30%" height={16} sx={{ mt: 1 }} />
             </Box>
@@ -467,7 +467,7 @@ function HomeDashboard({
                 textAlign: "left",
                 ...(linked ? { cursor: "pointer" } : {}),
                 ...glassSurface,
-                borderRadius: "20px",
+                borderRadius: "var(--oc-radius-surface)",
                 bgcolor: "background.paper",
                 transition: "background-color 140ms ease",
                 animation: `ocFadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(index, 8) * 40}ms both`,
@@ -517,7 +517,7 @@ function HomeDashboard({
           );
         })}
         {!loading && myTasks.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ ...glassSurface, borderRadius: "20px", px: 2, py: 2 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ ...glassSurface, borderRadius: "var(--oc-radius-surface)", px: 2, py: 2 }}>
             担当タスクはありません
           </Typography>
         )}
@@ -537,7 +537,7 @@ function NextStepCard({ groups, onOpenGroups }: { groups: GroupHomeRow[]; onOpen
         mb: 4,
         p: { xs: 2.5, md: 3 },
         ...glassSurface,
-        borderRadius: "24px",
+        borderRadius: "var(--oc-radius-surface)",
         bgcolor: "background.paper",
       }}
     >
@@ -578,7 +578,7 @@ function StatTile({ label, value, alert, sx }: { label: string; value?: number; 
       sx={{
         ...glassSurface,
         p: 2.25,
-        borderRadius: "24px",
+        borderRadius: "var(--oc-radius-surface)",
         bgcolor: "background.paper",
         ...sx,
       }}

@@ -42,7 +42,7 @@ export function ListSkeleton({ count = 3, height = 72 }: { count?: number; heigh
   return (
     <Stack spacing={1} aria-busy="true" aria-label="読み込み中">
       {Array.from({ length: count }, (_, index) => (
-        <Skeleton key={index} variant="rounded" height={height} sx={{ borderRadius: "24px" }} />
+        <Skeleton key={index} variant="rounded" height={height} sx={{ borderRadius: "var(--oc-radius-surface)" }} />
       ))}
     </Stack>
   );

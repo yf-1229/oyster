@@ -598,7 +598,7 @@ export function MarkdownEditor({
     <Box
       sx={{
         border: "1px solid",
-        borderRadius: "24px",
+        borderRadius: "var(--oc-radius-surface)",
         borderColor: "divider",
         bgcolor: "background.paper",
         overflow: "hidden",
@@ -767,7 +767,7 @@ export function MarkdownEditor({
         anchorEl={linkPopover?.anchor ?? null}
         onClose={() => setLinkPopover(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-        slotProps={{ paper: { sx: { p: 1.5, border: "1px solid", borderRadius: "16px", borderColor: "divider" } } }}
+        slotProps={{ paper: { sx: { p: 1.5, border: "1px solid", borderRadius: "var(--oc-radius-surface)", borderColor: "divider" } } }}
       >
         <Stack
           direction={{ xs: "column", sm: "row" }}
@@ -911,7 +911,7 @@ export function MarkdownEditor({
                       sx={{
                         mt: 0.75,
                         px: 1,
-                        borderRadius: "999px",
+                        borderRadius: "var(--oc-radius-small)",
                         color: "#fff",
                         bgcolor: peerColor(peer.userId),
                         fontSize: 10,
