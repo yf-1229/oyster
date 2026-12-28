@@ -440,38 +440,47 @@ function HomeDashboard({
           myTasks.map((task, index) => {
           const late = isOverdue(task.dueDate);
           const groupName = task.groupId ? groupNameById.get(task.groupId) : undefined;
+          // グループのボードでタスク詳細を開く (通知ドロワーと同じ遷移)。
+          // groupId を持たないタスク (型上 null の場合) は従来どおり非クリックのまま。
+          const linked = Boolean(task.groupId);
           return (
             <Box
               key={task.id}
-              component="button"
-              type="button"
-              // グループのボードでタスク詳細を開く (通知ドロワーと同じ遷移)。
-              // groupId を持たないタスク (型上 null の場合) は遷移しない。
-              onClick={() => {
-                if (task.groupId) {
-                  navigate(`/groups/${task.groupId}?task=${encodeURIComponent(task.id)}`);
-                }
-              }}
+              {...(linked
+                ? {
+                    component: "button",
+                    type: "button",
+                    onClick: () => {
+                      if (task.groupId) {
+                        navigate(`/groups/${task.groupId}?task=${encodeURIComponent(task.id)}`);
+                      }
+                    },
+                  }
+                : {})}
               sx={{
-                all: "unset",
+                ...(linked ? { all: "unset" } : {}),
                 display: "block",
                 width: "100%",
                 boxSizing: "border-box",
                 px: 2,
                 py: 1.5,
                 textAlign: "left",
-                cursor: "pointer",
+                ...(linked ? { cursor: "pointer" } : {}),
                 ...glassSurface,
                 borderRadius: "20px",
                 bgcolor: "background.paper",
                 transition: "background-color 140ms ease",
                 animation: `ocFadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(index, 8) * 40}ms both`,
-                "&:hover": { bgcolor: "action.hover" },
-                "&:focus-visible": {
-                  outline: "2px solid",
-                  outlineColor: "primary.main",
-                  outlineOffset: -2,
-                },
+                ...(linked
+                  ? {
+                      "&:hover": { bgcolor: "action.hover" },
+                      "&:focus-visible": {
+                        outline: "2px solid",
+                        outlineColor: "primary.main",
+                        outlineOffset: -2,
+                      },
+                    }
+                  : {}),
               }}
             >
               <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", columnGap: 1, rowGap: 0.75 }}>
@@ -492,7 +501,7 @@ function HomeDashboard({
                     }}
                   />
                 )}
-                <ChevronRightIcon fontSize="small" sx={{ color: "text.secondary" }} />
+                {linked && <ChevronRightIcon fontSize="small" sx={{ color: "text.secondary" }} />}
               </Stack>
               {groupName && (
                 <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
