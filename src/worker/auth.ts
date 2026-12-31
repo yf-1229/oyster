@@ -262,7 +262,7 @@ function build(env: Bindings) {
               null,
               joined.membership,
             );
-            await broadcast(env, { entity: "permission", id: joined.group.id, action: "update" });
+            await broadcast(env, { entity: "permission", id: joined.group.id, action: "update", groupId: joined.group.id });
           },
         },
       },

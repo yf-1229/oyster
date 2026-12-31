@@ -95,7 +95,7 @@ decisionRoutes.post("/", async (c) => {
     .returning();
 
   await recordAudit(db, c.get("user").id, "create", "decision", created!.id, null, created);
-  await broadcast(c.env, { entity: "decision", id: created!.id, action: "create" });
+  await broadcast(c.env, { entity: "decision", id: created!.id, action: "create", groupId: created!.groupId });
   return c.json({ decision: toDecision(created!, null) }, 201);
 });
 
@@ -126,7 +126,7 @@ decisionRoutes.patch("/:id", async (c) => {
   if (!updated) return c.json({ error: "not_found" }, 404);
 
   await recordAudit(db, c.get("user").id, "update", "decision", id, before, updated);
-  await broadcast(c.env, { entity: "decision", id, action: "update" });
+  await broadcast(c.env, { entity: "decision", id, action: "update", groupId: before.groupId });
   const visible = await visibleUserIdSet(db, c.get("user"));
   return c.json({ decision: toDecision(updated, visible) });
 });
@@ -152,6 +152,6 @@ decisionRoutes.delete("/:id", async (c) => {
     .where(eq(decisions.id, id));
 
   await recordAudit(db, c.get("user").id, "delete", "decision", id, before, null);
-  await broadcast(c.env, { entity: "decision", id, action: "delete" });
+  await broadcast(c.env, { entity: "decision", id, action: "delete", groupId: before.groupId });
   return c.body(null, 204);
 });

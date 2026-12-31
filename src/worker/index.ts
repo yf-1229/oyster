@@ -307,7 +307,7 @@ app.delete("/api/me", requireUser, async (c) => {
       aiFeaturesEnabled: updated.aiFeaturesEnabled,
     },
   );
-  await broadcast(c.env, { entity: "user", id: me.id, action: "delete" });
+  await broadcast(c.env, { entity: "user", id: me.id, action: "delete", userId: me.id });
   return c.json({ ok: true, withdrawal });
 });
 

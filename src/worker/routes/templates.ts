@@ -102,7 +102,7 @@ templateRoutes.post("/", async (c) => {
   if (!created) return c.json({ error: "internal_error" }, 500);
 
   await recordAudit(db, current.id, "create", "template", created.id, null, created);
-  await broadcast(c.env, { entity: "template", id: created.id, action: "create" });
+  await broadcast(c.env, { entity: "template", id: created.id, action: "create", groupId: created.groupId });
   return c.json({ template: toTemplate(created) }, 201);
 });
 
@@ -145,7 +145,7 @@ templateRoutes.patch("/:id", async (c) => {
   if (!updated) return c.json({ error: "not_found" }, 404);
 
   await recordAudit(db, current.id, "update", "template", id, before, updated);
-  await broadcast(c.env, { entity: "template", id, action: "update" });
+  await broadcast(c.env, { entity: "template", id, action: "update", groupId: before.groupId });
   return c.json({ template: toTemplate(updated) });
 });
 
@@ -168,6 +168,6 @@ templateRoutes.delete("/:id", async (c) => {
     .set({ deletedAt: new Date(), updatedAt: new Date() })
     .where(eq(templates.id, id));
   await recordAudit(db, current.id, "delete", "template", id, before, null);
-  await broadcast(c.env, { entity: "template", id, action: "delete" });
+  await broadcast(c.env, { entity: "template", id, action: "delete", groupId: before.groupId });
   return c.body(null, 204);
 });

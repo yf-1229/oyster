@@ -122,7 +122,7 @@ export async function createEventResponse(
     .returning();
 
   await recordAudit(db, current.id, "create", "event", created!.id, null, created);
-  await broadcast(c.env, { entity: "event", id: created!.id, action: "create" });
+  await broadcast(c.env, { entity: "event", id: created!.id, action: "create", groupId: created!.groupId });
   scheduleFunnel(c, recordFirstUseSafe(db, current.id, created?.orgId ?? null));
   return Response.json({ event: toEvent(created!, null) }, { status: 201 });
 }
@@ -159,7 +159,7 @@ export async function updateEventResponse(
   if (!updated) return Response.json({ error: "not_found" }, { status: 404 });
 
   await recordAudit(db, current.id, "update", "event", id, before, updated);
-  await broadcast(c.env, { entity: "event", id, action: "update" });
+  await broadcast(c.env, { entity: "event", id, action: "update", groupId: before.groupId });
   const visible = await visibleUserIdSet(db, current);
   return Response.json({ event: toEvent(updated, visible) });
 }
@@ -215,7 +215,7 @@ export async function attendEventResponse(
     before ?? null,
     saved,
   );
-  await broadcast(c.env, { entity: "attendance", id: eventId, action: "update" });
+  await broadcast(c.env, { entity: "attendance", id: eventId, action: "update", groupId: event.groupId });
   return Response.json({ attendance: saved });
 }
 
@@ -242,7 +242,7 @@ eventRoutes.delete("/:id", async (c) => {
 
   await db.update(events).set({ deletedAt: new Date(), updatedAt: new Date() }).where(eq(events.id, id));
   await recordAudit(db, c.get("user").id, "delete", "event", id, before, null);
-  await broadcast(c.env, { entity: "event", id, action: "delete" });
+  await broadcast(c.env, { entity: "event", id, action: "delete", groupId: before.groupId });
   return c.body(null, 204);
 });
 

@@ -1,9 +1,10 @@
 import { and, desc, eq, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
+import { recordAudit } from "../audit";
 import { getDb } from "../db/client";
 import { news, notifications, user } from "../db/schema";
 import { scrubUserId, visibleUserIdSet } from "../groups";
-import { requireUser } from "../middleware";
+import { requireOwner, requireUser } from "../middleware";
 import { pushToUser, pushTitle } from "../push";
 import { broadcast } from "../realtime";
 import type { App } from "../types";
@@ -28,15 +29,12 @@ newsRoutes.get("/", async (c) => {
   });
 });
 
-newsRoutes.post("/", async (c) => {
+newsRoutes.post("/", requireOwner, async (c) => {
   const parsed = newsInput.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) {
     return c.json({ error: "invalid_body", issues: parsed.error.issues }, 400);
   }
   const db = getDb(c.env.DB);
-  if (c.get("user").role !== "owner") {
-    return c.json({ error: "forbidden" }, 403);
-  }
   const now = new Date();
   const [created] = await db
     .insert(news)
@@ -51,6 +49,9 @@ newsRoutes.post("/", async (c) => {
     })
     .returning();
   if (!created) return c.json({ error: "internal_error" }, 500);
+
+  await recordAudit(db, c.get("user").id, "create", "news", created.id, null, created);
+  await broadcast(c.env, { entity: "news", id: created.id, action: "create", global: true });
 
   try {
     // 配信先は全ユーザー (お知らせはテナントを跨ぐ運営からの連絡)。
@@ -72,7 +73,7 @@ newsRoutes.post("/", async (c) => {
       for (let start = 0; start < rows.length; start += 20) {
         await db.insert(notifications).values(rows.slice(start, start + 20));
       }
-      await broadcast(c.env, { entity: "notification", id: "news", action: "create" });
+      await broadcast(c.env, { entity: "notification", id: "news", action: "create", global: true });
       const message = {
         type: "news_posted",
         title: pushTitle("news_posted"),
@@ -90,35 +91,51 @@ newsRoutes.post("/", async (c) => {
   return c.json({ news: created }, 201);
 });
 
-newsRoutes.patch("/:id", async (c) => {
+newsRoutes.patch("/:id", requireOwner, async (c) => {
   const parsed = newsPatch.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) {
     return c.json({ error: "invalid_body", issues: parsed.error.issues }, 400);
   }
   const db = getDb(c.env.DB);
-  if (c.get("user").role !== "owner") {
-    return c.json({ error: "forbidden" }, 403);
-  }
+  const id = c.req.param("id");
+  const [before] = await db
+    .select()
+    .from(news)
+    .where(and(eq(news.id, id), isNull(news.deletedAt)))
+    .limit(1);
+  if (!before) return c.json({ error: "not_found" }, 404);
   const [updated] = await db
     .update(news)
     .set({ ...parsed.data, updatedAt: new Date() })
-    .where(and(eq(news.id, c.req.param("id")), isNull(news.deletedAt)))
+    .where(and(eq(news.id, id), isNull(news.deletedAt)))
     .returning();
   if (!updated) return c.json({ error: "not_found" }, 404);
+
+  await recordAudit(db, c.get("user").id, "update", "news", id, before, updated);
+  await broadcast(c.env, { entity: "news", id, action: "update", global: true });
+
   const visible = await visibleUserIdSet(db, c.get("user"));
   return c.json({ news: { ...updated, createdBy: scrubUserId(updated.createdBy, visible) } });
 });
 
-newsRoutes.delete("/:id", async (c) => {
+newsRoutes.delete("/:id", requireOwner, async (c) => {
   const db = getDb(c.env.DB);
-  if (c.get("user").role !== "owner") {
-    return c.json({ error: "forbidden" }, 403);
-  }
+  const id = c.req.param("id");
+  const [before] = await db
+    .select()
+    .from(news)
+    .where(and(eq(news.id, id), isNull(news.deletedAt)))
+    .limit(1);
+  if (!before) return c.json({ error: "not_found" }, 404);
   const [deleted] = await db
     .update(news)
     .set({ deletedAt: new Date(), updatedAt: new Date() })
-    .where(and(eq(news.id, c.req.param("id")), isNull(news.deletedAt)))
+    .where(and(eq(news.id, id), isNull(news.deletedAt)))
     .returning({ id: news.id });
   if (!deleted) return c.json({ error: "not_found" }, 404);
+
+  await recordAudit(db, c.get("user").id, "delete", "news", id, before, null);
+  await broadcast(c.env, { entity: "news", id, action: "delete", global: true });
+
   return c.body(null, 204);
 });

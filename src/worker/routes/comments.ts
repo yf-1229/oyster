@@ -95,7 +95,7 @@ commentRoutes.post("/", async (c) => {
   if (!created) return c.json({ error: "internal_error" }, 500);
 
   await auditComment(db, me.id, "create", id, null, { ...created, mentions });
-  await broadcastComment(c.env, id, "create");
+  await broadcastComment(c.env, target.groupId, id, "create");
   await notifyComment(db, c.env, me, target, id, parsed.data.body, mentions, activeWatchers);
 
   const thread = await listCommentThread(db, me, target, members);
@@ -139,7 +139,7 @@ commentRoutes.patch("/:id", async (c) => {
   if (!updated) return c.json({ error: "not_found" }, 404);
 
   await auditComment(db, me.id, "update", id, row, { ...updated, mentions });
-  await broadcastComment(c.env, id, "update");
+  await broadcastComment(c.env, target.groupId, id, "update");
 
   const thread = await listCommentThread(db, me, target, members);
   return c.json({ comment: thread.comments.find((item) => item.id === id), members });
@@ -169,7 +169,7 @@ commentRoutes.delete("/:id", async (c) => {
     .set({ deletedAt: new Date(), updatedAt: new Date() })
     .where(and(eq(comments.id, id), isNull(comments.deletedAt)));
   await auditComment(db, me.id, "delete", id, row, null);
-  await broadcastComment(c.env, id, "delete");
+  await broadcastComment(c.env, target.groupId, id, "delete");
   return c.body(null, 204);
 });
 
@@ -228,6 +228,6 @@ commentRoutes.post("/:id/reactions", async (c) => {
   await auditComment(db, me.id, existing ? "reaction_remove" : "reaction_add", id, null, {
     emoji: parsed.data.emoji,
   });
-  await broadcastComment(c.env, id, "update");
+  await broadcastComment(c.env, target.groupId, id, "update");
   return c.json({ reactions: await commentReactionsFor(db, id, me.id) });
 });

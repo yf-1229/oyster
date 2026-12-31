@@ -83,7 +83,7 @@ automationRoutes.put("/order", async (c) => {
       .where(eq(automationRules.id, id));
   }
   await recordAudit(db, current.id, "reorder", "automation", groupId, null, { ids });
-  await broadcast(c.env, { entity: "automation", id: groupId, action: "update" });
+  await broadcast(c.env, { entity: "automation", id: groupId, action: "update", groupId });
   return c.json({ ok: true });
 });
 
@@ -129,7 +129,7 @@ automationRoutes.post("/", async (c) => {
   if (!created) return c.json({ error: "internal_error" }, 500);
 
   await recordAudit(db, current.id, "create", "automation", created.id, null, created);
-  await broadcast(c.env, { entity: "automation", id: created.id, action: "create" });
+  await broadcast(c.env, { entity: "automation", id: created.id, action: "create", groupId: parsed.data.groupId });
   return c.json({ rule: toAutomationRule(created) }, 201);
 });
 
@@ -175,7 +175,7 @@ automationRoutes.patch("/:id", async (c) => {
   if (!updated) return c.json({ error: "not_found" }, 404);
 
   await recordAudit(db, current.id, "update", "automation", id, before, updated);
-  await broadcast(c.env, { entity: "automation", id, action: "update" });
+  await broadcast(c.env, { entity: "automation", id, action: "update", groupId: before.groupId });
   return c.json({ rule: toAutomationRule(updated) });
 });
 
@@ -198,6 +198,6 @@ automationRoutes.delete("/:id", async (c) => {
     .set({ deletedAt: new Date(), updatedAt: new Date() })
     .where(eq(automationRules.id, id));
   await recordAudit(db, current.id, "delete", "automation", id, before, null);
-  await broadcast(c.env, { entity: "automation", id, action: "delete" });
+  await broadcast(c.env, { entity: "automation", id, action: "delete", groupId: before.groupId });
   return c.body(null, 204);
 });

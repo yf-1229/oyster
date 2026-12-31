@@ -206,7 +206,7 @@ fileRoutes.post("/", async (c) => {
     .returning();
 
   await recordAudit(db, c.get("user").id, "create", "attachment", id, null, created);
-  await broadcast(c.env, { entity: "attachment", id, action: "create" });
+  await broadcast(c.env, { entity: "attachment", id, action: "create", groupId });
   c.executionCtx.waitUntil(indexFile(c.env, created!.id));
   return c.json({ attachment: toSummary(created!, null), bodyTruncated: extracted.truncated }, 201);
 });
@@ -258,7 +258,7 @@ fileRoutes.post("/document", async (c) => {
     .returning();
 
   await recordAudit(db, c.get("user").id, "create", "attachment", id, null, created);
-  await broadcast(c.env, { entity: "attachment", id, action: "create" });
+  await broadcast(c.env, { entity: "attachment", id, action: "create", groupId: parsed.data.groupId });
   c.executionCtx.waitUntil(indexFile(c.env, created!.id));
   return c.json({ attachment: toDetail(created!, null) }, 201);
 });
@@ -296,7 +296,7 @@ fileRoutes.post("/link", async (c) => {
     .returning();
 
   await recordAudit(db, c.get("user").id, "create", "attachment", created!.id, null, created);
-  await broadcast(c.env, { entity: "attachment", id: created!.id, action: "create" });
+  await broadcast(c.env, { entity: "attachment", id: created!.id, action: "create", groupId: parsed.data.groupId });
   c.executionCtx.waitUntil(indexFile(c.env, created!.id));
   return c.json({ attachment: toDetail(created!, null) }, 201);
 });
@@ -354,7 +354,11 @@ fileRoutes.patch("/order", async (c) => {
     ];
     await db.batch(chunk);
   }
-  await broadcast(c.env, { entity: "attachment", id: "order", action: "update" });
+  for (const [groupId, ids] of byGroup) {
+    if (groupId && ids.some((id) => allowed.has(id))) {
+      await broadcast(c.env, { entity: "attachment", id: "order", action: "update", groupId });
+    }
+  }
   return c.body(null, 204);
 });
 
@@ -395,7 +399,7 @@ fileRoutes.patch("/:id", async (c) => {
   if (!updated) return c.json({ error: "not_found" }, 404);
 
   await recordAudit(db, c.get("user").id, "update", "attachment", id, before, updated);
-  await broadcast(c.env, { entity: "attachment", id, action: "update" });
+  await broadcast(c.env, { entity: "attachment", id, action: "update", groupId: before.groupId });
   c.executionCtx.waitUntil(indexFile(c.env, id));
   const visible = await visibleUserIdSet(db, c.get("user"));
   return c.json({ attachment: toDetail(updated, visible) });
@@ -452,6 +456,8 @@ fileRoutes.delete("/:id", async (c) => {
   await db.update(attachments).set({ deletedAt: new Date() }).where(eq(attachments.id, id));
   await recordAudit(db, c.get("user").id, "delete", "attachment", id, before, null);
   await deleteFileChunks(c.env, id, groupId);
-  await broadcast(c.env, { entity: "attachment", id, action: "delete" });
+  if (groupId) {
+    await broadcast(c.env, { entity: "attachment", id, action: "delete", groupId });
+  }
   return c.body(null, 204);
 });

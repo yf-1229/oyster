@@ -338,8 +338,14 @@ export function auditComment(
   return recordAudit(db, actorId, action, "comment", commentId, before, after);
 }
 
-export async function broadcastComment(env: Bindings, id: string, action: "create" | "update" | "delete") {
-  await broadcast(env, { entity: "comment", id, action });
+export async function broadcastComment(
+  env: Bindings,
+  groupId: string | null,
+  id: string,
+  action: "create" | "update" | "delete",
+) {
+  // groupId=null (グループに属さない対象) はどのグループにも属さないため配信しない。
+  await broadcast(env, { entity: "comment", id, action, groupId });
 }
 
 /** グループメンバーをメンション候補として取得する (権限が無ければ空)。 */

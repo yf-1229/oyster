@@ -15,7 +15,7 @@ import { clampInt } from "../../shared/limits";
 type Db = ReturnType<typeof getDb>;
 
 /** 全体操作のログ。owner (運営) だけが読める。 */
-const GLOBAL_AUDIT_TYPES = new Set(["user", "apiToken", "calendarFeedToken"]);
+const GLOBAL_AUDIT_TYPES = new Set(["user", "apiToken", "calendarFeedToken", "news"]);
 
 async function attendanceRow(db: Db, entityId: string) {
   const [eventId, userId] = entityId.split(":");
@@ -152,6 +152,6 @@ historyRoutes.post("/:id/rollback", async (c) => {
     before ?? null,
     after ?? null,
   );
-  await broadcast(c.env, { entity: type, id: log.entityId, action: "rollback" });
+  await broadcast(c.env, { entity: type, id: log.entityId, action: "rollback", groupId });
   return c.json({ ok: true });
 });

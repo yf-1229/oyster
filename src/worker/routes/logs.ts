@@ -125,7 +125,7 @@ logRoutes.post("/minutes", async (c) => {
     })
     .returning();
   await recordAudit(db, c.get("user").id, "create", "minute", created!.id, null, created);
-  await broadcast(c.env, { entity: "minute", id: created!.id, action: "create" });
+  await broadcast(c.env, { entity: "minute", id: created!.id, action: "create", groupId: created!.groupId });
   return c.json({ minute: created }, 201);
 });
 
@@ -158,7 +158,7 @@ logRoutes.patch("/minutes/:id", async (c) => {
     .returning();
   if (!updated) return c.json({ error: "not_found" }, 404);
   await recordAudit(db, c.get("user").id, "update", "minute", id, before, updated);
-  await broadcast(c.env, { entity: "minute", id, action: "update" });
+  await broadcast(c.env, { entity: "minute", id, action: "update", groupId: existing.groupId });
   const visible = await visibleUserIdSet(db, c.get("user"));
   return c.json({ minute: { ...updated, createdBy: scrubUserId(updated.createdBy, visible) } });
 });
@@ -219,6 +219,6 @@ logRoutes.delete("/minutes/:id", async (c) => {
     .returning({ id: minutes.id });
   if (!deleted) return c.json({ error: "not_found" }, 404);
   await recordAudit(db, c.get("user").id, "delete", "minute", id, before, null);
-  await broadcast(c.env, { entity: "minute", id, action: "delete" });
+  await broadcast(c.env, { entity: "minute", id, action: "delete", groupId: existing.groupId });
   return c.body(null, 204);
 });
