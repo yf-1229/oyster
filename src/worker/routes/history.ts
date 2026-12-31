@@ -152,6 +152,6 @@ historyRoutes.post("/:id/rollback", async (c) => {
     before ?? null,
     after ?? null,
   );
-  await broadcast(c.env, { entity: type, id: log.entityId, action: "rollback" });
+  await broadcast(c.env, { entity: type, id: log.entityId, action: "rollback", groupId });
   return c.json({ ok: true });
 });

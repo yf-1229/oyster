@@ -227,7 +227,7 @@ groupRoutes.post("/", async (c) => {
     recordAudit(db, me.id, "create", "organization", org.id, null, org),
     recordAudit(db, me.id, "create", "group", created.id, null, toGroup(created)),
   ]);
-  await broadcast(c.env, { entity: "group", id: created.id, action: "create" });
+  await broadcast(c.env, { entity: "group", id: created.id, action: "create", groupId: created.id });
   return c.json({ group: toGroup(created) }, 201);
 });
 
@@ -258,7 +258,7 @@ groupRoutes.patch("/:id", async (c) => {
     .returning();
   if (!updated) return c.json({ error: "not_found" }, 404);
   await recordAudit(db, c.get("user").id, "update", "group", updated.id, before, toGroup(updated));
-  await broadcast(c.env, { entity: "group", id: updated.id, action: "update" });
+  await broadcast(c.env, { entity: "group", id: updated.id, action: "update", groupId: updated.id });
   return c.json({ group: toGroup(updated) });
 });
 
@@ -287,7 +287,7 @@ groupRoutes.delete("/:id", async (c) => {
     await db.delete(organizations).where(eq(organizations.id, before.orgId));
   }
   await recordAudit(db, c.get("user").id, "delete", "group", id, before, null);
-  await broadcast(c.env, { entity: "group", id, action: "delete" });
+  await broadcast(c.env, { entity: "group", id, action: "delete", groupId: id });
   return c.body(null, 204);
 });
 
@@ -325,7 +325,7 @@ groupRoutes.post("/join", async (c) => {
     status: "pending",
   });
   await notifyGroupManagers(db, c.env, group, me);
-  await broadcast(c.env, { entity: "permission", id: group.id, action: "update" });
+  await broadcast(c.env, { entity: "permission", id: group.id, action: "update", groupId: group.id });
   return c.json({ group: toGroup(group), status: "pending" as const }, 201);
 });
 
@@ -420,7 +420,7 @@ groupRoutes.post("/:id/leave", async (c) => {
     userId: me.id,
     level: before.level,
   }, null);
-  await broadcast(c.env, { entity: "permission", id: groupId, action: "update" });
+  await broadcast(c.env, { entity: "permission", id: groupId, action: "update", groupId });
   return c.body(null, 204);
 });
 
@@ -447,7 +447,7 @@ groupRoutes.post("/:id/invite-code/rotate", async (c) => {
     ...before,
     inviteCode: maskInviteCode(inviteCode),
   });
-  await broadcast(c.env, { entity: "group", id: groupId, action: "update" });
+  await broadcast(c.env, { entity: "group", id: groupId, action: "update", groupId });
   return c.json({ inviteCode });
 });
 
@@ -522,7 +522,7 @@ groupRoutes.put("/:id/members/:userId/level", async (c) => {
     userId,
     level: before?.level ?? "edit",
   }, { groupId, userId, level: parsed.data.level });
-  await broadcast(c.env, { entity: "permission", id: groupId, action: "update" });
+  await broadcast(c.env, { entity: "permission", id: groupId, action: "update", groupId });
   return c.json({ ok: true });
 });
 
@@ -563,7 +563,7 @@ groupRoutes.post("/:id/members/:userId/approve", async (c) => {
     groupName: group.name,
     title: group.name,
   });
-  await broadcast(c.env, { entity: "permission", id: groupId, action: "update" });
+  await broadcast(c.env, { entity: "permission", id: groupId, action: "update", groupId });
   scheduleFunnel(c, recordUserApprovedSafe(db, userId, group.orgId));
   return c.json({ ok: true });
 });
@@ -584,7 +584,7 @@ groupRoutes.post("/:id/members/:userId/reject", async (c) => {
   if (target.status !== "pending") return c.json({ error: "not_pending" }, 409);
   await removeGroupMembership(db, groupId, userId);
   await recordAudit(db, actor.id, "delete", "groupMember", `${groupId}:${userId}`, target, null);
-  await broadcast(c.env, { entity: "permission", id: groupId, action: "update" });
+  await broadcast(c.env, { entity: "permission", id: groupId, action: "update", groupId });
   return c.body(null, 204);
 });
 
@@ -614,6 +614,6 @@ groupRoutes.delete("/:id/members/:userId", async (c) => {
     userId,
     level: before.level,
   }, null);
-  await broadcast(c.env, { entity: "permission", id: groupId, action: "update" });
+  await broadcast(c.env, { entity: "permission", id: groupId, action: "update", groupId });
   return c.body(null, 204);
 });

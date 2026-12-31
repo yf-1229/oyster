@@ -244,7 +244,7 @@ surveyRoutes.post("/", async (c) => {
     fileName: created!.fileName,
     groupId,
   });
-  await broadcast(c.env, { entity: "survey", id, action: "create" });
+  await broadcast(c.env, { entity: "survey", id, action: "create", groupId });
   return c.json({ survey: serialize(created!) }, 201);
 });
 
@@ -314,7 +314,7 @@ surveyRoutes.patch("/:id/labels", async (c) => {
   await recordAudit(db, c.get("user").id, "update", "survey", id, before, {
     columnLabels: labels,
   });
-  await broadcast(c.env, { entity: "survey", id, action: "update" });
+  await broadcast(c.env, { entity: "survey", id, action: "update", groupId: updated.groupId });
   return c.json({ survey: serialize(updated) });
 });
 
@@ -385,7 +385,7 @@ surveyRoutes.post("/from-tally", async (c) => {
     groupId,
     source: "tally",
   });
-  await broadcast(c.env, { entity: "survey", id, action: "create" });
+  await broadcast(c.env, { entity: "survey", id, action: "create", groupId });
   return c.json({ survey: serialize(created!) }, 201);
 });
 
@@ -580,7 +580,7 @@ surveyRoutes.post("/:id/analyses", async (c) => {
     title,
     memo,
   });
-  await broadcast(c.env, { entity: "surveyAnalysis", id: analysisId, action: "create" });
+  await broadcast(c.env, { entity: "surveyAnalysis", id: analysisId, action: "create", groupId: row!.groupId });
   return c.json({ analysis: serializeAnalysis(created!) }, 201);
 });
 
@@ -619,7 +619,7 @@ surveyRoutes.patch("/:id/analyses/:analysisId", async (c) => {
     title: updated!.title,
     memo: updated!.memo,
   });
-  await broadcast(c.env, { entity: "surveyAnalysis", id: analysis.id, action: "update" });
+  await broadcast(c.env, { entity: "surveyAnalysis", id: analysis.id, action: "update", groupId: row!.groupId });
   return c.json({ analysis: serializeAnalysis(updated!) });
 });
 
@@ -641,7 +641,7 @@ surveyRoutes.delete("/:id/analyses/:analysisId", async (c) => {
   const before = await currentRow(db, "surveyAnalysis", analysis.id);
   await db.delete(surveyAnalyses).where(eq(surveyAnalyses.id, analysis.id));
   await recordAudit(db, c.get("user").id, "delete", "surveyAnalysis", analysis.id, before, null);
-  await broadcast(c.env, { entity: "surveyAnalysis", id: analysis.id, action: "delete" });
+  await broadcast(c.env, { entity: "surveyAnalysis", id: analysis.id, action: "delete", groupId: row!.groupId });
   return c.body(null, 204);
 });
 
@@ -668,7 +668,7 @@ surveyRoutes.delete("/:id", async (c) => {
   if (!deleted) return c.json({ error: "not_found" }, 404);
 
   await recordAudit(db, c.get("user").id, "delete", "survey", id, before, null);
-  await broadcast(c.env, { entity: "survey", id, action: "delete" });
+  await broadcast(c.env, { entity: "survey", id, action: "delete", groupId: row!.groupId });
   return c.body(null, 204);
 });
 
@@ -796,7 +796,7 @@ surveyRoutes.post("/:id/share", async (c) => {
 
   if (created) {
     await recordAudit(db, c.get("user").id, "create", "attachment", attachmentId, null, created);
-    await broadcast(c.env, { entity: "attachment", id: attachmentId, action: "create" });
+    await broadcast(c.env, { entity: "attachment", id: attachmentId, action: "create", groupId });
     c.executionCtx.waitUntil(indexFile(c.env, created.id));
     return c.json({ attachmentId, url, shared: true }, 201);
   }
@@ -831,7 +831,7 @@ surveyRoutes.post("/:id/share", async (c) => {
 
   const action = conflicted.deletedAt ? "create" : "update";
   await recordAudit(db, c.get("user").id, action, "attachment", attachmentId, conflicted, saved);
-  await broadcast(c.env, { entity: "attachment", id: attachmentId, action });
+  await broadcast(c.env, { entity: "attachment", id: attachmentId, action, groupId });
   c.executionCtx.waitUntil(indexFile(c.env, saved.id));
   return c.json(
     { attachmentId, url, shared: true },
@@ -863,7 +863,7 @@ surveyRoutes.delete("/:id/share", async (c) => {
       .set({ deletedAt: new Date() })
       .where(and(eq(attachments.id, link.id), isNull(attachments.deletedAt)));
     await recordAudit(db, c.get("user").id, "delete", "attachment", link.id, before, null);
-    await broadcast(c.env, { entity: "attachment", id: link.id, action: "delete" });
+    await broadcast(c.env, { entity: "attachment", id: link.id, action: "delete", groupId });
     c.executionCtx.waitUntil(deleteFileChunks(c.env, link.id, groupId));
   }
   return c.json({ shared: false, removed: links.length });

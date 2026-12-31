@@ -271,9 +271,10 @@ export async function applyWithdrawal(
       entity: "groupMember",
       id: `${groupId}:${userId}`,
       action: "delete",
+      groupId,
     });
     if (deletedGroupIds.has(groupId)) {
-      await broadcast(env, { entity: "group", id: groupId, action: "delete" });
+      await broadcast(env, { entity: "group", id: groupId, action: "delete", groupId });
     }
   }
 

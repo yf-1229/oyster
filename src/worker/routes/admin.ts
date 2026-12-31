@@ -109,7 +109,7 @@ adminRoutes.post("/users/:id/approve", async (c) => {
   await recordAudit(db, c.get("user").id, "approve", "user", id, {
     status: target.status,
   }, { status: updated!.status });
-  await broadcast(c.env, { entity: "user", id, action: "update" });
+  await broadcast(c.env, { entity: "user", id, action: "update", userId: id });
   if (target.status !== "active") {
     scheduleFunnel(c, recordUserApprovedSafe(db, id, null));
     // pending → active のときだけ本人へ承認完了メールを送る。送信失敗は承認を妨げない。
@@ -139,6 +139,6 @@ adminRoutes.post("/users/:id/suspend", async (c) => {
   await recordAudit(db, c.get("user").id, "suspend", "user", id, {
     status: target.status,
   }, { status: updated!.status });
-  await broadcast(c.env, { entity: "user", id, action: "update" });
+  await broadcast(c.env, { entity: "user", id, action: "update", userId: id });
   return c.json({ user: updated });
 });

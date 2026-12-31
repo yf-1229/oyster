@@ -51,7 +51,7 @@ newsRoutes.post("/", requireOwner, async (c) => {
   if (!created) return c.json({ error: "internal_error" }, 500);
 
   await recordAudit(db, c.get("user").id, "create", "news", created.id, null, created);
-  await broadcast(c.env, { entity: "news", id: created.id, action: "create" });
+  await broadcast(c.env, { entity: "news", id: created.id, action: "create", global: true });
 
   try {
     // 配信先は全ユーザー (お知らせはテナントを跨ぐ運営からの連絡)。
@@ -73,7 +73,7 @@ newsRoutes.post("/", requireOwner, async (c) => {
       for (let start = 0; start < rows.length; start += 20) {
         await db.insert(notifications).values(rows.slice(start, start + 20));
       }
-      await broadcast(c.env, { entity: "notification", id: "news", action: "create" });
+      await broadcast(c.env, { entity: "notification", id: "news", action: "create", global: true });
       const message = {
         type: "news_posted",
         title: pushTitle("news_posted"),
@@ -112,7 +112,7 @@ newsRoutes.patch("/:id", requireOwner, async (c) => {
   if (!updated) return c.json({ error: "not_found" }, 404);
 
   await recordAudit(db, c.get("user").id, "update", "news", id, before, updated);
-  await broadcast(c.env, { entity: "news", id, action: "update" });
+  await broadcast(c.env, { entity: "news", id, action: "update", global: true });
 
   const visible = await visibleUserIdSet(db, c.get("user"));
   return c.json({ news: { ...updated, createdBy: scrubUserId(updated.createdBy, visible) } });
@@ -135,7 +135,7 @@ newsRoutes.delete("/:id", requireOwner, async (c) => {
   if (!deleted) return c.json({ error: "not_found" }, 404);
 
   await recordAudit(db, c.get("user").id, "delete", "news", id, before, null);
-  await broadcast(c.env, { entity: "news", id, action: "delete" });
+  await broadcast(c.env, { entity: "news", id, action: "delete", global: true });
 
   return c.body(null, 204);
 });

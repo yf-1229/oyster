@@ -463,7 +463,7 @@ async function spawnNextOccurrence(
     assigneeIds,
     recurrenceOf: done.id,
   });
-  await broadcast(c.env, { entity: "task", id, action: "create" });
+  await broadcast(c.env, { entity: "task", id, action: "create", groupId: done.groupId });
   try {
     for (const userId of assigneeIds) {
       if (userId === current.id) continue;
@@ -532,7 +532,7 @@ export async function createTaskResponse(
     ...created,
     assigneeIds,
   });
-  await broadcast(c.env, { entity: "task", id: created.id, action: "create" });
+  await broadcast(c.env, { entity: "task", id: created.id, action: "create", groupId: created.groupId });
   scheduleFunnel(c, recordFirstUseSafe(db, current.id, created.orgId));
   try {
     for (const userId of assigneeIds) {
@@ -638,7 +638,7 @@ export async function updateTaskResponse(
     assigneeIds: nextAssigneeIds,
     assigneeSelectors: nextSelectors,
   });
-  await broadcast(c.env, { entity: "task", id, action: "update" });
+  await broadcast(c.env, { entity: "task", id, action: "update", groupId: updated.groupId });
 
   try {
     for (const userId of nextAssigneeIds) {
@@ -720,7 +720,7 @@ taskRoutes.delete("/:id", async (c) => {
     .where(and(eq(tasks.id, id), isNull(tasks.deletedAt)));
 
   await recordAudit(db, c.get("user").id, "delete", "task", id, before, null);
-  await broadcast(c.env, { entity: "task", id, action: "delete" });
+  await broadcast(c.env, { entity: "task", id, action: "delete", groupId: before.groupId });
   return c.body(null, 204);
 });
 
@@ -785,7 +785,7 @@ taskRoutes.post("/:id/checklist", async (c) => {
   if (!created) return c.json({ error: "internal_error" }, 500);
 
   await recordAudit(db, c.get("user").id, "create", "checklist", created.id, null, created);
-  await broadcast(c.env, { entity: "task", id: task.id, action: "update" });
+  await broadcast(c.env, { entity: "task", id: task.id, action: "update", groupId: task.groupId });
   return c.json({ item: created }, 201);
 });
 
@@ -819,7 +819,7 @@ taskRoutes.patch("/:id/checklist/:itemId", async (c) => {
   if (!updated) return c.json({ error: "not_found" }, 404);
 
   await recordAudit(db, c.get("user").id, "update", "checklist", itemId, before, updated);
-  await broadcast(c.env, { entity: "task", id: task.id, action: "update" });
+  await broadcast(c.env, { entity: "task", id: task.id, action: "update", groupId: task.groupId });
   return c.json({ item: updated });
 });
 
@@ -839,7 +839,7 @@ taskRoutes.delete("/:id/checklist/:itemId", async (c) => {
 
   await db.delete(taskChecklistItems).where(eq(taskChecklistItems.id, itemId));
   await recordAudit(db, c.get("user").id, "delete", "checklist", itemId, before, null);
-  await broadcast(c.env, { entity: "task", id: task.id, action: "update" });
+  await broadcast(c.env, { entity: "task", id: task.id, action: "update", groupId: task.groupId });
   return c.body(null, 204);
 });
 
@@ -921,7 +921,7 @@ taskRoutes.post("/:id/dependencies", async (c) => {
       null,
       { taskId: task.id, dependsOnTaskId: dependsOn.id },
     );
-    await broadcast(c.env, { entity: "task", id: task.id, action: "update" });
+    await broadcast(c.env, { entity: "task", id: task.id, action: "update", groupId: task.groupId });
   }
   return c.json(await dependencyRefs(db, task.id), 201);
 });
@@ -963,6 +963,6 @@ taskRoutes.delete("/:id/dependencies/:dependsOnTaskId", async (c) => {
     before,
     null,
   );
-  await broadcast(c.env, { entity: "task", id: task.id, action: "update" });
+  await broadcast(c.env, { entity: "task", id: task.id, action: "update", groupId: task.groupId });
   return c.json(await dependencyRefs(db, task.id));
 });

@@ -279,7 +279,7 @@ export async function applyTaskAutomations(
 
   const [updated] = await db.select().from(tasks).where(eq(tasks.id, taskId)).limit(1);
   if (plan.changed) {
-    await broadcast(env, { entity: "task", id: taskId, action: "update" });
+    await broadcast(env, { entity: "task", id: taskId, action: "update", groupId: task.groupId });
     try {
       for (const userId of addedAssignees) {
         if (userId === actorId) continue;

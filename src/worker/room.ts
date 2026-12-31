@@ -1,21 +1,15 @@
 import * as Y from "yjs";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { base64ToBytes, bytesToBase64 } from "../shared/base64";
 import { markdownFromYdoc, ydocFromMarkdown } from "./collab";
 import { recordAudit } from "./audit";
 import { getDb } from "./db/client";
-import { attachments, user as userTable } from "./db/schema";
+import { attachments, groupMembers, user as userTable } from "./db/schema";
 import { canAccessGroup } from "./groups";
 import { TEXT_LIMITS } from "../shared/limits";
 import { can } from "./permissions";
-import { broadcast } from "./realtime";
+import { broadcast, type RealtimeEvent } from "./realtime";
 import type { Bindings } from "./types";
-
-type RealtimeEvent = {
-  entity: string;
-  id: string;
-  action: string;
-};
 
 type Peer = { userId: string; name: string; block: string | null; pos: number | null };
 
@@ -69,7 +63,17 @@ export class TeamRoom {
 
     if (url.pathname === "/broadcast" && request.method === "POST") {
       const event = (await request.json().catch(() => null)) as RealtimeEvent | null;
-      if (!event || typeof event.entity !== "string") {
+      if (!event || typeof event.entity !== "string" || typeof event.id !== "string") {
+        return Response.json({ error: "invalid_event" }, { status: 400 });
+      }
+      // 配信範囲の指定が無いイベントは誰にも届けない (fail-safe)。
+      const scoped =
+        (typeof (event as { groupId?: unknown }).groupId === "string" &&
+          (event as { groupId: string }).groupId) ||
+        (typeof (event as { userId?: unknown }).userId === "string" &&
+          (event as { userId: string }).userId) ||
+        (event as { global?: unknown }).global === true;
+      if (!scoped) {
         return Response.json({ error: "invalid_event" }, { status: 400 });
       }
       // 所属・段階・アカウント状態の変更は、開いているセッションの権限を無効化しうる。
@@ -78,15 +82,19 @@ export class TeamRoom {
       if (event.entity === "permission" || event.entity === "group" || event.entity === "user") {
         await this.revalidateSessions();
       }
-      const message = JSON.stringify({ t: "mutation", ...event });
-      for (const socket of this.state.getWebSockets()) {
+      // ペイロードは必要最小限 (entity / id / action のみ)。スコープ外の接続には送らない。
+      const message = JSON.stringify({ t: "mutation", entity: event.entity, id: event.id, action: event.action });
+      const targets = await this.broadcastTargets(event);
+      let delivered = 0;
+      for (const socket of targets) {
         try {
           socket.send(message);
+          delivered += 1;
         } catch {
           socket.close(1011, "send_failed");
         }
       }
-      return Response.json({ ok: true, clients: this.state.getWebSockets().length });
+      return Response.json({ ok: true, clients: delivered });
     }
 
     if (request.headers.get("upgrade") !== "websocket") {
@@ -231,6 +239,37 @@ export class TeamRoom {
         null,
       );
     }
+  }
+
+  /**
+   * イベントのスコープに合う接続だけを返す。ハンドシェイク時に付けた
+   * `u:<userId>` タグで絞り込むため、所属していないグループのイベントは
+   * 届かない。グループの所属は配信のたびに DB で引き直す (除外・脱退が
+   * 即座に反映されるように)。
+   */
+  private async broadcastTargets(event: RealtimeEvent): Promise<WebSocket[]> {
+    const e = event as { groupId?: string; userId?: string; global?: boolean };
+    if (e.global === true) return this.state.getWebSockets();
+    if (typeof e.userId === "string" && e.userId) return this.state.getWebSockets(`u:${e.userId}`);
+    if (typeof e.groupId === "string" && e.groupId) {
+      const db = getDb(this.env.DB);
+      const rows = await db
+        .select({ userId: groupMembers.userId })
+        .from(groupMembers)
+        .where(and(eq(groupMembers.groupId, e.groupId), eq(groupMembers.status, "active")));
+      const sockets: WebSocket[] = [];
+      const seen = new Set<WebSocket>();
+      for (const row of rows) {
+        for (const socket of this.state.getWebSockets(`u:${row.userId}`)) {
+          if (!seen.has(socket)) {
+            seen.add(socket);
+            sockets.push(socket);
+          }
+        }
+      }
+      return sockets;
+    }
+    return [];
   }
 
   private send(socket: WebSocket, payload: Record<string, unknown>) {
@@ -441,6 +480,8 @@ export class TeamRoom {
     await recordAudit(db, doc.lastActorId ?? "system", "update", "attachment", attachmentId, before, after);
     doc.persisted = markdown;
     doc.dirty = false;
-    await broadcast(this.env, { entity: "attachment", id: attachmentId, action: "update" });
+    if (doc.groupId) {
+      await broadcast(this.env, { entity: "attachment", id: attachmentId, action: "update", groupId: doc.groupId });
+    }
   }
 }
